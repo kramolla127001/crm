@@ -32,3 +32,8 @@ dist-ssr
 
 .env
 .env.local
+
+# Vercel and local build artifacts
+.vercel/
+.vercel/output/
+coverage/

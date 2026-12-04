@@ -24,8 +24,7 @@ export function confirmedTaskStage(
  return {
   ...current,
   status:confirmed.status,
-  workflow_stage_id:confirmed.workflow_stage_id===undefined
-   ?current.workflow_stage_id:confirmed.workflow_stage_id,
+  ...(confirmed.workflow_stage_id!==undefined?{workflow_stage_id:confirmed.workflow_stage_id}:{}),
   ...(confirmed.main_status!==undefined?{main_status:confirmed.main_status}:{}),
   version:confirmed.version,
   updated_at:confirmed.updated_at,

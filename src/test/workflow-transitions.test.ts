@@ -43,7 +43,7 @@ describe("Personal board queue and work columns",()=>{
  it("keeps design route and testing route distinct",()=>{
   const designer=me("designer",["design.claim","design.submit"]);
   const manager=me("sales_manager",["testing.start"]);
-  const designReady=task("ready",{category:{route:"design"} as Task["category"]});
+  const designReady=task("ready",{category:{route:"design"} as NonNullable<Task["category"]>});
   expect(planWorkflowColumnTransition(designReady,"design.active",designer))
    .toEqual({action:"claim_design",immediate:true});
   expect(planWorkflowColumnTransition(designReady,"testing.active",manager)).toBeNull();
@@ -72,11 +72,11 @@ describe("Personal board queue and work columns",()=>{
   expect(planWorkflowColumnTransition(task("to_do"),"manager.creator",creator))
    .toEqual({action:"claim",immediate:true});
   const reviewer=me("production_head",["ai.approve"]);
-  const design=task("review",{category:{route:"design"} as Task["category"]});
+  const design=task("review",{category:{route:"design"} as NonNullable<Task["category"]>});
   expect(planWorkflowColumnTransition(design,"manager.design",reviewer))
    .toEqual({action:"approve_ai",immediate:true});
   expect(planWorkflowColumnTransition(design,"manager.testing",reviewer)).toBeNull();
-  const testing=task("review",{category:{route:"testing"} as Task["category"]});
+  const testing=task("review",{category:{route:"testing"} as NonNullable<Task["category"]>});
   expect(planWorkflowColumnTransition(testing,"manager.testing",reviewer))
    .toEqual({action:"approve_ai",immediate:true});
   expect(planWorkflowColumnTransition(testing,"manager.design",reviewer)).toBeNull();
@@ -87,9 +87,9 @@ describe("Personal board queue and work columns",()=>{
   expect(planWorkflowColumnTransition(task("to_do"),"manager.design",creator)).toBeNull();
   expect(planWorkflowColumnTransition(task("to_do"),"manager.testing",creator)).toBeNull();
   const manager=me("sales_manager",["testing.start"]);
-  expect(planWorkflowColumnTransition(task("ready",{category:{route:"design"} as Task["category"]}),
+  expect(planWorkflowColumnTransition(task("ready",{category:{route:"design"} as NonNullable<Task["category"]>}),
    "manager.testing",manager)).toBeNull();
-  expect(planWorkflowColumnTransition(task("ready",{category:{route:"testing"} as Task["category"]}),
+  expect(planWorkflowColumnTransition(task("ready",{category:{route:"testing"} as NonNullable<Task["category"]>}),
    "manager.design",manager)).toBeNull();
   // Summary testing is already at its entry queue and must not start testing implicitly.
   expect(planWorkflowColumnTransition(task("ready"),"manager.testing",manager)).toBeNull();

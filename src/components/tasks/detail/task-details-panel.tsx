@@ -111,7 +111,7 @@ function ChoiceProperty({
         </SelectLabel>}
         {group.options.map(option=>
          <SelectItem key={option.value} value={option.value}
-          disabled={option.disabled} title={option.disabledReason??option.label}>
+          disabled={option.disabled??false} title={option.disabledReason??option.label}>
           {field==="priority"
            ?<span className="inline-flex items-center gap-2">
              <PriorityIcon priority={option.value as Task["priority"]} decorative />

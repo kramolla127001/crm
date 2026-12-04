@@ -88,7 +88,7 @@ describe("Personal workflow column catalog",()=>{
    [task("in_progress"),"manager.creator"],
    [task("review"),"manager.creator"],
    [task("rework"),"manager.creator"],
-   [task("ready",{category:{route:"design"} as Task["category"]}),"manager.design"],
+   [task("ready",{category:{route:"design"} as NonNullable<Task["category"]>}),"manager.design"],
    [task("design"),"manager.design"],
    [task("design_review"),"manager.design"],
    [task("design_rework"),"manager.design"],
@@ -170,8 +170,8 @@ describe("Personal workflow column catalog",()=>{
    [task("in_progress",{creator_id:"c"}),"creator.active"],
    [task("review"),"creator.review"],
    [task("rework"),"creator.review"],
-   [task("ready",{category:{route:"design"} as Task["category"]}),"design.queue"],
-   [task("ready",{category:{route:"testing"} as Task["category"]}),"testing.queue"],
+   [task("ready",{category:{route:"design"} as NonNullable<Task["category"]>}),"design.queue"],
+   [task("ready",{category:{route:"testing"} as NonNullable<Task["category"]>}),"testing.queue"],
    [task("design"),"design.active"],
    [task("design_review"),"design.review"],
    [task("design_rework"),"design.review"],
@@ -186,7 +186,7 @@ describe("Personal workflow column catalog",()=>{
   expect(WORKFLOW_COLUMNS.filter(c=>c.kind!=="aggregate")).toHaveLength(16);
   expect(WORKFLOW_COLUMNS.filter(c=>c.kind==="archive").map(c=>c.id))
    .toEqual(["styling.done","creator.done","design.done","testing.done"]);
-  expect(workflowStageLabel(task("ready",{category:{route:"design"} as Task["category"]})))
+  expect(workflowStageLabel(task("ready",{category:{route:"design"} as NonNullable<Task["category"]>})))
    .toBe("Дизайн: К выполнению");
   expect(workflowStageLabel(task("ready"))).toBe("Тестирование: К тестированию");
   expect(workflowStageLabel(task("stylist",{stylist_id:"s"})))
@@ -207,8 +207,8 @@ describe("Personal workflow column catalog",()=>{
    expect(tasksForWorkflowColumn([request],"intake.todo")).toEqual([request]);
    expect(tasksForWorkflowColumn([request],"manager.creator")).toEqual([]);
   }
-  expect(DEFAULT_WORKFLOW_COLUMNS.creator).toContain("intake.todo");
-  expect(DEFAULT_WORKFLOW_COLUMNS.sales_manager).toContain("intake.todo");
+  expect(DEFAULT_WORKFLOW_COLUMNS["creator"]).toContain("intake.todo");
+  expect(DEFAULT_WORKFLOW_COLUMNS["sales_manager"]).toContain("intake.todo");
   expect(WORKFLOW_COLUMN_IDS).not.toContain("creator.queue");
   expect(visibleWorkflowColumns(["intake.todo","manager.creator"],"to_do"))
    .toEqual(["intake.todo"]);
@@ -229,7 +229,7 @@ describe("Personal workflow column catalog",()=>{
   expect(visibleWorkflowColumns(["creator.active"],"creator_work")).toEqual(["creator.active"]);
  });
  it("shows the creator's AI review on the stylist board",()=>{
-  expect(DEFAULT_WORKFLOW_COLUMNS.stylist).toContain("creator.review");
+  expect(DEFAULT_WORKFLOW_COLUMNS["stylist"]).toContain("creator.review");
   expect(liveColumnsForTask(task("review"))).toContain("creator.review");
   expect(liveColumnsForTask(task("rework"))).toContain("creator.review");
  });
@@ -240,9 +240,9 @@ describe("Personal workflow column catalog",()=>{
   expect(liveColumnsForTask(task("in_progress",{creator_id:"creator"}))).toContain("creator.active");
  });
  it("uses the category route for design vs manager testing",()=>{
-  expect(liveColumnsForTask(task("ready",{category:{route:"testing"} as Task["category"]})))
+  expect(liveColumnsForTask(task("ready",{category:{route:"testing"} as NonNullable<Task["category"]>})))
    .toEqual(["testing.queue","manager.testing"]);
-  expect(liveColumnsForTask(task("ready",{category:{route:"design"} as Task["category"]})))
+  expect(liveColumnsForTask(task("ready",{category:{route:"design"} as NonNullable<Task["category"]>})))
    .toEqual(["design.queue","manager.design"]);
  });
  it("keeps creator, designer and stylist Done archives independent from global completion",()=>{
@@ -309,7 +309,7 @@ describe("Personal workflow column catalog",()=>{
    {id:2,created_at:"2026-11-27T11:00:00Z",action:"approve_ai"},
    {id:3,created_at:"2026-11-27T09:00:00Z",action:"future-id"},
   ];
-  expect(frozenArchiveRows(rows,"2026-11-27T10:30:00Z",1).map(r=>r.action))
+  expect(frozenArchiveRows(rows,"2026-11-27T10:30:00Z",1).map(r=>r["action"]))
    .toEqual(["finish_stylist"]);
  });
  it("filters completed and cancelled globally but retains personal Done archives",()=>{
@@ -342,13 +342,13 @@ describe("Personal workflow column catalog",()=>{
   expect(aggregateTaskStage(task("in_progress",{creator_id:"worker"}),"manager.creator")).toBe("В работе");
   expect(aggregateTaskStage(task("review"),"manager.creator")).toBeNull();
   expect(aggregateTaskStage(task("rework"),"manager.creator")).toBeNull();
-  expect(aggregateTaskStage(task("ready",{category:{route:"design"} as Task["category"]}),"manager.design"))
+  expect(aggregateTaskStage(task("ready",{category:{route:"design"} as NonNullable<Task["category"]>}),"manager.design"))
    .toBe("К выполнению");
   expect(aggregateTaskStage(task("design_review"),"manager.design")).toBeNull();
   expect(aggregateTaskStage(task("design_rework"),"manager.design")).toBeNull();
   expect(aggregateTaskStage(task("ready"),"manager.testing")).toBe("К тестированию");
   expect(aggregateTaskStage(task("testing"),"manager.testing")).toBe("В работе");
-  expect(aggregateTaskStage(task("ready",{category:{route:"design"} as Task["category"]}),"manager.testing"))
+  expect(aggregateTaskStage(task("ready",{category:{route:"design"} as NonNullable<Task["category"]>}),"manager.testing"))
    .toBeNull();
  });
  it("does not duplicate colored review/rework badges in creator or designer summaries",()=>{
@@ -364,13 +364,13 @@ describe("Personal workflow column catalog",()=>{
   expect(aggregateTaskStage(task("design"),"manager.design")).toBe("В работе");
  });
  it("assigns styling overview to the creator and testing work to managers",()=>{
-  expect(DEFAULT_WORKFLOW_COLUMNS.creator).toContain("manager.styling");
-  expect(DEFAULT_WORKFLOW_COLUMNS.creator).not.toContain("styling.queue");
+  expect(DEFAULT_WORKFLOW_COLUMNS["creator"]).toContain("manager.styling");
+  expect(DEFAULT_WORKFLOW_COLUMNS["creator"]).not.toContain("styling.queue");
   for(const role of ["sales_manager","sales_head"]){
    expect(DEFAULT_WORKFLOW_COLUMNS[role]).toEqual(
     expect.arrayContaining(["manager.testing","testing.queue","testing.active","testing.done"]));
   }
-  expect(DEFAULT_WORKFLOW_COLUMNS.stylist).toEqual(
+  expect(DEFAULT_WORKFLOW_COLUMNS["stylist"]).toEqual(
    expect.arrayContaining(["styling.queue","styling.active","styling.done","creator.review"]));
   expect(DEFAULT_WORKFLOW_COLUMNS).not.toHaveProperty("tester");
  });

@@ -1,0 +1,16 @@
+project_id = "crm"
+
+[auth]
+enable_signup = false
+
+# CRM verifies its own opaque sessions inside the gateway.
+[functions.crm-gateway]
+verify_jwt = false
+
+# The retention endpoint checks its own maintenance token.
+[functions.crm-photo-retention]
+verify_jwt = false
+
+# Retired endpoint, returns HTTP 410.
+[functions.task-command]
+verify_jwt = false

@@ -14,7 +14,7 @@ const actor=(id:string,role:string,permissions:string[]=[]):Profile=>({
 const task=(status:TaskStatus,options:Partial<Task>={}):Task=>({
  id:"t",number:1,status,version:1,created_by:"manager",creator_id:null,
  stylist_id:null,designer_id:null,current_cycle:1,stylist_reviewed_cycle:1,
- category:{route:"testing"} as Task["category"], ...options,
+ category:{route:"testing"} as NonNullable<Task["category"]>, ...options,
 } as Task);
 const supervisor=actor("head","production_head",["tasks.status_override"]);
 
@@ -56,16 +56,16 @@ describe("All selectable status and substage destinations",()=>{
    .toBe("change_status");
  });
  it("preserves design and testing queues as distinct selectable substages",()=>{
-  const design=task("ready",{category:{route:"design"} as Task["category"]});
+  const design=task("ready",{category:{route:"design"} as NonNullable<Task["category"]>});
   expect(workflowStageForTask(design)).toBe("design.queue");
   expect(currentTaskStatusDestination(design)).toBe("design.queue");
-  const testing=task("ready",{category:{route:"testing"} as Task["category"]});
+  const testing=task("ready",{category:{route:"testing"} as NonNullable<Task["category"]>});
   expect(currentTaskStatusDestination(testing)).toBe("testing.queue");
   expect(statusDestinationAction(design,supervisor,["change_status"],"testing.queue"))
    .toBeNull();
   expect(statusDestinationAction(testing,supervisor,["change_status"],"design.queue"))
    .toBeNull();
-  expect(statusDestinationAction(task("to_do",{category:design.category}),supervisor,
+  expect(statusDestinationAction(task("to_do",{category:design.category!}),supervisor,
    ["change_status"],"design.queue")).toBe("change_status");
  });
  it("never changes to rework with an override, only by the reviewer rejection command",()=>{
@@ -76,7 +76,7 @@ describe("All selectable status and substage destinations",()=>{
   expect(statusDestinationAction(task("design_review"),reviewer,["reject_ai"],"design_rework"))
    .toBeNull();
   const designerReviewer=actor("head","production_head",["design.reject"]);
-  expect(statusDestinationAction(task("design_review",{category:{route:"design"} as Task["category"]}),designerReviewer,["reject_design"],"design_rework"))
+  expect(statusDestinationAction(task("design_review",{category:{route:"design"} as NonNullable<Task["category"]>}),designerReviewer,["reject_design"],"design_rework"))
    .toBe("reject_design");
  });
  it("uses genuine workflow actions where available, preserving approvals and snapshots",()=>{
@@ -84,7 +84,7 @@ describe("All selectable status and substage destinations",()=>{
   expect(statusDestinationAction(task("review"),reviewer,["approve_ai"],"testing.queue"))
    .toBe("approve_ai");
   const designLead=actor("head","production_head",["design.approve","tasks.status_override"]);
-  expect(statusDestinationAction(task("design_review",{category:{route:"design"} as Task["category"]}),designLead,
+  expect(statusDestinationAction(task("design_review",{category:{route:"design"} as NonNullable<Task["category"]>}),designLead,
    ["approve_design","change_status"],"completed")).toBe("approve_design");
   const testLead=actor("manager","sales_manager",["testing.finish"]);
   const testing=task("testing",{manager_id:"manager"});
@@ -110,7 +110,7 @@ describe("All selectable status and substage destinations",()=>{
   const creator=actor("creator","creator",["tasks.claim"]);
   const designer=actor("designer","designer",["design.claim","design.submit"]);
   const freeCreator=task("in_progress",{creator_id:null});
-  const freeDesign=task("design",{designer_id:null,category:{route:"design"} as Task["category"]});
+  const freeDesign=task("design",{designer_id:null,category:{route:"design"} as NonNullable<Task["category"]>});
   expect(statusInPlaceAction(freeCreator,creator,["claim"],"claim.creator")).toBe("claim");
   expect(statusInPlaceAction(freeDesign,designer,["claim_design"],"claim.design")).toBe("claim_design");
   expect(statusInPlaceAction({...freeCreator,creator_id:"someone"},creator,["claim"],"claim.creator")).toBeNull();
@@ -141,8 +141,8 @@ describe("All selectable status and substage destinations",()=>{
    .toContain("«Дизайн»");
  });
  it("prevents manual status overrides from crossing category routes",()=>{
-  const design=task("to_do",{category:{route:"design"} as Task["category"]});
-  const testing=task("to_do",{category:{route:"testing"} as Task["category"]});
+  const design=task("to_do",{category:{route:"design"} as NonNullable<Task["category"]>});
+  const testing=task("to_do",{category:{route:"testing"} as NonNullable<Task["category"]>});
   for(const value of ["testing.queue","testing"]){
    expect(statusDestinationAction(design,supervisor,["change_status"],value)).toBeNull();
    expect(statusDestinationMatchesCategory(value,"design")).toBe(false);
@@ -165,7 +165,7 @@ describe("All selectable status and substage destinations",()=>{
    actor("viewer","sales_manager",["tasks.view_own"]),
   ];
   for(const status of TASK_STATUSES){
-   const row=task(status,{category:{route:status.startsWith("design")?"design":"testing"} as Task["category"],
+   const row=task(status,{category:{route:status.startsWith("design")?"design":"testing"} as NonNullable<Task["category"]>,
     current_cycle:2,stylist_reviewed_cycle:null});
    for(const user of viewers){
     const actions=availableActions(row,user);

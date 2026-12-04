@@ -2,7 +2,7 @@
 
 ## Основные сервисы
 
-- **GitHub:** `kramolla123/crm` (`main`) — исходный код и история изменений.
+- **GitHub:** `kramolla127001/crm` (`main`) — исходный код и история изменений.
 - **Vercel:** `crm` — размещение веб-интерфейса.
 - **Supabase:** `qdhllupqrjwoyawkkmam` — PostgreSQL, Storage и Edge Functions.
 
