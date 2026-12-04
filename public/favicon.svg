@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>CRM</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#4F0005"/>
+  <rect x="13" y="15" width="10" height="34" rx="3" fill="#EEECE0"/>
+  <rect x="27" y="15" width="10" height="23" rx="3" fill="#EEECE0"/>
+  <rect x="41" y="15" width="10" height="14" rx="3" fill="#EEECE0"/>
+  <path d="m31 46 7 7 14-15" fill="none" stroke="#DDBB82" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
