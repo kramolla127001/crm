@@ -201,6 +201,10 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
     if (op==="stylist_library_list" || op==="stylist_library_attach" || op==="stylist_storage_list" || op==="stylist_storage_mkdir")
       return handleStylistLibrary(admin,token,op,data,respond);
+    if (op === "product_list") {
+      const { data: products, error } = await admin.rpc("local_catalog_product_list", { p_token: token });
+      return error ? safeRpcResponse(error) : respond({ data: products });
+    }
     if (op === "category_suggest") {
       const { data: categories, error } = await admin.rpc("local_category_suggestions", {
         p_token: token, p_query: data.query,
