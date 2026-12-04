@@ -1,5 +1,5 @@
 -- Snapshot of the applied Supabase migration crm_login_audit_rate_limits_20261124.
--- Keep this under backend/migrations (not Lovable-managed supabase/migrations).
+-- Keep this under backend/migrations (not supabase/migrations).
 -- No login/password/session/Turnstile tokens are persisted in security tables.
 CREATE TABLE IF NOT EXISTS private.auth_login_events(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

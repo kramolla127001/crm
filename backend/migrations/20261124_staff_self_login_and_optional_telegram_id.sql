@@ -1,6 +1,6 @@
 -- Snapshot of production migration staff_self_login_and_optional_telegram_id_20261124.
 -- Already applied in Supabase project oyrpoxnmprwomcbkjgfv.
--- Keep under backend/migrations rather than Lovable-managed supabase/migrations/.
+-- Keep under backend/migrations rather than supabase/migrations/.
 -- Ensures only the account owner can change a login; adds separate nullable
 -- Telegram ID fields to the CRM credential and public profile records.
 ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS telegram_id text;

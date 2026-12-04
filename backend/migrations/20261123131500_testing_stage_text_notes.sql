@@ -1,6 +1,6 @@
 -- Production snapshot for Supabase oyrpoxnmprwomcbkjgfv.
 -- Applied to production via Supabase migration testing_stage_text_notes_20261123.
--- Kept under backend/migrations (not Lovable-managed supabase/migrations).
+-- Kept under backend/migrations (not supabase/migrations).
 -- Testing text is editable only by the task initiator or workflow admin with
 -- testing permission; unrelated comments/photo workflows are not modified.
 

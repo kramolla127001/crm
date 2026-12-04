@@ -1,10 +1,10 @@
-# CRM backend: GitHub + Lovable + Supabase
+# CRM backend: GitHub + Vercel + Supabase
 
 ## Основные сервисы
 
 - **GitHub:** `kramolla123/crm` (`main`) — исходный код и история изменений.
-- **Lovable:** `Iskra Content Studio` (`2a1af4cc-4d34-441e-8c4a-385bd33e6e3a`) — интерфейс и предпросмотр.
-- **Supabase:** `oyrpoxnmprwomcbkjgfv` — PostgreSQL, Storage и Edge Functions.
+- **Vercel:** `crm` — размещение веб-интерфейса.
+- **Supabase:** `qdhllupqrjwoyawkkmam` — PostgreSQL, Storage и Edge Functions.
 
 ### Рабочий API
 
@@ -14,7 +14,7 @@ Frontend обращается к `/functions/v1/crm-gateway` (код: `supabase/
 
 `supabase/functions/task-command/index.ts` — **отключённый legacy endpoint** (HTTP 410). Не используйте его при разработке новых функций.
 
-Frontend принимает публичные `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY`. Коммит в GitHub не означает автоматический деплой Edge Function: после изменения исходника необходимо сверить развёрнутый код в Supabase и синхронизацию Lovable.
+Frontend принимает публичные `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY`. Коммит в GitHub не означает автоматический деплой Edge Function: после изменения исходника необходимо сверить развёрнутый код в Supabase и соответствие исходному коду.
 
 ## Новая история миграций
 
@@ -26,7 +26,7 @@ Frontend принимает публичные `VITE_SUPABASE_URL` и `VITE_SUPA
 2. Подготовить новую SQL-миграцию с уникальной временной меткой (`YYYYMMDDHHMMSS_description.sql`); применять к действующему проекту только согласованные изменения.
 3. Убедиться, что тот же SQL сохранён в этом каталоге, применён ровно один раз и сопоставлен с записью версии в Supabase. Не редактировать уже применённые миграции.
 4. Проверить результаты read-only SQL, разрешения, совместимость API, типы и основные сценарии. Зафиксировать миграцию и связанные изменения в GitHub.
-5. При изменении Edge Functions отдельно развернуть новую версию в Supabase и проверить фактическое совпадение с исходниками GitHub и Lovable.
+5. При изменении Edge Functions отдельно развернуть новую версию в Supabase и проверить фактическое совпадение с исходниками GitHub.
 
 **Каталог новых миграций не является полным bootstrap для пустого PostgreSQL.** Для создания новой базы с нуля потребуется отдельно сформировать и проверить начальный снимок (baseline) действующей схемы. Не повторять SQL из старой истории Git на рабочем проекте.
 
