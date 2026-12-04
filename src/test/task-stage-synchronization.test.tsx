@@ -76,7 +76,7 @@ describe("In-modal workflow status changes",()=>{
    const stages=unifiedReviewStages(buildTaskActivity(events,[],newTask.status,newTask.created_at));
    expect(stages[0]?.status,destination).toBe(unifiedReviewStatus(destination));
    const {container,unmount}=render(show(newTask,events));
-   const active=container.querySelector("details#current-task-stage");
+   const active=container.querySelector<HTMLDetailsElement>("details#current-task-stage");
    expect(active?.open,destination).toBe(true);
    expect([...container.querySelectorAll("details")].filter(el=>el.open),destination).toHaveLength(1);
    unmount();
@@ -95,7 +95,7 @@ describe("In-modal workflow status changes",()=>{
   expect(taskStageFeedKey(moved,"same-visit")).not.toBe(taskStageFeedKey(base,"same-visit"));
   rerender(show(moved,events));
   expect([...container.querySelectorAll("details")].filter(el=>el.open)).toHaveLength(1);
-  expect(container.querySelector("details#current-task-stage")?.open).toBe(true);
+  expect(container.querySelector<HTMLDetailsElement>("details#current-task-stage")?.open).toBe(true);
  });
 
  it("rejects stale or unrelated action responses without affecting the current task",()=>{

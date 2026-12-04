@@ -31,7 +31,7 @@ describe("Task stage ordering",()=>{
     const {container,unmount}=render(<TaskActivityFeed stages={visits} profiles={profiles}/>);
     const all=[...container.querySelectorAll("details")];
     expect(all.filter(stage=>stage.open),status).toHaveLength(1);
-    expect(container.querySelector("details#current-task-stage")?.open,status).toBe(true);
+    expect(container.querySelector<HTMLDetailsElement>("details#current-task-stage")?.open,status).toBe(true);
     expect(all.filter(stage=>stage.id!=="current-task-stage").every(stage=>!stage.open),status)
       .toBe(true);
     unmount();
@@ -90,7 +90,7 @@ describe("Task stage ordering",()=>{
   expect(old.open).toBe(true);
   rerender(show("styling.active"));
   expect([...container.querySelectorAll("details")].filter(stage=>stage.open)).toHaveLength(1);
-  expect(container.querySelector("details#current-task-stage")?.open).toBe(true);
+  expect(container.querySelector<HTMLDetailsElement>("details#current-task-stage")?.open).toBe(true);
  });
  it("does not replace an intentionally hidden empty gallery with a placeholder",()=>{
   const {container}=render(<TaskActivityFeed stages={stages} profiles={profiles}
@@ -114,7 +114,7 @@ describe("Task stage ordering",()=>{
   expect(old.open).toBe(true);
   fireEvent.click(old.querySelector("summary")!);
   expect(old.open).toBe(false);
-  expect(container.querySelector("details#current-task-stage")?.open).toBe(true);
+  expect(container.querySelector<HTMLDetailsElement>("details#current-task-stage")?.open).toBe(true);
  });
 
  it("preserves the original newest-first index used by stage media and comments",()=>{
@@ -178,7 +178,7 @@ describe("Task stage ordering",()=>{
    renderStageMedia={(_stage,index)=><div>{index===0?"Доступна замена фотографий":"Архив"}</div>}
   />);
   expect(container.querySelectorAll("details")).toHaveLength(2);
-  const active=container.querySelector("details#current-task-stage")!;
+  const active=container.querySelector<HTMLDetailsElement>("details#current-task-stage")!;
   expect(within(active as HTMLElement).getByText("Проверка")).toBeInTheDocument();
   expect(within(active as HTMLElement).getByText("На доработке · Цикл 1")).toBeInTheDocument();
   expect(within(active as HTMLElement).getByText("Доступна замена фотографий")).toBeInTheDocument();

@@ -46,7 +46,7 @@ function Demo({
  />;
 }
 function currentToggles(container:HTMLElement){
- const stage=container.querySelector("details#current-task-stage")!;
+ const stage=container.querySelector<HTMLDetailsElement>("details#current-task-stage")!;
  return [...stage.querySelectorAll('button[aria-expanded]')]
   .map(button=>({
    label:button.getAttribute("aria-label"),
@@ -116,6 +116,6 @@ describe("Current task stage gallery auto-expansion",()=>{
  it("starts folded when the current stage has no gallery",()=>{
   const {container}=render(<Demo status="ready" kinds={[]}/>);
   expect(currentToggles(container)).toEqual([]);
-  expect(container.querySelector("details#current-task-stage")?.open).toBe(true);
+  expect(container.querySelector<HTMLDetailsElement>("details#current-task-stage")?.open).toBe(true);
  });
 });

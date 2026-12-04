@@ -93,7 +93,7 @@ describe("queue -> work Kanban transitions",()=>{
 
  it("uses design claim to start design-route work",()=>{
   const waiting=task({status:"ready",workflow_stage_id:"design.queue",
-   category:{route:"design"} as Task["category"]});
+   category:{route:"design"} as NonNullable<Task["category"]>});
   const plan=planWorkflowColumnTransition(waiting,"design.active",designer);
   expect(plan).toEqual({action:"claim_design",immediate:true});
   expect(workflowDropPayload(waiting,"design.active",plan!.action))
@@ -114,7 +114,7 @@ describe("queue -> work Kanban transitions",()=>{
 
  it("uses testing.start for testing queue -> working status",()=>{
   const waiting=task({status:"ready",workflow_stage_id:"testing.queue",
-   category:{route:"testing"} as Task["category"]});
+   category:{route:"testing"} as NonNullable<Task["category"]>});
   const plan=planWorkflowColumnTransition(waiting,"testing.active",manager);
   expect(plan).toEqual({action:"start_test",immediate:true});
   expect(workflowDropPayload(waiting,"testing.active",plan!.action)).toEqual({});
@@ -124,9 +124,9 @@ describe("queue -> work Kanban transitions",()=>{
 
  it("blocks design/testing cross-route drops even with override rights",()=>{
   const designTask=task({status:"ready",workflow_stage_id:"design.queue",
-   category:{route:"design"} as Task["category"]});
+   category:{route:"design"} as NonNullable<Task["category"]>});
   const testTask=task({status:"ready",workflow_stage_id:"testing.queue",
-   category:{route:"testing"} as Task["category"]});
+   category:{route:"testing"} as NonNullable<Task["category"]>});
   for(const destination of ["testing.queue","testing.active","manager.testing"] as const)
    expect(planWorkflowColumnTransition(designTask,destination,admin)).toBeNull();
   for(const destination of ["design.queue","design.active","design.review","manager.design"] as const)

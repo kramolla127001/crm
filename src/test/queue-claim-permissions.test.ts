@@ -47,8 +47,8 @@ describe("Separated workflow handoff and staff assignment",()=>{
   expect(uploadableKinds(intake,admin)).toEqual(["manager_reference"]);
   const queued=[
    task({status:"stylist",workflow_stage_id:"styling.queue",created_by:manager.id,stylist_id:stylist.id}),
-   task({status:"ready",workflow_stage_id:"design.queue",created_by:manager.id,category:{route:"design"} as Task["category"]}),
-   task({status:"ready",workflow_stage_id:"testing.queue",created_by:manager.id,category:{route:"testing"} as Task["category"]}),
+   task({status:"ready",workflow_stage_id:"design.queue",created_by:manager.id,category:{route:"design"} as NonNullable<Task["category"]>}),
+   task({status:"ready",workflow_stage_id:"testing.queue",created_by:manager.id,category:{route:"testing"} as NonNullable<Task["category"]>}),
   ];
   for(const candidate of queued){
    expect(uploadableKinds(candidate,manager)).toEqual([]);

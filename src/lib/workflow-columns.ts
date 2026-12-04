@@ -164,10 +164,11 @@ export function mainStatusForOption(value:string,task:WorkflowTask):MainStatus {
  if(value==="testing.queue")return "testing_work";
  const status=value as TaskStatus;
  const same=status===task.status;
+ const stageId=same?task.workflow_stage_id:null;
  return mainStatusForTask({
-  status,category:task.category,
+  status,...(task.category!==undefined?{category:task.category}:{}),
   stylist_id:same?task.stylist_id:null,
-  workflow_stage_id:same?task.workflow_stage_id:null,
+  ...(stageId!==undefined?{workflow_stage_id:stageId}:{}),
   creator_id:null,designer_id:null,
  });
 }

@@ -227,7 +227,7 @@ export function CreateTaskDialog({
               value={form.ld_article} selected={selectedProduct}
               inputRef={articleInput} disabled={busy||closing}
               invalid={articleInvalid}
-              describedBy={articleConflict?"ld-duplicate-error":undefined}
+              {...(articleConflict?{describedBy:"ld-duplicate-error"}:{})}
               onChange={value=>set("ld_article",value)}
               onSelect={product=>{
                 setForm(current=>({...current,ld_article:product.article}));

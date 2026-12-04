@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.57.4";
 import {folderForRussianCategory} from "./stylist-library-category.ts";
 import {sanitizeUploadedImage} from "./image-processing.ts";
+import { libraryPathIsValid, libraryFolderNameIsValid, libraryFileNameIsValid } from "./stylist-library-paths.ts";
+export { libraryPathIsValid, libraryFolderNameIsValid, libraryFileNameIsValid } from "./stylist-library-paths.ts";
 
 type Payload = Record<string, unknown>;
 type Reply = (body: unknown, status?: number) => Response;
@@ -9,25 +11,6 @@ const LIMIT = 100;
 const MAX_FILE = 15 * 1024 * 1024;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
-export function libraryPathIsValid(input: unknown, allowEmpty = false): input is string {
- if (typeof input !== "string" || input.length > 500 ||
-     (!allowEmpty && input.length === 0) || input.startsWith("/") ||
-     input.endsWith("/") || input.includes("\\") || /[\x00-\x1f\x7f]/.test(input))
-  return false;
- return input === "" || input.split("/").every(segment =>
-   segment.length > 0 && segment !== "." && segment !== "..");
-}
-export function libraryFolderNameIsValid(input:unknown):input is string {
- return typeof input==="string" && input.length>=1 && input.length<=100 &&
-  input.trim()===input && input!=="." && input!==".." &&
-  !input.startsWith(".") && !input.endsWith(".") &&
-  !input.includes("/") && !input.includes("\\") && !/[\x00-\x1f\x7f]/.test(input);
-}
-export function libraryFileNameIsValid(input:unknown):input is string {
- return typeof input==="string"&&input.length>=1&&input.length<=180&&
-  input.trim()===input&&!input.startsWith(".")&&
-  !input.includes("/")&&!input.includes("\\")&&!/[\x00-\x1f\x7f]/.test(input);
-}
 function imageMime(name: string): string | null {
  const ext = name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
  switch (ext) {
@@ -63,7 +46,7 @@ export async function handleStylistLibrary(
 ):Promise<Response> {
  const isWrite=op==="stylist_storage_mkdir";
  const standalone=op==="stylist_storage_list"||isWrite;
- const taskId=standalone?"":String(data.task_id??"");
+ const taskId=standalone?"":String(data["task_id"]??"");
  if(!standalone&&!UUID.test(taskId))
   return errorResult(reply,"Некорректная заявка");
  // Standalone browsing uses storage.view; attaching to a task retains the
@@ -81,8 +64,8 @@ export async function handleStylistLibrary(
    authError?.code==="28000"?401:403);
 
  if(isWrite){
-  const parent=data.folder??"";
-  const name=data.name;
+  const parent=data["folder"]??"";
+  const name=data["name"];
   if(!libraryPathIsValid(parent,true)||!libraryFolderNameIsValid(name))
    return errorResult(reply,"Недопустимое название папки");
   const path=filePath(parent,name);
@@ -110,9 +93,9 @@ export async function handleStylistLibrary(
   return reply({data:{ok:true,path,name}});
  }
  if(op==="stylist_library_list"||op==="stylist_storage_list") {
-  const folder=data.folder??"";
-  const offset=data.offset??0;
-  const search=data.search??"";
+  const folder=data["folder"]??"";
+  const offset=data["offset"]??0;
+  const search=data["search"]??"";
   if(!libraryPathIsValid(folder,true)||
      (typeof offset!=="number" || !Number.isInteger(offset))||offset<0||offset>20000 ||
      typeof search!=="string"||search.length>100||
@@ -265,7 +248,7 @@ export async function handleStylistLibrary(
   }});
  }
  if(op==="stylist_library_attach"){
-  const paths=data.paths;
+  const paths=data["paths"];
   if(!Array.isArray(paths)||paths.length===0||paths.length>20 ||
      !paths.every(path=>libraryPathIsValid(path) && !!imageMime(path)) ||
      new Set(paths).size!==paths.length)

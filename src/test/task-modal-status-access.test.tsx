@@ -19,7 +19,7 @@ const stylistColumns:WorkflowColumnId[]=[
 ];
 const task=(status:Task["status"],stage:string,props:Partial<Task>={}):Task=>({
  id:"task-1",number:17,status,workflow_stage_id:stage,
- category:{id:"category",route:"testing"} as Task["category"],
+ category:{id:"category",route:"testing"} as NonNullable<Task["category"]>,
  created_by:"manager-1",manager_id:"manager-1",secondary_manager_id:null,
  stylist_id:"stylist-1",creator_id:"creator-1",designer_id:null,
  ...props,
@@ -58,6 +58,7 @@ describe("Task modal closes after transferring into an inaccessible workflow sta
    version:9,updated_at:"2026-11-30T09:16:00Z",
   },initialTask.id);
   expect(committed?.status).toBe("in_progress");
+  if (!committed) throw new Error("Expected committed task");
   rerender({...initial,currentTask:committed});
   expect(onClose).toHaveBeenCalledOnce();
  });

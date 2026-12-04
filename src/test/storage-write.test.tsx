@@ -5,7 +5,7 @@ import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {StorageBrowser} from "@/components/storage/storage-browser";
 import {canManageStylistStorage} from "@/lib/permissions";
 import {validateStylistStorageFolderName,validateStylistStorageImage} from "@/lib/stylist-storage-write";
-import {libraryFolderNameIsValid,libraryFileNameIsValid} from "../../supabase/functions/crm-gateway/stylist-library";
+import {libraryFolderNameIsValid,libraryFileNameIsValid} from "../../supabase/functions/crm-gateway/stylist-library-paths";
 import type {Profile} from "@/lib/types";
 
 const mocks=vi.hoisted(()=>({

@@ -63,7 +63,7 @@ describe("Column-scoped read access is shared for every active role",()=>{
    row("styling-work","stylist",{stylist_id:"other"}),
    row("creator-work","in_progress",{creator_id:"other"}),
    row("creator-review","review",{creator_id:"other"}),
-   row("design-queue","ready",{category:{route:"design"} as Task["category"]}),
+   row("design-queue","ready",{category:{route:"design"} as NonNullable<Task["category"]>}),
    row("design-work","design",{designer_id:"other"}),
    row("design-review","design_review",{designer_id:"other"}),
    row("testing-queue","ready"),

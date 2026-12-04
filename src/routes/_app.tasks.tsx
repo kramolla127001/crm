@@ -261,7 +261,7 @@ function TasksPage() {
       ) : tasks.length === 0 && !hasVisibleArchive ? (
         <EmptyState
           title="Нет доступных заявок"
-          description={canCreateTask(me) ? undefined : "Если заявка должна быть доступна, проверьте права у администратора."}
+          {...(canCreateTask(me)?{}:{description:"Если заявка должна быть доступна, проверьте права у администратора."})}
           action={canCreateTask(me) && <Button size="sm" onClick={() => setCreateOpen(true)}><Plus /> Новая заявка</Button>}
         />
       ) : displayedTasks.length === 0 && !hasVisibleArchive && view === "kanban" ? (
