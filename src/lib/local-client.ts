@@ -61,7 +61,7 @@ export class LocalApiError extends Error {
 const READ_OPS = new Set([
   "me","profiles","categories","tasks","task","phase_archives","phase_archive",
   "versions","stylist_conclusions","rejections","test_results","design_submissions",
-  "comments","stage_comments","stylist_library_list","stylist_storage_list","product_suggest","asset_url","rejections_between",
+  "comments","stage_comments","stylist_library_list","stylist_storage_list","product_suggest","category_suggest","asset_url","rejections_between",
 ]);
 const MAX_READ_CONCURRENCY = 6;
 let activeReads = 0;

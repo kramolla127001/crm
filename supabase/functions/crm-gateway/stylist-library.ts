@@ -197,30 +197,20 @@ export async function handleStylistLibrary(
    if(taskError)console.error("Library task lookup failed",taskError.code);
    if(task){
     let categoryRu:string|null=null;
-    const chooseRussianName=(value:{category?:unknown;category_ru?:unknown}|null)=>{
-     // Imported category is frequently English (Dress, Jeans, ...). It is
-     // NOT used for folder matching unless it is itself written in Russian.
-     const russian=value?.category_ru;
-     if(typeof russian==="string"&&russian.trim())return russian.trim();
-     const original=value?.category;
-     if(typeof original==="string"&&/[А-Яа-яЁё]/.test(original))
-      return original.trim();
-     return null;
-    };
     if(task.catalog_product_id){
      const {data:product,error:productError}=await admin.from("catalog_products")
-      .select("category,category_ru").eq("id",task.catalog_product_id).maybeSingle();
+      .select("directory:catalog_categories!catalog_products_category_fkey(name_ru)").eq("id",task.catalog_product_id).maybeSingle<{directory:{name_ru:string|null}|null}>();
      if(productError)console.error("Library product lookup failed",productError.code);
-     categoryRu=chooseRussianName(product);
+     categoryRu=product?.directory?.name_ru ?? null;
     }
     if(!categoryRu&&typeof task.ld_article==="string"&&task.ld_article.trim()){
      // Legacy tasks: resolve the product by article, then compare only Russian
      // category and folder labels; the English Storage name is never a match.
      const article=task.ld_article.trim().replace(/[%_\\]/g,"\\$&");
      const {data:product,error:productError}=await admin.from("catalog_products")
-      .select("category,category_ru").ilike("article",article).limit(1).maybeSingle();
+      .select("directory:catalog_categories!catalog_products_category_fkey(name_ru)").ilike("article",article).limit(1).maybeSingle<{directory:{name_ru:string|null}|null}>();
      if(productError)console.error("Library legacy article lookup failed",productError.code);
-     categoryRu=chooseRussianName(product);
+     categoryRu=product?.directory?.name_ru ?? null;
     }
     suggestedFolder=folderForRussianCategory(categoryRu,folders);
    }
