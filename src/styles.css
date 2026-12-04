@@ -1,0 +1,234 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * Keep every @import in this top block. Web fonts are loaded via <link> in src/routes/__root.tsx.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Workflow status tones */
+  --color-tone-neutral: var(--tone-neutral);
+  --color-tone-info: var(--tone-info);
+  --color-tone-progress: var(--tone-progress);
+  --color-tone-warn: var(--tone-warn);
+  --color-tone-success: var(--tone-success);
+  --color-tone-danger: var(--tone-danger);
+  --color-tone-design: var(--tone-design);
+  --color-column: var(--column);
+  /* LD LATTE brand roles: all theme-specific values live in this file. */
+  --color-text-secondary: var(--text-secondary);
+  --color-border-subtle: var(--border-subtle);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-active: var(--accent-active);
+  --color-accent-border: var(--accent-border);
+  --color-topbar: var(--topbar);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-danger: var(--danger);
+  --color-media-overlay: var(--media-overlay);
+  --color-media-overlay-hover: var(--media-overlay-hover);
+  --color-media-overlay-subtle: var(--media-overlay-subtle);
+  --color-media-overlay-strong: var(--media-overlay-strong);
+  --color-media-foreground: var(--media-foreground);
+}
+
+/*
+ * LD LATTE official palette. No theme-dependent hex values outside :root/.dark.
+ * Functional tones remain semantic for every role and workflow status.
+ */
+:root {
+  --radius: 0.5rem;
+  --background: #EEECE0;
+  --foreground: #171717;
+  --card: #FFFEFA;
+  --card-foreground: #171717;
+  --popover: #FFFEFA;
+  --popover-foreground: #171717;
+  --secondary: #F5F1E9;
+  --secondary-foreground: #5A554B;
+  --muted: #F7F3EB;
+  --muted-foreground: #666056;
+  --text-secondary: #5A554B;
+  --border: #D8D1C5;
+  --border-subtle: #E6DFD3;
+  --input: #CFC5B6;
+  --sidebar: #F5F1E9;
+  --sidebar-foreground: #171717;
+  --sidebar-border: #D8D1C5;
+  /* Neutral image scrims use the LD LATTE ink and cream, not slate/black. */
+  --media-overlay: rgba(23,23,23,0.80);
+  --media-overlay-hover: rgba(23,23,23,0.90);
+  --media-overlay-subtle: rgba(23,23,23,0.45);
+  --media-overlay-strong: rgba(23,23,23,0.60);
+  --media-foreground: #EEECE0;
+  --topbar: rgba(238,236,224,0.94);
+
+  --primary: #4F0005;
+  --primary-foreground: #EEECE0;
+  --primary-hover: #6B1018;
+  --primary-active: #270100;
+  --accent: #F3E5E0;
+  --accent-foreground: #4F0005;
+  --accent-hover: #6B1018;
+  --accent-active: #270100;
+  --accent-border: #D5B6AB;
+  --ring: #4F0005;
+  --sidebar-primary: #4F0005;
+  --sidebar-primary-foreground: #EEECE0;
+  --sidebar-accent: #F3E5E0;
+  --sidebar-accent-foreground: #4F0005;
+  --sidebar-ring: #4F0005;
+
+  --success: #287A55;
+  --warning: #946200;
+  --info: #3568A8;
+  --danger: #B3363E;
+  --destructive: #B3363E;
+  --destructive-foreground: #FFFFFF;
+  --tone-neutral: #666056;
+  --tone-info: #3568A8;
+  --tone-progress: #3568A8;
+  --tone-warn: #946200;
+  --tone-success: #287A55;
+  --tone-danger: #B3363E;
+  --tone-design: #4F0005;
+  --column: #F5F1E9;
+  --chart-1: #4F0005;
+  --chart-2: #946200;
+  --chart-3: #3568A8;
+  --chart-4: #287A55;
+  --chart-5: #B3363E;
+}
+
+.dark {
+  --background: #171717;
+  --foreground: #EEECE0;
+  --card: #252020;
+  --card-foreground: #EEECE0;
+  --popover: #292323;
+  --popover-foreground: #EEECE0;
+  --secondary: #302929;
+  --secondary-foreground: #CFC4B9;
+  --muted: #242020;
+  --muted-foreground: #B8AEA4;
+  --text-secondary: #CFC4B9;
+  --border: #55453D;
+  --border-subtle: #3C322D;
+  --input: #66544B;
+  --sidebar: #1C1A19;
+  --sidebar-foreground: #EEECE0;
+  --sidebar-border: #55453D;
+  --topbar: rgba(23,23,23,0.94);
+
+  --primary: #9F8151;
+  --primary-foreground: #171717;
+  --primary-hover: #C2A674;
+  --primary-active: #8E7247;
+  --accent: #3A2F26;
+  --accent-foreground: #EEECE0;
+  --accent-hover: #C2A674;
+  --accent-active: #8E7247;
+  --accent-border: #715B40;
+  --ring: #9F8151;
+  --sidebar-primary: #9F8151;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #3A2F26;
+  --sidebar-accent-foreground: #EEECE0;
+  --sidebar-ring: #9F8151;
+
+  --success: #6FC69A;
+  --warning: #F2C14E;
+  --info: #82B4E8;
+  --danger: #ED7B81;
+  --destructive: #ED7B81;
+  --destructive-foreground: #171717;
+  --tone-neutral: #B8AEA4;
+  --tone-info: #82B4E8;
+  --tone-progress: #82B4E8;
+  --tone-warn: #F2C14E;
+  --tone-success: #6FC69A;
+  --tone-danger: #ED7B81;
+  --tone-design: #9F8151;
+  --column: #302929;
+  --chart-1: #9F8151;
+  --chart-2: #F2C14E;
+  --chart-3: #82B4E8;
+  --chart-4: #6FC69A;
+  --chart-5: #ED7B81;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+/* Modals must never block notification dismissal. */
+[data-sonner-toaster] { z-index:2147483640 !important; pointer-events:auto !important; }
+[data-sonner-toast] { pointer-events:auto !important; padding-right:2.5rem !important; }
+[data-sonner-toast] [data-close-button] {
+ left:auto !important; right:.5rem !important; top:.5rem !important;
+ transform:none !important; pointer-events:auto !important;
+}

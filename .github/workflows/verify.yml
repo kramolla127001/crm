@@ -1,0 +1,24 @@
+name: Verify CRM
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.4'
+      - run: bun install --frozen-lockfile
+      # Keep vulnerability reports visible without blocking already-passing code checks.
+      - name: Dependency advisory audit (informational)
+        run: bun audit
+        continue-on-error: true
+      # Generate TanStack routeTree.gen.ts before typechecking newly added routes.
+      - run: bun run build
+      - run: bun run typecheck
+      # Run correctness checks separately from existing global formatting debt.
+      - run: bun run lint:quality
+      - run: bun run test
