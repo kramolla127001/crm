@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
-import { ChevronRight, Image as ImageIcon, Laptop, FolderOpen, PanelRightClose, PanelRightOpen, X } from "lucide-react";
+import { ChevronRight, Laptop, FolderOpen } from "lucide-react";
 import { useTask,useTaskAction } from "@/hooks/use-data";
 import { useCloseTaskModalOnStatusAccessLoss } from "@/hooks/use-task-modal-status-access";
 import { useSlots,useTaskActivity,useTaskHistory,useTaskLogs,useStageComments } from "@/hooks/use-task-detail";
@@ -12,15 +12,12 @@ import { gateway } from "@/lib/local-client";
 import { availableActions,canSeeComments,uploadableKinds,hasPermission,canReplaceAsset,canRemoveAsset,canEditTaskField,canAssignTaskField,canEditTaskDate } from "@/lib/permissions";
 import { STATUS_LABELS,ACTION_LABELS,ASSET_KIND_LABELS,REJECTION_REASONS,REVIEW_STATE_LABELS } from "@/lib/labels";
 import { TASK_STATUSES } from "@/lib/types";
-import { MANUAL_STATUS_OPTIONS } from "@/lib/manual-status-options";
-import { fmtDateTime,toDatetimeLocal } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import { DeadlineLabel,EmptyState,ErrorState,LoadingState,PersonChip,PriorityBadge,StatusBadge,ReviewTagDivider,ReworkTag } from "@/components/common";
-import { Dialog,DialogClose,DialogContent,DialogHeader,DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
-import { CommandDialog,val,type Values,type Field } from "@/components/tasks/detail/command-dialog";
-import { testingCompletionPayload } from "@/lib/testing-completion";
+import { CommandDialog,val,type Values } from "@/components/tasks/detail/command-dialog";
 import { TaskDetailsPanel } from "@/components/tasks/detail/task-details-panel";
 import type { EditableTaskDate } from "@/components/tasks/detail/task-date-picker";
 import { TaskActivityFeed } from "@/components/tasks/detail/task-activity-feed";
@@ -35,25 +32,25 @@ import { StylistLibraryBrowser } from "@/components/tasks/detail/stylist-library
 import { canUseStylistLibrary } from "@/lib/stylist-library";
 import { TaskAiReviewGalleryActions, TaskDesignReviewDecisionButton, TaskStylistReviewBadge } from "@/components/tasks/detail/task-ai-review-controls";
 import { TaskActivityTabs } from "@/components/tasks/detail/task-activity-tabs";
-import { TaskModalLayout } from "@/components/tasks/detail/task-modal-layout";
+import { TaskModal } from "@/components/tasks/detail/task-modal";
+import { AssetThumbnail } from "@/components/tasks/detail/task-asset-thumbnail";
+import { actionFields, payloadFor } from "@/components/tasks/detail/task-action-form";
 import { EventHistoricalMedia, versionForHistoryEvent } from "@/components/tasks/detail/task-history-media";
 import { buildTaskActivity, reworkReasonForStage, cancellationReasonForStage, type ActivityStage } from "@/lib/task-activity";
 import {displayedReviewCycleNumber, isReworkMode, isReviewPhase, reviewCycleNumber, unifiedReviewStages} from "@/lib/unified-review";
 import { TaskEditPanel } from "@/components/tasks/detail/task-edit-panel";
-import { aiRejectionFields, aiRejectionPayload, needsStylistBypassForStatusChange, stylistBypassField, stylistVerifiedCurrentCycle } from "@/lib/ai-review";
+import { needsStylistBypassForStatusChange, stylistVerifiedCurrentCycle } from "@/lib/ai-review";
 import { fieldsForTaskEditor, payloadForTaskEditor } from "@/lib/task-field-editor";
-import { sidebarSelects,taskStatusDropdownLabel,type TaskSidebarField } from "@/lib/task-detail-selects";
+import { sidebarSelects,type TaskSidebarField } from "@/lib/task-detail-selects";
 import { TASK_STATUS_DESTINATIONS,statusDestinationAction,statusInPlaceAction } from "@/lib/task-status-destinations";
 import {hasCompletedStylistPhoto,STYLIST_PHOTO_REQUIRED_MESSAGE} from "@/lib/stylist-handoff";
 import { columnsForRole,workflowStageForTask,isQueuedTaskStage,isPreparationTaskStage } from "@/lib/workflow-columns";
 import { planKanbanTransition } from "@/lib/kanban-transition";
 import { taskCommandDialogKey } from "@/lib/task-command-dialog-key";
 import { requiresTaskVersion } from "@/lib/task-action-version";
-import { FileDropzone,useUploadQueue,PendingPhotoCard,PHOTO_DETAIL_GRID_CLASS, type UploadItem } from "@/components/tasks/upload";
+import { FileDropzone,useUploadQueue,PendingPhotoCard,PHOTO_DETAIL_GRID_CLASS } from "@/components/tasks/upload";
 import { TaskPhotoCard } from "@/components/tasks/task-photo-card";
-import { SignedAssetImage } from "@/components/tasks/signed-asset-image";
 import { availableReworkSelection, selectableReworkSlots, validReworkSelection } from "@/lib/rework-selection";
-import { statusOverrideReasonFields } from "@/lib/status-override-reason";
 import { lastAvailableMaterialGallery, canChoosePhotoVersion, canCollapseMaterialGallery, hideManagerReferencesInStage, shouldShowStageMaterialGallery, galleryHandoffAction, hasSubmittableGalleryPhotos } from "@/lib/material-gallery";
 import { stageMaterialSlots } from "@/lib/stage-materials";
 import { selectPhotoUploadBatch, MAX_GALLERY_PHOTOS_PER_KIND, isUploadInFlight, shouldShowUploadPreview } from "@/lib/upload-limits";
@@ -90,131 +87,6 @@ export const Route=createFileRoute("/_app/tasks/$taskId")({
  ]}),
  component:TaskPage,
 });
-function actionFields(action:TaskAction,task:Task,profiles:{id:string;full_name:string|null;role:string;permissions?:string[]}[],statusTarget?:TaskStatus|null,actor?:Profile):Field[]{
- const reason:Field={name:"reason",label:"Причина",type:"textarea",required:true};
- const employees=(r:string)=>profiles.filter(p=>p.role===r || (r==="creator" && p.permissions?.includes("tasks.claim")) || (r==="designer" && p.permissions?.includes("design.submit")) || (r==="stylist" && p.permissions?.includes("styling.finish"))).map(p=>({value:p.id,label:p.full_name||p.id}));
- switch(action){
- case "change_status":
-  if(statusTarget==="cancelled")
-   return [{...reason,label:"Причина отмены"}];
-  return [
-  {name:"status",label:"Новый статус",type:"select",required:true,
-   options:MANUAL_STATUS_OPTIONS.filter(status=>status!==task.status).map(status=>({value:status,label:taskStatusDropdownLabel(status,task,true)})),
-   ...(statusTarget && MANUAL_STATUS_OPTIONS.some(status=>status===statusTarget) &&
-        statusTarget!==task.status?{defaultValue:statusTarget}:{}),
-   hint:"Обход обычного маршрута; изменение попадёт в историю."},
-  ...statusOverrideReasonFields(),
-  ...(!stylistVerifiedCurrentCycle(task) ? [{
-   ...stylistBypassField(),
-   showIf:(values:Values)=>needsStylistBypassForStatusChange(task,val.str(values["status"])),
-  }] : []),
- ];
- case "set_stylist":return []; // Direct handoff to a shared, unassigned queue.
- case "stylist_review":return []; // Confirm directly in the gallery.
- case "reject_ai":return aiRejectionFields();
- case "approve_ai":return []; // Management approval runs directly; no dialog.
- case "assign":return ([{name:"creator_id",label:"Креатор",type:"select",options:employees("creator")},{name:"stylist_id",label:"Стилист",type:"select",options:employees("stylist")},{name:"designer_id",label:"Дизайнер",type:"select",options:employees("designer")}] as Field[])
-  .filter(field=>!actor||canAssignTaskField(task,actor,field.name as "creator_id"|"stylist_id"|"designer_id"));
- case "reject_design":return [
-  {name:"reason",label:"Причина доработки",type:"textarea",required:true,
-   placeholder:"Опишите, что нужно исправить в выбранных макетах"},
- ];
- case "deadline":return [{name:"deadline_at",label:"Новый дедлайн",type:"datetime",required:true},reason];
- case "edit_dates":return ([
-  {name:"started_at",label:"Дата начала работы",type:"datetime",defaultValue:toDatetimeLocal(task.started_at)},
-  {name:"completed_at",label:"Дата завершения",type:"datetime",defaultValue:toDatetimeLocal(task.completed_at)}
- ] as Field[]).filter(field=>!actor||canEditTaskDate(task,actor,field.name as "started_at"|"completed_at"));
- case "cancel":return [{...reason,label:"Причина отмены"}];
- case "update":return ([
- {name:"ld_article",label:"Артикул",type:"text",defaultValue:task.ld_article??""},
- {name:"product_url",label:"Ссылка на товар",type:"url",defaultValue:task.product_url??""},
- {name:"description",label:"Описание",type:"textarea",defaultValue:task.description??""},
- {name:"priority",label:"Приоритет",type:"select",options:["Low","Medium","High"].map(x=>({value:x,label:x})),defaultValue:task.priority}
- ] as Field[]).filter(field=>!actor||canEditTaskField(task,actor,field.name as "ld_article"|"product_url"|"description"|"priority"));
- default:return [];
- }
-}
-function payloadFor(action:TaskAction,v:Values,selected:string[],task:Task):Record<string,unknown>{
- const str=(key:string)=>val.str(v[key]);
- if(action==="change_status")return {status:str("status"),reason:str("reason"),
-  bypass_reason:str("bypass_reason"),
-  ...(str("workflow_stage_id")?{workflow_stage_id:str("workflow_stage_id")}:{})};
- if(action==="set_stylist")return {required:true};
- // This payload is only for an explicit workflow action dialog, never the assignee selector.
- if(action==="claim")return {advance:true};
- if(action==="claim_stylist")return task.status==="stylist"?{advance:true}:{};
- if(action==="claim_design")return {advance:true};
- if(action==="reject_ai")return aiRejectionPayload(selected,str("reason"));
- if(action==="reject_design")return {slot_ids:selected,reason:str("reason"),comment:str("comment")};
- if(action==="approve_ai")return {};
- if(action==="stylist_review")return {checked:true};
- if(action==="finish_test")return testingCompletionPayload({ ...v, notes:task.testing_notes??"" });
- if(action==="assign")return {...(str("creator_id")?{creator_id:str("creator_id")}:{}),...(str("stylist_id")?{stylist_id:str("stylist_id")}:{}),...(str("designer_id")?{designer_id:str("designer_id")}:{})};
- if(action==="deadline")return {deadline_at:val.iso(v["deadline_at"]),reason:str("reason")};
- if(action==="edit_dates")return {...("started_at" in v?{started_at:val.iso(v["started_at"])??null}:{}),...("completed_at" in v?{completed_at:val.iso(v["completed_at"])??null}:{})};
- if(action==="cancel")return {reason:str("reason")};
- if(action==="update")return Object.fromEntries(["ld_article","product_url","description","priority"]
-  .filter(field=>field in v).map(field=>[field,str(field)]));
- return {};
-}
-function AssetThumbnail({slot,compact=false,localUpload}:{
- slot:AssetSlot;compact?:boolean;localUpload?:UploadItem|undefined;
-}){
- const path=slot.current?.storage_path;
- const confirmedUploadPath=useRef<string|null>(null);
- useEffect(()=>{
-  if(localUpload?.storagePath && path===localUpload.storagePath)
-   confirmedUploadPath.current=localUpload.storagePath;
- },[path,localUpload?.storagePath]);
- // Reuse the in-browser blob during upload instead of showing the server
- // copy too early; otherwise fetch fresh signed URLs only near the viewport.
- const useLocal=!!localUpload?.preview && (
-  localUpload.stage!=="done" || !localUpload.storagePath ||
-  confirmedUploadPath.current!==localUpload.storagePath ||
-  path===localUpload.storagePath
- );
- if(useLocal && localUpload?.preview)
-  return <img src={localUpload.preview} alt={slot.current?.filename??"Материал"}
-   className={compact?"h-16 w-16 rounded-md object-contain":"h-full w-full object-cover"}/>;
- if(!path)return <ImageIcon className="size-6 text-muted-foreground"/>;
- return <SignedAssetImage path={path} alt={slot.current?.filename??"Материал"}
-  className={compact?"h-16 w-16 rounded-md object-contain":"h-full w-full object-cover"}/>;
-}
-// The request card opens as a large modal over the task list (the parent
-// /tasks layout stays mounted). Closing returns to the list with its search kept.
-function TaskModal({onClose,title,children,activityDock,details,detailsOpen=false,onDetailsToggle,editor,onEditorClose}:{
- onClose:()=>void;title:string;children:ReactNode;activityDock?:ReactNode;
- details?:ReactNode;detailsOpen?:boolean;onDetailsToggle?:()=>void;editor?:ReactNode;onEditorClose?:()=>void;
-}){
- const railVisible=!!editor||(!!details&&detailsOpen);
- return <Dialog open onOpenChange={o=>{if(!o)onClose()}}>
-  <DialogContent hideCloseButton aria-describedby={undefined}
-   onEscapeKeyDown={e=>{if(editor){e.preventDefault();onEditorClose?.()}}}
-   className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden p-0 sm:h-[94dvh] sm:max-h-[94dvh] sm:w-[95vw] sm:max-w-[1500px] sm:rounded-xl">
-   <DialogHeader className="flex shrink-0 flex-row items-center gap-3 space-y-0 border-b px-4 py-3 text-left sm:px-6">
-    <DialogTitle className="mr-auto min-w-0 flex-1 truncate text-xs font-medium leading-5 text-muted-foreground sm:text-sm" title={title}>
-     {title}
-    </DialogTitle>
-    {details&&<Button type="button" variant="ghost" size="sm" aria-controls="task-details-rail"
-     aria-expanded={railVisible} aria-label={railVisible&&!editor?"Скрыть сведения":"Показать сведения"}
-     onClick={editor?onEditorClose:onDetailsToggle}>
-     {railVisible&&!editor?<PanelRightClose className="size-4"/>:<PanelRightOpen className="size-4"/>}
-     <span className="hidden sm:inline">Сведения</span>
-    </Button>}
-    <DialogClose asChild><Button variant="outline" size="icon" aria-label="Закрыть карточку заявки" className="size-8 shrink-0">
-     <X className="size-4" aria-hidden="true"/>
-    </Button></DialogClose>
-   </DialogHeader>
-   <TaskModalLayout activityDock={activityDock}
-    rail={railVisible?<aside id="task-details-rail"
-     aria-label={editor?"Редактирование сведений":"Сведения заявки"}
-     className="absolute inset-y-0 right-0 z-20 flex w-full min-h-0 flex-col overflow-y-auto border-l bg-background shadow-xl sm:w-[340px] md:relative md:shrink-0 md:shadow-none lg:w-[370px]"
-    >{editor??details}</aside>:null}>
-    {children}
-   </TaskModalLayout>
-  </DialogContent>
- </Dialog>;
-}
 type GalleryPreviewEntry = {
  slot: AssetSlot;
  version: AssetVersion;
