@@ -201,6 +201,15 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
     if (op==="stylist_library_list" || op==="stylist_library_attach" || op==="stylist_storage_list" || op==="stylist_storage_mkdir")
       return handleStylistLibrary(admin,token,op,data,respond);
+    if (op === "product_create") {
+      const { data: id, error } = await admin.rpc("local_create_product", {
+        p_token: token, p_article: data.article, p_category: data.category, p_url: data.product_url,
+      });
+      if (error?.code === "23505") return respond({ error: "Товар с таким артикулом уже существует." }, 409);
+      if (error?.code === "22023") return respond({ error: "Проверьте артикул, категорию и ссылку на товар." }, 400);
+      if (error) return safeRpcResponse(error);
+      return respond({ data: id });
+    }
     if (op === "product_suggest") {
       if (typeof data.query !== "string" || data.query.length > 100 ||
           /[\x00-\x1f\x7f]/.test(data.query))

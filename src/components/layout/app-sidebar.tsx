@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BarChart3, FolderKanban, HardDrive, Settings2 } from "lucide-react";
+import { BarChart3, FolderKanban, HardDrive, Package, Settings2 } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -12,7 +12,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useMe } from "@/hooks/use-auth";
-import { canAdministerCategories, canManageEmployees, canUnlockAccounts, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
+import { canCreateTask, canAdministerCategories, canManageEmployees, canUnlockAccounts, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
 
 /** Primary navigation only; account actions are in the top-right header. */
 export function AppSidebar() {
@@ -21,6 +21,7 @@ export function AppSidebar() {
 
   const items = [
     { to: "/tasks", label: "Заявки", icon: FolderKanban, show: true },
+    { to: "/products", label: "Товары", icon: Package, show: canCreateTask(me) },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: canViewStylistStorage(me) },
     { to: "/analytics", label: "Аналитика", icon: BarChart3, show: canViewAnalytics(me) },
     { to: "/employees", label: "Администрирование", icon: Settings2, show: canManageEmployees(me) || canAdministerCategories(me) || canUnlockAccounts(me) },

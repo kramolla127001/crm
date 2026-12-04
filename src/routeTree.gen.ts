@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppAnalyticsRouteImport } from './routes/_app.analytics'
 import { Route as AppCategoriesRouteImport } from './routes/_app.categories'
 import { Route as AppEmployeesRouteImport } from './routes/_app.employees'
+import { Route as AppProductsRouteImport } from './routes/_app.products'
 import { Route as AppStorageRouteImport } from './routes/_app.storage'
 import { Route as AppTasksRouteImport } from './routes/_app.tasks'
 import { Route as AppTasksIndexRouteImport } from './routes/_app.tasks.index'
@@ -49,6 +50,11 @@ const AppEmployeesRoute = AppEmployeesRouteImport.update({
   path: '/employees',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProductsRoute = AppProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppStorageRoute = AppStorageRouteImport.update({
   id: '/storage',
   path: '/storage',
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AppAnalyticsRoute
   '/categories': typeof AppCategoriesRoute
   '/employees': typeof AppEmployeesRoute
+  '/products': typeof AppProductsRoute
   '/storage': typeof AppStorageRoute
   '/tasks': typeof AppTasksRouteWithChildren
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AppAnalyticsRoute
   '/categories': typeof AppCategoriesRoute
   '/employees': typeof AppEmployeesRoute
+  '/products': typeof AppProductsRoute
   '/storage': typeof AppStorageRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/tasks': typeof AppTasksIndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/employees': typeof AppEmployeesRoute
+  '/_app/products': typeof AppProductsRoute
   '/_app/storage': typeof AppStorageRoute
   '/_app/tasks': typeof AppTasksRouteWithChildren
   '/_app/tasks/$taskId': typeof AppTasksTaskIdRoute
@@ -112,6 +121,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/categories'
     | '/employees'
+    | '/products'
     | '/storage'
     | '/tasks'
     | '/tasks/$taskId'
@@ -123,6 +133,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/categories'
     | '/employees'
+    | '/products'
     | '/storage'
     | '/tasks/$taskId'
     | '/tasks'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/_app/analytics'
     | '/_app/categories'
     | '/_app/employees'
+    | '/_app/products'
     | '/_app/storage'
     | '/_app/tasks'
     | '/_app/tasks/$taskId'
@@ -190,6 +202,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmployeesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/products': {
+      id: '/_app/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof AppProductsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/storage': {
       id: '/_app/storage'
       path: '/storage'
@@ -239,6 +258,7 @@ interface AppRouteChildren {
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppEmployeesRoute: typeof AppEmployeesRoute
+  AppProductsRoute: typeof AppProductsRoute
   AppStorageRoute: typeof AppStorageRoute
   AppTasksRoute: typeof AppTasksRouteWithChildren
 }
@@ -247,6 +267,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppCategoriesRoute: AppCategoriesRoute,
   AppEmployeesRoute: AppEmployeesRoute,
+  AppProductsRoute: AppProductsRoute,
   AppStorageRoute: AppStorageRoute,
   AppTasksRoute: AppTasksRouteWithChildren,
 }
