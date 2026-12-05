@@ -12,7 +12,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useMe } from "@/hooks/use-auth";
-import { canCreateTask, canAdministerCategories, canManageEmployees, canUnlockAccounts, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
+import { hasPermission, canAdministerCategories, canManageEmployees, canUnlockAccounts, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
 
 /** Primary navigation only; account actions are in the top-right header. */
 export function AppSidebar() {
@@ -21,7 +21,7 @@ export function AppSidebar() {
 
   const items = [
     { to: "/tasks", label: "Заявки", icon: FolderKanban, show: true },
-    { to: "/products", label: "Товары", icon: Package, show: canCreateTask(me) },
+    { to: "/products", label: "Товары", icon: Package, show: hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: canViewStylistStorage(me) },
     { to: "/analytics", label: "Аналитика", icon: BarChart3, show: canViewAnalytics(me) },
     { to: "/employees", label: "Администрирование", icon: Settings2, show: canManageEmployees(me) || canAdministerCategories(me) || canUnlockAccounts(me) },

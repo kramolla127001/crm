@@ -239,7 +239,17 @@ function EmployeesManagement({tab}:{tab:"staff"|"roles"}){
   setDraft({slug:r.slug,name:r.name,description:r.description,active:r.active,permissions,workflowColumns:normalizeWorkflowColumns(r.workflow_columns??[]),categoryId:r.role_category_id,isNew:false});
  };
  const newRole=()=>setDraft({slug:"",name:"",description:"",active:true,permissions:[],workflowColumns:[...WORKFLOW_COLUMN_IDS],categoryId:null,isNew:true});
- const changeGrant=(key:string,yes:boolean)=>setDraft(d=>d?{...d,permissions:yes?[...new Set([...d.permissions,key])]:d.permissions.filter(x=>x!==key)}:d);
+ const changeGrant=(key:string,yes:boolean)=>setDraft(d=>{
+  if(!d)return d;
+  const permissions=new Set(d.permissions);
+  if(yes){
+   if(key.startsWith("catalog."))permissions.add("catalog.view");
+   permissions.add(key);
+  }else if(key==="catalog.view"){
+   for(const grant of permissions)if(grant.startsWith("catalog."))permissions.delete(grant);
+  }else permissions.delete(key);
+  return {...d,permissions:[...permissions]};
+ });
  const changeWorkflowColumn=(id:WorkflowColumnId,show:boolean)=>setDraft(d=>d?{
   ...d,workflowColumns:WORKFLOW_COLUMN_IDS.filter(column=>column===id?show:d.workflowColumns.includes(column)),
  }:d);

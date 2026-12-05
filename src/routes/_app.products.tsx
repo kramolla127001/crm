@@ -10,14 +10,17 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { ProductDialog } from "@/components/products/create-product-dialog";
 import { useMe } from "@/hooks/use-auth";
 import { gateway } from "@/lib/local-client";
-import { canCreateTask } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 
 
 export const Route = createFileRoute("/_app/products")({ component: Products });
 
 function Products() {
   const me = useMe();
-  const allowed = canCreateTask(me);
+  const allowed = hasPermission(me, "catalog.view");
+  const canCreate = allowed && hasPermission(me, "catalog.create");
+  const canEdit = allowed && hasPermission(me, "catalog.edit");
+  const canDelete = allowed && hasPermission(me, "catalog.delete");
   const cache = useQueryClient();
   const queryKey = ["catalog-products", me?.id];
   const products = useQuery({ queryKey, enabled: allowed, queryFn: () => gateway<CatalogRow[]>("product_list") });
@@ -28,7 +31,7 @@ function Products() {
   const [removing, setRemoving] = useState<CatalogRow>();
   const [deleteError, setDeleteError] = useState("");
   async function remove() {
-    if (!removing || saving) return;
+    if (!canDelete || !removing || saving) return;
     setSaving(true);
     try {
       await gateway("product_delete", {id:removing.id, updated_at:removing.updated_at});
@@ -49,12 +52,12 @@ function Products() {
   return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold">Товары</h1>
-      {allowed && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); } }}>
-        <DialogTrigger asChild><Button>Создать товар</Button></DialogTrigger>
-        {open && <ProductDialog product={editing} saving={saving} setSaving={setSaving} onSaved={saved} />}
+      {(canCreate || canEdit) && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); } }}>
+        {canCreate && <DialogTrigger asChild><Button>Создать товар</Button></DialogTrigger>}
+        {open && (editing ? canEdit : canCreate) && <ProductDialog product={editing} saving={saving} setSaving={setSaving} onSaved={saved} />}
       </Dialog>}
     </div>
-    <AlertDialog open={!!removing} onOpenChange={next => { if (!next && !saving) setRemoving(undefined); }}>
+    <AlertDialog open={canDelete && !!removing} onOpenChange={next => { if (!next && !saving) setRemoving(undefined); }}>
       <AlertDialogContent>
         <AlertDialogTitle>Удалить товар «{removing?.article}»?</AlertDialogTitle>
         <AlertDialogDescription>Товар будет удалён из каталога.</AlertDialogDescription>
@@ -88,10 +91,10 @@ function Products() {
                 </span>
               </td>
               <td className="px-2 py-1"><div className="flex justify-end">
-                <Button variant="ghost" size="icon" title="Редактировать" aria-label={`Редактировать ${product.article}`}
-                  onClick={() => {setEditing(product); setOpen(true);}}><Pencil /></Button>
-                <Button variant="ghost" size="icon" title="Удалить" aria-label={`Удалить ${product.article}`}
-                  onClick={() => {setRemoving(product); setDeleteError("");}}><X /></Button>
+                {canEdit && <Button variant="ghost" size="icon" title="Редактировать" aria-label={`Редактировать ${product.article}`}
+                  onClick={() => {setEditing(product); setOpen(true);}}><Pencil /></Button>}
+                {canDelete && <Button variant="ghost" size="icon" title="Удалить" aria-label={`Удалить ${product.article}`}
+                  onClick={() => {setRemoving(product); setDeleteError("");}}><X /></Button>}
               </div></td>
             </tr>)}
             {(products.isError || !products.data?.length) && <tr><td colSpan={5} className="px-4 py-6 text-center">
