@@ -74,11 +74,20 @@ function Products() {
             <th scope="col"><span className="sr-only">Действия</span></th>
           </tr></thead>
           <tbody>
-            {products.data?.map(product => <tr key={product.id} className="border-b last:border-0">
+            {products.data?.map(product => <tr key={product.id} className={product.active
+              ? "border-b bg-success/5 last:border-0"
+              : "border-b bg-muted text-muted-foreground last:border-0"}>
               <td className="px-4 py-3 font-medium">{product.article}</td>
               <td className="px-4 py-3">{product.category}</td>
               <td className="px-4 py-3"><a className="underline" href={product.product_url} target="_blank" rel="noreferrer">Открыть</a></td>
-              <td className="px-4 py-3">{product.active ? "Активен" : "Неактивен"}</td>
+              <td className="px-4 py-3">
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span aria-hidden="true" className={product.active
+                    ? "size-2 rounded-full bg-success"
+                    : "size-2 rounded-full border border-current"} />
+                  {product.active ? "Активен" : "Неактивен"}
+                </span>
+              </td>
               <td className="px-2 py-1"><div className="flex justify-end">
                 <Button variant="ghost" size="icon" title="Редактировать" aria-label={`Редактировать ${product.article}`}
                   onClick={() => {setEditing(product); setNotice(""); setOpen(true);}}><Pencil /></Button>
