@@ -2,6 +2,7 @@ import { Pencil, X } from "lucide-react";
 import type { CatalogRow } from "@/lib/api/catalog";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "@/lib/toast";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,6 @@ function Products() {
   const products = useQuery({ queryKey, enabled: allowed, queryFn: () => gateway<CatalogRow[]>("product_list") });
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
 
   const [editing, setEditing] = useState<CatalogRow>();
   const [removing, setRemoving] = useState<CatalogRow>();
@@ -32,7 +32,7 @@ function Products() {
     setSaving(true);
     try {
       await gateway("product_delete", {id:removing.id, updated_at:removing.updated_at});
-      setNotice(`Товар «${removing.article}» удалён.`);
+      toast.success(`Товар «${removing.article}» удалён.`);
       setRemoving(undefined);
       void cache.invalidateQueries({queryKey});
     } catch (reason) {
@@ -42,14 +42,14 @@ function Products() {
 
   function saved(article: string) {
     setOpen(false);
-    setNotice(`Товар «${article}» ${editing ? "обновлён" : "создан"}.`);
+    toast.success(`Товар «${article}» ${editing ? "обновлён" : "создан"}.`);
     void cache.invalidateQueries({ queryKey });
   }
 
   return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold">Товары</h1>
-      {allowed && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); setNotice(""); } }}>
+      {allowed && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); } }}>
         <DialogTrigger asChild><Button>Создать товар</Button></DialogTrigger>
         {open && <ProductDialog product={editing} saving={saving} setSaving={setSaving} onSaved={saved} />}
       </Dialog>}
@@ -64,7 +64,6 @@ function Products() {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    {notice && <p role="status" className="text-sm">{notice}</p>}
     {!allowed ? <p>Нет доступа к каталогу.</p> :
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full text-left text-sm">
@@ -90,9 +89,9 @@ function Products() {
               </td>
               <td className="px-2 py-1"><div className="flex justify-end">
                 <Button variant="ghost" size="icon" title="Редактировать" aria-label={`Редактировать ${product.article}`}
-                  onClick={() => {setEditing(product); setNotice(""); setOpen(true);}}><Pencil /></Button>
+                  onClick={() => {setEditing(product); setOpen(true);}}><Pencil /></Button>
                 <Button variant="ghost" size="icon" title="Удалить" aria-label={`Удалить ${product.article}`}
-                  onClick={() => {setRemoving(product); setNotice(""); setDeleteError("");}}><X /></Button>
+                  onClick={() => {setRemoving(product); setDeleteError("");}}><X /></Button>
               </div></td>
             </tr>)}
             {(products.isError || !products.data?.length) && <tr><td colSpan={5} className="px-4 py-6 text-center">
