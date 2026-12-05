@@ -1,14 +1,16 @@
+import { Pencil, X } from "lucide-react";
+import type { CatalogRow } from "@/lib/api/catalog";
+import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { CreateProductDialog } from "@/components/products/create-product-dialog";
+import { ProductDialog } from "@/components/products/create-product-dialog";
 import { useMe } from "@/hooks/use-auth";
 import { gateway } from "@/lib/local-client";
 import { canCreateTask } from "@/lib/permissions";
 
-type Product = { id: string; article: string; category: string; product_url: string; active: boolean };
 
 export const Route = createFileRoute("/_app/products")({ component: Products });
 
@@ -17,25 +19,51 @@ function Products() {
   const allowed = canCreateTask(me);
   const cache = useQueryClient();
   const queryKey = ["catalog-products", me?.id];
-  const products = useQuery({ queryKey, enabled: allowed, queryFn: () => gateway<Product[]>("product_list") });
+  const products = useQuery({ queryKey, enabled: allowed, queryFn: () => gateway<CatalogRow[]>("product_list") });
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
 
-  function created(article: string) {
+  const [editing, setEditing] = useState<CatalogRow>();
+  const [removing, setRemoving] = useState<CatalogRow>();
+  const [deleteError, setDeleteError] = useState("");
+  async function remove() {
+    if (!removing || saving) return;
+    setSaving(true);
+    try {
+      await gateway("product_delete", {id:removing.id, updated_at:removing.updated_at});
+      setNotice(`Товар «${removing.article}» удалён.`);
+      setRemoving(undefined);
+      void cache.invalidateQueries({queryKey});
+    } catch (reason) {
+      setDeleteError(reason instanceof Error ? reason.message : "Не удалось удалить товар.");
+    } finally { setSaving(false); }
+  }
+
+  function saved(article: string) {
     setOpen(false);
-    setNotice(`Товар «${article}» создан.`);
+    setNotice(`Товар «${article}» ${editing ? "обновлён" : "создан"}.`);
     void cache.invalidateQueries({ queryKey });
   }
 
   return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold">Товары</h1>
-      {allowed && <Dialog open={open} onOpenChange={next => { if (!saving) { setOpen(next); setNotice(""); } }}>
+      {allowed && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); setNotice(""); } }}>
         <DialogTrigger asChild><Button>Создать товар</Button></DialogTrigger>
-        {open && <CreateProductDialog saving={saving} setSaving={setSaving} onCreated={created} />}
+        {open && <ProductDialog product={editing} saving={saving} setSaving={setSaving} onSaved={saved} />}
       </Dialog>}
     </div>
+    <AlertDialog open={!!removing} onOpenChange={next => { if (!next && !saving) setRemoving(undefined); }}>
+      <AlertDialogContent>
+        <AlertDialogTitle>Удалить товар «{removing?.article}»?</AlertDialogTitle>
+        <AlertDialogDescription>Товар будет удалён из каталога.</AlertDialogDescription>
+        {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+        <AlertDialogFooter><AlertDialogCancel disabled={saving}>Отмена</AlertDialogCancel>
+          <Button variant="destructive" disabled={saving} onClick={remove}>{saving ? "Удаление…" : "Удалить"}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {!allowed ? <p>Нет доступа к каталогу.</p> :
       <div className="overflow-x-auto rounded-lg border bg-card">
@@ -43,6 +71,7 @@ function Products() {
           <thead className="border-b bg-muted/50"><tr>
             {["Артикул", "Категория", "Ссылка на товар", "Статус"].map(title =>
               <th key={title} scope="col" className="px-4 py-3 font-medium">{title}</th>)}
+            <th scope="col"><span className="sr-only">Действия</span></th>
           </tr></thead>
           <tbody>
             {products.data?.map(product => <tr key={product.id} className="border-b last:border-0">
@@ -50,8 +79,14 @@ function Products() {
               <td className="px-4 py-3">{product.category}</td>
               <td className="px-4 py-3"><a className="underline" href={product.product_url} target="_blank" rel="noreferrer">Открыть</a></td>
               <td className="px-4 py-3">{product.active ? "Активен" : "Неактивен"}</td>
+              <td className="px-2 py-1"><div className="flex justify-end">
+                <Button variant="ghost" size="icon" title="Редактировать" aria-label={`Редактировать ${product.article}`}
+                  onClick={() => {setEditing(product); setNotice(""); setOpen(true);}}><Pencil /></Button>
+                <Button variant="ghost" size="icon" title="Удалить" aria-label={`Удалить ${product.article}`}
+                  onClick={() => {setRemoving(product); setNotice(""); setDeleteError("");}}><X /></Button>
+              </div></td>
             </tr>)}
-            {(products.isError || !products.data?.length) && <tr><td colSpan={4} className="px-4 py-6 text-center">
+            {(products.isError || !products.data?.length) && <tr><td colSpan={5} className="px-4 py-6 text-center">
               {products.isError ? <><span role="alert">Не удалось загрузить товары. </span>
                 <Button variant="outline" onClick={() => void products.refetch()}>Повторить</Button></> :
                 products.isPending ? "Загрузка…" : "Пока нет товаров."}

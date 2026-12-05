@@ -211,11 +211,19 @@ Deno.serve(async (req) => {
       });
       return error ? safeRpcResponse(error) : respond({ data: categories });
     }
-    if (op === "product_create") {
-      const { data: id, error } = await admin.rpc("local_create_product", {
+    if (op === "product_delete") {
+      const { error } = await admin.rpc("local_delete_product", { p_token: token, p_id: data.id, p_version: data.updated_at });
+      if (error?.code === "23503") return respond({error:"Товар используется в заявке. Можно сделать его неактивным."},409);
+      if (error?.code === "40001") return respond({error:"Товар изменён или удалён. Обновите список."},409);
+      return error ? safeRpcResponse(error) : respond({data:true});
+    }
+    if (op === "product_create" || op === "product_update") {
+      const { data: id, error } = await admin.rpc(op === "product_create" ? "local_create_product" : "local_update_product", {
+        ...(op === "product_update" ? {p_id:data.id, p_version:data.updated_at, p_active:data.active} : {}),
         p_token: token, p_article: data.article, p_category: data.category, p_url: data.product_url,
       });
       if (error?.code === "23503") return respond({ error: "Выберите категорию из справочника." }, 400);
+      if (error?.code === "40001") return respond({error:"Товар изменён или удалён. Обновите список."},409);
       if (error?.code === "23505") return respond({ error: "Товар с таким артикулом уже существует." }, 409);
       if (error?.code === "22023") return respond({ error: "Проверьте артикул, категорию и ссылку на товар." }, 400);
       if (error) return safeRpcResponse(error);
