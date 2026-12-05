@@ -238,16 +238,20 @@ function EmployeesManagement({tab}:{tab:"staff"|"roles"}){
   const permissions=(grantsQuery.data??[]).filter(x=>x.role_slug===r.slug).map(x=>x.permission_key);
   setDraft({slug:r.slug,name:r.name,description:r.description,active:r.active,permissions,workflowColumns:normalizeWorkflowColumns(r.workflow_columns??[]),categoryId:r.role_category_id,isNew:false});
  };
- const newRole=()=>setDraft({slug:"",name:"",description:"",active:true,permissions:[],workflowColumns:[...WORKFLOW_COLUMN_IDS],categoryId:null,isNew:true});
+ const newRole=()=>setDraft({slug:"",name:"",description:"",active:true,permissions:[],workflowColumns:[],categoryId:null,isNew:true});
  const changeGrant=(key:string,yes:boolean)=>setDraft(d=>{
   if(!d)return d;
   const permissions=new Set(d.permissions);
   if(yes){
    if(key.startsWith("catalog."))permissions.add("catalog.view");
+   if(key==="analytics.rejections")permissions.add("analytics.view");
    permissions.add(key);
   }else if(key==="catalog.view"){
    for(const grant of permissions)if(grant.startsWith("catalog."))permissions.delete(grant);
-  }else permissions.delete(key);
+  }else {
+   permissions.delete(key);
+   if(key==="analytics.view")permissions.delete("analytics.rejections");
+  }
   return {...d,permissions:[...permissions]};
  });
  const changeWorkflowColumn=(id:WorkflowColumnId,show:boolean)=>setDraft(d=>d?{
@@ -723,15 +727,15 @@ function EmployeesManagement({tab}:{tab:"staff"|"roles"}){
      <p className="text-xs text-muted-foreground">Выбрано {draft.workflowColumns.length} из {WORKFLOW_COLUMNS.length}. Superuser видит все.</p>
     </section>
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Разрешения на действия</h3><div className="flex gap-2">
-     <Button variant="outline" size="sm" onClick={()=>setDraft({...draft,permissions:(permsQuery.data??[]).map(p=>p.key)})}>Выбрать все</Button>
+     <Button variant="outline" size="sm" onClick={()=>setDraft({...draft,permissions:(permsQuery.data??[]).filter(p=>p.key!=="security.unlock_accounts"||draft.slug==="technical_specialist").map(p=>p.key)})}>Выбрать все</Button>
      <Button variant="outline" size="sm" onClick={()=>setDraft({...draft,permissions:[]})}>Снять все</Button>
     </div></div>
     {permsQuery.isPending||grantsQuery.isPending?<LoadingState/>:permsQuery.error||grantsQuery.error?<ErrorState error={permsQuery.error??grantsQuery.error}/>:<div className="grid gap-4 lg:grid-cols-2">
       {groups.map(([group,perms])=><section key={group} className="rounded-lg border p-4 space-y-3">
        <h4 className="font-semibold">{group}</h4>
        {perms.map(p=><label key={p.key} className="flex cursor-pointer gap-3 text-sm">
-        <input className="mt-1" type="checkbox" checked={draft.permissions.includes(p.key)} onChange={e=>changeGrant(p.key,e.target.checked)}/>
-        <span title={p.key}>{p.label}</span>
+        <input className="mt-1" type="checkbox" checked={draft.permissions.includes(p.key)} disabled={p.key==="security.unlock_accounts" && draft.slug!=="technical_specialist" && !draft.permissions.includes(p.key)} onChange={e=>changeGrant(p.key,e.target.checked)}/>
+        <span title={p.key}>{p.label}{p.key==="security.unlock_accounts" && " (технический специалист)"}</span>
        </label>)}
       </section>)}
     </div>}
