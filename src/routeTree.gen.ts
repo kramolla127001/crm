@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppAnalyticsRouteImport } from './routes/_app.analytics'
+import { Route as AppBoardsRouteImport } from './routes/_app.boards'
 import { Route as AppCategoriesRouteImport } from './routes/_app.categories'
 import { Route as AppEmployeesRouteImport } from './routes/_app.employees'
 import { Route as AppProductsRouteImport } from './routes/_app.products'
@@ -38,6 +39,11 @@ const LoginRoute = LoginRouteImport.update({
 const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBoardsRoute = AppBoardsRouteImport.update({
+  id: '/boards',
+  path: '/boards',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCategoriesRoute = AppCategoriesRouteImport.update({
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/analytics': typeof AppAnalyticsRoute
+  '/boards': typeof AppBoardsRoute
   '/categories': typeof AppCategoriesRoute
   '/employees': typeof AppEmployeesRoute
   '/products': typeof AppProductsRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/analytics': typeof AppAnalyticsRoute
+  '/boards': typeof AppBoardsRoute
   '/categories': typeof AppCategoriesRoute
   '/employees': typeof AppEmployeesRoute
   '/products': typeof AppProductsRoute
@@ -105,6 +113,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/_app/analytics': typeof AppAnalyticsRoute
+  '/_app/boards': typeof AppBoardsRoute
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/employees': typeof AppEmployeesRoute
   '/_app/products': typeof AppProductsRoute
@@ -119,6 +128,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/analytics'
+    | '/boards'
     | '/categories'
     | '/employees'
     | '/products'
@@ -131,6 +141,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/analytics'
+    | '/boards'
     | '/categories'
     | '/employees'
     | '/products'
@@ -143,6 +154,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/_app/analytics'
+    | '/_app/boards'
     | '/_app/categories'
     | '/_app/employees'
     | '/_app/products'
@@ -186,6 +198,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AppAnalyticsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/boards': {
+      id: '/_app/boards'
+      path: '/boards'
+      fullPath: '/boards'
+      preLoaderRoute: typeof AppBoardsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/categories': {
@@ -256,6 +275,7 @@ const AppTasksRouteWithChildren = AppTasksRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppBoardsRoute: typeof AppBoardsRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppEmployeesRoute: typeof AppEmployeesRoute
   AppProductsRoute: typeof AppProductsRoute
@@ -265,6 +285,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAnalyticsRoute: AppAnalyticsRoute,
+  AppBoardsRoute: AppBoardsRoute,
   AppCategoriesRoute: AppCategoriesRoute,
   AppEmployeesRoute: AppEmployeesRoute,
   AppProductsRoute: AppProductsRoute,

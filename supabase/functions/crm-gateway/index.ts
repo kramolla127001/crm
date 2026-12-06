@@ -201,6 +201,14 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
     if (op==="stylist_library_list" || op==="stylist_library_attach" || op==="stylist_storage_list" || op==="stylist_storage_mkdir")
       return handleStylistLibrary(admin,token,op,data,respond);
+    if (["board_list","board_create","board_requests","board_publish","board_add_request","board_move"].includes(op)) {
+      const {data: result,error} = await admin.rpc("local_board_action", {p_token:token,p_action:op,p_data:data});
+      if (error?.code === "P0001" && /^[А-ЯЁ]/u.test(error.message))
+        return respond({error:error.message},400);
+      if (error?.code === "23514" || error?.code === "23502")
+        return respond({error:"Проверьте название воронки или заявки."},400);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "product_list") {
       const { data: products, error } = await admin.rpc("local_catalog_product_list", { p_token: token });
       return error ? safeRpcResponse(error) : respond({ data: products });

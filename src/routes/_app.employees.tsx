@@ -731,6 +731,7 @@ function EmployeesManagement({tab}:{tab:"staff"|"roles"}){
      <Button variant="outline" size="sm" onClick={()=>setDraft({...draft,permissions:[]})}>Снять все</Button>
     </div></div>
     {permsQuery.isPending||grantsQuery.isPending?<LoadingState/>:permsQuery.error||grantsQuery.error?<ErrorState error={permsQuery.error??grantsQuery.error}/>:<div className="grid gap-4 lg:grid-cols-2">
+      {groups.length===0 && <p className="text-sm text-muted-foreground">Справочник разрешений пуст.</p>}
       {groups.map(([group,perms])=><section key={group} className="rounded-lg border p-4 space-y-3">
        <h4 className="font-semibold">{group}</h4>
        {perms.map(p=><label key={p.key} className="flex cursor-pointer gap-3 text-sm">
