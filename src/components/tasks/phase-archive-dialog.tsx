@@ -141,8 +141,8 @@ export function PhaseArchiveDialog({
   refetchOnMount:"always",
  });
  const data=detail.data;
- const categories=queryClient.getQueryData<Category[]>(qk.categories)??[];
- const task=useMemo(()=>archive&&data?archiveSnapshotTask(archive,data,profiles,categories):null,
+ const categories=queryClient.getQueryData<Category[]>(qk.categories);
+ const task=useMemo(()=>archive&&data?archiveSnapshotTask(archive,data,profiles,categories??[]):null,
   [archive,data,profiles,categories]);
  const events=useMemo(()=>data?frozenArchiveRows(
   data.event_snapshot?.events,data.captured_at,data.event_cutoff_id):[],[data]);
