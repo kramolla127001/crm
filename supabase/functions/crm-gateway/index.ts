@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     }
     if (op === "product_suggest") {
       if (typeof data.query !== "string" || data.query.length > 100 ||
-          /[\x00-\x1f\x7f]/.test(data.query))
+          Array.from(data.query).some(char=>{const code=char.charCodeAt(0);return code<=31||code===127;}))
         return respond({error:"Некорректный поисковый запрос"},400);
       const {data:products,error:catalogError}=await admin.rpc("local_product_suggestions",{
         p_token:token,p_query:data.query,
