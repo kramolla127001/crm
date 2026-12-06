@@ -112,9 +112,13 @@ function TaskPage(){
  const activity=useTaskActivity(taskId,!!task);
  // Use the same stage visits for rendering and for resetting gallery defaults.
  // A new visit can have the same status/substage as an earlier visit.
+ const activityTaskId=task?.id;
+ const activityStatus=task?.status;
+ const activityCreatedAt=task?.created_at;
  const stages=useMemo(
-  ()=>task?buildTaskActivity(activity.data??[],[],task.status,task.created_at):[],
-  [activity.data,task?.id,task?.status,task?.created_at],
+  ()=>activityStatus!==undefined&&activityCreatedAt!==undefined
+   ?buildTaskActivity(activity.data??[],[],activityStatus,activityCreatedAt):[],
+  [activity.data,activityTaskId,activityStatus,activityCreatedAt],
  );
  const visibleStages=useMemo(()=>unifiedReviewStages(stages),[stages]);
  const currentVisitId=visibleStages[0]?.id;
