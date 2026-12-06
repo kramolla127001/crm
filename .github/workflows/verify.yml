@@ -31,6 +31,30 @@ jobs:
       - name: lint:quality
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run lint:quality
+      # Test the candidate against a disposable local PostgreSQL 17 container.
+      # No Supabase connection or live project credentials are used.
+      - name: E1 permission core SQL (isolated)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="crm-e1-sql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run --detach --network none --name "$name" \
+            -e POSTGRES_PASSWORD=isolated-ci-only \
+            -e POSTGRES_DB=crm_e1_isolated_test postgres:17
+          ready=0
+          for i in $(seq 1 60); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d crm_e1_isolated_test; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          docker cp docs/e1 "$name:/tmp/e1"
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres \
+            -d crm_e1_isolated_test -f /tmp/e1/permission-core.spec.sql
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
