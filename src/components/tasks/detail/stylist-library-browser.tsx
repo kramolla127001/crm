@@ -17,7 +17,7 @@ function LibraryThumbnail({file,layout}:{file:StylistLibraryFile;layout:"grid"|"
  const [failed,setFailed]=useState(false);
  useEffect(()=>setFailed(false),[file.path,file.preview_url]);
  if(!file.preview_url||failed)
-  return <span role="status" className={cn(
+  return <span role="status" aria-label="Ошибка загрузки фотографии" className={cn(
    "flex items-center justify-center text-center text-[10px] leading-tight text-muted-foreground",
    layout==="grid"?"h-full w-full px-2":"min-h-9 w-24 shrink-0 px-1")}>
    Ошибка загрузки фотографии
@@ -172,7 +172,7 @@ export function StylistLibraryBrowser({taskId,remaining,onBusyChange}:{
    className={cn("grid min-h-12 grid-cols-[minmax(0,1fr)_5.5rem_4rem] items-center gap-3 border-b border-border/60 px-2 hover:bg-muted/40",
     checked&&"bg-primary/10")}>
    <button type="button" onClick={()=>toggle(file)} disabled={busy}
-    aria-pressed={checked} className="flex min-w-0 items-center gap-3 text-left text-sm">
+    aria-pressed={checked} aria-label={checked?`Снять выбор ${file.name}`:`Выбрать ${file.name}`} className="flex min-w-0 items-center gap-3 text-left text-sm">
     <span className={cn("flex size-5 shrink-0 items-center justify-center rounded border",
      checked?"border-primary bg-primary text-primary-foreground":"border-border")}>
      {checked&&<Check className="size-3.5"/>}
@@ -227,14 +227,14 @@ export function StylistLibraryBrowser({taskId,remaining,onBusyChange}:{
     </div>}
     <div className={view==="grid"?PHOTO_DETAIL_GRID_CLASS:"space-y-0"}>
      {folders.map(dir=>view==="grid"
-      ?<button type="button" key={dir.path} onClick={()=>goTo(dir.path)}
+      ?<button type="button" key={dir.path} aria-label={dir.name} onClick={()=>goTo(dir.path)}
         className="flex min-w-0 flex-col items-center gap-2 rounded-lg border border-border bg-muted/20 p-4 hover:bg-muted/40">
         <Folder className="size-9 text-primary"/>
         <span title={dir.storage_name&&dir.storage_name!==dir.name
          ?"Путь в Storage: "+dir.path:dir.name}
          className="w-full truncate text-center text-xs text-foreground">{dir.name}</span>
        </button>
-      :<button type="button" key={dir.path} onClick={()=>goTo(dir.path)}
+      :<button type="button" key={dir.path} aria-label={dir.name} onClick={()=>goTo(dir.path)}
         className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_5.5rem_4rem] items-center gap-3 border-b border-border/60 px-2 text-left text-sm hover:bg-muted/40">
         <span className="flex min-w-0 items-center gap-3 text-foreground">
          <Folder className="size-7 shrink-0 text-primary"/>
