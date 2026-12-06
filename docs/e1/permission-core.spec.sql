@@ -169,3 +169,6 @@ BEGIN
  IF failed IS NOT NULL THEN RAISE EXCEPTION 'E1 authorization checks failed: %',failed; END IF;
 END $test$;
 SELECT count(*) AS passed_checks FROM e1_results;
+
+-- Run extended scopes in the same disposable database after base assertions.
+\ir permission-scopes-extended.spec.sql
