@@ -5,11 +5,19 @@
  *
  * This file intentionally does not create a Supabase Auth client.
  */
-const FALLBACK_SUPABASE_URL = "https://qdhllupqrjwoyawkkmam.supabase.co";
-const FALLBACK_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_q8nfwBLKngHAUReclDqONQ_1U8EuyrC";
-export const SUPABASE_URL: string =
-  (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || FALLBACK_SUPABASE_URL;
-export const SUPABASE_PUBLISHABLE_KEY: string =
-  (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ||
-  FALLBACK_SUPABASE_PUBLISHABLE_KEY;
+function requireEnv(name: string, value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`Missing required CRM environment variable: ${name}`);
+  }
+  return value.trim();
+}
+
+export const SUPABASE_URL = requireEnv(
+  "VITE_SUPABASE_URL",
+  import.meta.env["VITE_SUPABASE_URL"],
+);
+export const SUPABASE_PUBLISHABLE_KEY = requireEnv(
+  "VITE_SUPABASE_PUBLISHABLE_KEY",
+  import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+);
 export const ASSET_BUCKET = "task-assets";
