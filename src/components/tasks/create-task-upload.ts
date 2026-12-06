@@ -155,15 +155,19 @@ export function useCreationDraftUploads(){
  },[release]);
  useEffect(()=>{
   mounted.current=true;
+  // These collections are stable ref objects; their contents remain live until cleanup.
+  const activeControllers=controllers.current;
+  const removedIds=removed.current;
+  const activeOperations=operations.current;
   return ()=>{
    mounted.current=false;
    if(committed.current)return;
-   for(const [id,controller] of controllers.current){
-    removed.current.add(id);controller.abort();
+   for(const [id,controller] of activeControllers){
+    removedIds.add(id);controller.abort();
    }
    const draftRequest=beginRef.current;
    const currentDraft=draftRef.current;
-   const active=[...operations.current.values()];
+   const active=[...activeOperations.values()];
    for(const item of itemsRef.current)if(item.preview)URL.revokeObjectURL(item.preview);
    void (async()=>{
     try{
