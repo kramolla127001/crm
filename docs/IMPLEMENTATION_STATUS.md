@@ -1,6 +1,6 @@
 # CRM — Implementation status
 
-Updated 2026-12-07. E0 stabilization in progress; E1 not started.
+Updated 2026-12-07. E0 stabilization in progress; E1 not started. See continuation below for current backup and CI status.
 
 ## Owner decisions
 Private GitHub on Free, no server-side branch protection (accepted constraint), single owner, AI agents; Vercel URLs match per owner's verification; Docker installed; only free/local recovery environment; leave Preview roles disabled and permissions unchanged; synthetic data allowed only in Preview/local; no production writes or release without explicit approval.
@@ -25,3 +25,14 @@ Private GitHub on Free, no server-side branch protection (accepted constraint), 
 4. E0.4: inventory done, local restore/replay and actual encrypted backup outstanding. No cloud history repair, reset, new paid project or credential copying.
 5. E0.5: continue reviewing failures by behavior: permission checks, photo approval/archives, upload, workflow transitions, realtime, outdated labels and palette. Do not blanket-update expectations. Legacy brand-specific visual tests require target design decision or documented intentional changes. Browser smoke and negative authorization tests remain; role tests limited by owner decision; use isolated local fixtures for roles without changing Preview.
 6. Only mark E0 accepted after verified restore, regression review/green CI, environment smoke and documented exceptions. E1 not started.
+
+
+## Continuation after owner-confirmed offline backup — 2026-12-07
+- Owner explicitly confirmed completion of the local backup and authorized continued development. Treat backup as complete by owner attestation; agent did not independently inspect local backup bytes or execute a local restore in this session. Keep the existing no-production/no-destructive-write constraints.
+- Rechecked all four branches. main remains at 314889060b4e466fe58e89cfc3ebf76b94185091. Work branch before today's fixes was ce991f3073af9826dbf7d73ab7042673fbbf1375, 15 commits ahead of preview and zero behind.
+- Completed CI 47709561559: build, typecheck, lint passed; 861/920 tests passed, 59 failed (21 failing test files out of 119). Four fewer failures than the pre-stabilization baseline (63).
+- Five incremental fixes, no blanket test suppression: 2d5938b (signed image error accessible name), 9b20ae1 (stylist callback without forwarding DOM event), 137910f (library list/grid accessible action and error labels), 300b6da (rework status accessible name), 189f978 (creation photo-cap regression test now checks 23 inputs, accepts 20, uploads 20). Cap 20 confirmed in frontend MAX_CREATION_PHOTOS and Preview private.task_draft_commit. No business limit change.
+- Code HEAD 189f97860da38bf9ead6d2a9b82468bda0bc45d8: Vercel non-production READY at https://crm-k21j0yhfc-kramolla1.vercel.app. CI 47717281538, job 146296414875: build, typecheck, lint:quality passed; Vitest still in progress at recording time. Final regression count not yet verified.
+- PR #3 remains open, draft, mergeable, targets preview; no merge. No main/preview/backup ref changes in this session. No deployment promotion.
+- Read-only Supabase Preview: 0 tasks, 4 board_requests, 4 catalog products, 0 app_permissions. Six checked public RPCs (local_board_action, local_catalog_product_list, local_create_product, local_delete_product, local_update_product, manage_role) deny direct EXECUTE to anon and authenticated; service_role retains EXECUTE. Three Edge Functions active: crm-photo-retention v1, crm-gateway v6, task-command v1. All have verify_jwt=false; custom session/authorization must be verified via negative runtime tests, not inferred from grants. No DB writes, role changes, migration repair or Edge deployment.
+- Next: verify current CI, triage remaining regressions (transition planner parity, archive/gallery permissions and event propagation, review history, UI wording/visual contract). Resolve legacy palette expectations separately rather than reverting branding or loosening business rules. E0 still open; E1 not started. Backup verification is owner-attested, not independently witnessed.
