@@ -99,11 +99,11 @@ describe("Immediate reference uploads before task creation",()=>{
   expect(mocks.upload).toHaveBeenCalledTimes(2);
  });
 
- it("prevents more than fifteen queued images",async()=>{
+ it("prevents more than twenty queued images",async()=>{
   const {result}=renderHook(()=>useCreationDraftUploads());
-  act(()=>result.current.addFiles(Array.from({length:18},image)));
-  expect(result.current.items).toHaveLength(15);
+  act(()=>result.current.addFiles(Array.from({length:23},image)));
+  expect(result.current.items).toHaveLength(20);
   await waitFor(()=>expect(result.current.canSubmit).toBe(true));
-  expect(mocks.upload).toHaveBeenCalledTimes(15);
+  expect(mocks.upload).toHaveBeenCalledTimes(20);
  });
 });
