@@ -14,10 +14,10 @@ function requireEnv(name: string, value: unknown): string {
 
 export const SUPABASE_URL = requireEnv(
   "VITE_SUPABASE_URL",
-  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env["VITE_SUPABASE_URL"],
 );
 export const SUPABASE_PUBLISHABLE_KEY = requireEnv(
   "VITE_SUPABASE_PUBLISHABLE_KEY",
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
 );
 export const ASSET_BUCKET = "task-assets";
