@@ -1,6 +1,6 @@
 # CRM — Implementation status
 
-Updated 2026-12-07. E0 stabilization in progress; E1 not started. See continuation below for current backup and CI status.
+Updated 2026-12-07. Critical E0 gates open; E1.1 permission-first foundation started in the work branch. See ADR-001 and latest entries below.
 
 ## Owner decisions
 Private GitHub on Free, no server-side branch protection (accepted constraint), single owner, AI agents; Vercel URLs match per owner's verification; Docker installed; only free/local recovery environment; leave Preview roles disabled and permissions unchanged; synthetic data allowed only in Preview/local; no production writes or release without explicit approval.
@@ -18,7 +18,7 @@ Private GitHub on Free, no server-side branch protection (accepted constraint), 
 - Local recovery instructions: docs/E0_LOCAL_RESTORE.md, commit 4390c2fe65b8dfd92e997774bc73d13041d080fb.
 - Cloud baseline: Preview 25 public/10 private tables, 20 policies, no disabled RLS, 87 SQL functions, 20 user-defined triggers, 16 migration history entries. Production 24 public/7 private tables, 9 migration history entries. Version mismatches not repaired. No complete cloud dump or local restore verified.
 
-## E0 acceptance and next work
+## Historical E0 acceptance and next work (superseded by ADR-001 where applicable)
 1. E0.1: Git refs verified; offline bundle remains necessary.
 2. E0.2: private verified; branch protection unavailable on Free and explicitly accepted. Procedural gate: only work branch edits, no delete/force push to main/preview/backup, PR review and full green checks before merge; preserve offline bundle.
 3. E0.3: owner verified URLs; code isolation tests passed previously (5/5); independently verify runtime Network and gateway behavior; reconcile main history after green checks.
@@ -36,3 +36,12 @@ Private GitHub on Free, no server-side branch protection (accepted constraint), 
 - PR #3 remains open, draft, mergeable, targets preview; no merge. No main/preview/backup ref changes in this session. No deployment promotion.
 - Read-only Supabase Preview: 0 tasks, 4 board_requests, 4 catalog products, 0 app_permissions. Six checked public RPCs (local_board_action, local_catalog_product_list, local_create_product, local_delete_product, local_update_product, manage_role) deny direct EXECUTE to anon and authenticated; service_role retains EXECUTE. Three Edge Functions active: crm-photo-retention v1, crm-gateway v6, task-command v1. All have verify_jwt=false; custom session/authorization must be verified via negative runtime tests, not inferred from grants. No DB writes, role changes, migration repair or Edge deployment.
 - Next: verify current CI, triage remaining regressions (transition planner parity, archive/gallery permissions and event propagation, review history, UI wording/visual contract). Resolve legacy palette expectations separately rather than reverting branding or loosening business rules. E0 still open; E1 not started. Backup verification is owner-attested, not independently witnessed.
+
+
+## Permission-first direction — 2026-12-07
+- User approved proceeding after discussion of replacing hard-coded business roles with configurable permissions. See [ADR-001](ADR-001-permission-first-crm.md) for revised E0/E1 sequencing, full failure group triage, authorization boundaries and release gates. Old roadmap text above is historical; no requirement to repair obsolete role-specific tests before beginning isolated architecture work. No merge with unreviewed safety failures.
+- Final CI 47717281538: 879/920 tests passed, 41 failed in 15 files. Build, typecheck and lint successful. This is +18 passing tests from 861/920; no tests disabled.
+- E1.1 started: b04e60b adds transitional metadata-only catalog with 83 unique permission keys and fail-closed explicit-grant helper. 5980d7d adds six tests: registry integrity, role-independent behavior, no implicit owner grant in new contract, missing/unknown/absent grants, disabled account/role, no wildcard/prefix grants. Legacy authorization untouched; new helper is not wired to live operations pending backend and scope parity.
+- Sources: read-only Production permission metadata (79), four catalog keys in existing Preview migration. No production role assignments, account data or credentials copied.
+- Preview read-only checks: zero permission definitions/grants and active non-owner roles, invalid synthetic token rejected, missing actor cannot delete, zero public SECURITY DEFINER functions directly executable by anon/authenticated, 0 canonical tasks and 4 pilot board_requests. No SQL changes. This does not constitute end-to-end authorization proof.
+- Next: verify CI for new catalog and tests; finish critical E0 media/archive/session checks; design and test scoped server authorization and explicit administrative recovery; only then replace hard-coded role gates across SQL/Edge/frontend together. Do not copy production mappings or activate legacy roles.
