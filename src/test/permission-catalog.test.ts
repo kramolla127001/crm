@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import {
+  PERMISSION_CATALOG,
+  hasExplicitPermission,
+  isRegisteredPermission,
+  type EffectivePermissionContext,
+} from "@/lib/permission-catalog";
+
+const enabled: EffectivePermissionContext = {
+  accountActive: true,
+  roleActive: true,
+  permissions: ["tasks.create", "security.unlock_accounts", "catalog.view"],
+};
+
+describe("Transitional permission registry", () => {
+  it("preserves the 79 existing keys and four catalog capabilities without duplicates", () => {
+    const keys = PERMISSION_CATALOG.map(item => item.key);
+    expect(keys).toHaveLength(83);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toEqual([...keys].sort());
+    for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete"]) {
+      expect(isRegisteredPermission(key)).toBe(true);
+    }
+    for (const item of PERMISSION_CATALOG) {
+      expect(item.key).toMatch(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/);
+      expect(item.label.trim()).not.toBe("");
+      expect(item.group.trim()).not.toBe("");
+    }
+  });
+
+  it("evaluates the same explicit grants independently of the role identifier", () => {
+    const operator = { ...enabled, role: "custom_operator" };
+    const technician = { ...enabled, role: "technical_specialist" };
+    for (const context of [operator, technician]) {
+      expect(hasExplicitPermission(context, "security.unlock_accounts")).toBe(true);
+      expect(hasExplicitPermission(context, "tasks.create")).toBe(true);
+      expect(hasExplicitPermission(context, "tasks.delete")).toBe(false);
+    }
+  });
+
+  it("does not grant access implicitly to a role called superuser", () => {
+    const owner = { ...enabled, role: "superuser", permissions: [] };
+    expect(hasExplicitPermission(owner, "tasks.delete")).toBe(false);
+  });
+
+  it("denies missing grants, unknown keys and absent sessions", () => {
+    expect(hasExplicitPermission(enabled, "catalog.delete")).toBe(false);
+    expect(hasExplicitPermission({ ...enabled, permissions: ["unregistered.action"] }, "unregistered.action")).toBe(false);
+    expect(hasExplicitPermission(null, "tasks.create")).toBe(false);
+    expect(hasExplicitPermission(undefined, "tasks.create")).toBe(false);
+  });
+
+  it("denies disabled accounts and disabled roles even when the grant exists", () => {
+    expect(hasExplicitPermission({ ...enabled, accountActive: false }, "tasks.create")).toBe(false);
+    expect(hasExplicitPermission({ ...enabled, roleActive: false }, "tasks.create")).toBe(false);
+  });
+
+  it("does not treat a wildcard or a similarly named permission as a grant", () => {
+    const context = { ...enabled, permissions: ["*", "tasks.*", "tasks.view_all"] };
+    expect(hasExplicitPermission(context, "tasks.create")).toBe(false);
+    expect(hasExplicitPermission(context, "tasks.view_own")).toBe(false);
+    expect(hasExplicitPermission(context, "tasks.view_all")).toBe(true);
+  });
+});
