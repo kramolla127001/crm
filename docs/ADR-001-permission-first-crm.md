@@ -1,0 +1,55 @@
+# ADR-001 — Permission-first CRM and revised rollout
+Date: 2026-12-07. Status: accepted direction; implementation in progress. Supersedes the order and legacy-regression acceptance criteria in the original master plan, not its safety constraints.
+
+## Decision
+Remove hard-coded **business role identities**, not RBAC. A role is a configurable set of permissions. Its name, slug, display labels and board layout must not determine authority. A worker assignment (responsible employee, reviewer, assignee, team) is a task relationship, not an access-control role. Keep existing content-production workflows working through compatibility adapters until their configurable equivalents pass acceptance. Do not delete roles, tables, history, tests or branches simply because they are legacy.
+
+The protected owner/bootstrap recovery path and no-access onboarding state must be explicitly specified separately from business roles. Preserve the existing superuser recovery path until a safe replacement has been verified; never make role management or owner recovery an ordinary self-grantable permission. One owner is the current operating assumption. Multiple roles per employee, delegated grant authority and multi-tenant organizations are not in the first increment.
+
+## Verified baseline
+- Existing RBAC tables: public.app_roles, public.app_permissions, public.app_role_permissions, public.profiles.role (one role per profile), profiles.active, app_roles.active.
+- private.has_permission joins profile and role, checks both activation flags, then special-cases superuser. private.local_actor checks role/profile activation, session expiry/revocation and account lock. Current CRM sessions are independent of Supabase Auth; keep the server as the authority.
+- Cloud Preview has 0 permission rows, 0 role-permission mappings, 0 active non-owner roles by owner decision. Do not restore production mappings or activate legacy roles.
+- Transitional registry in src/lib/permission-catalog.ts: 79 existing production permission definitions (metadata only) plus 4 catalog definitions in migration 20261205100000_catalog_permissions.sql. It is not a grant. New permission keys will be defined with their operations; no wildcard matching.
+- Read-only audit on Preview: invalid test token rejected by local_actor; missing actor cannot delete; 0 public SECURITY DEFINER functions executable by anon/authenticated. This is not a complete HTTP or private-schema security audit.
+- Role-dependent hotspots: permissions.ts (superuser, pending, stylist assignment/rejection, technical unlock), task-detail-selects.ts (fallback candidate role and self-claim role), workflow-columns.ts (role-dependent boards/labels); SQL local_account_security and manage_role restrict unlock by technical_specialist; local_board_action and employee/role administration use superuser checks; local_gateway and task_transition require detailed review. A literal like stylist can also be a *status*, stage or assignment slot: never globally search-replace role strings.
+
+## Target authorization contract
+1. Authenticate session, resolve active account/role and effective grants server-side. No grants from request payload, browser state, role label or editable metadata.
+2. Check registered operation permission. Deny missing/unknown keys and disabled accounts/roles. UI uses server-validated grants as a hint only.
+3. Independently validate resource scope (own/assigned/team/process/all as explicitly granted), data visibility, field-level rules, workflow version and current transition, optimistic version and resource state. Default deny. No implied global scope from a generic grant.
+4. Execute in one transaction where possible; record audit actor, action, resource and result. Revocation applies to subsequent commands without relying on stale UI. Never log passwords/session tokens.
+5. Keep private schemas and service-only RPCs; RLS enabled, explicit grants/default privileges, no direct browser service role. No arbitrary SQL from UI. Re-test negative authorization and privilege escalation cases.
+
+Permission catalog (supported operation identifiers + metadata) and role grants (administrator's choices) are separate. New scoped capabilities will have a server-backed registry; do not make user-invented string keys executable. The interim explicit-grant helper is intentionally not wired into the old app and is not server authorization. Administrative capabilities must be materialized explicitly or handled by a narrowly controlled recovery mechanism before migrating the old superuser bypass. Unknown and empty grants deny by default.
+
+## Revised roadmap
+E0: technical/security/integrity stabilization; backup accepted by owner's attestation; retain CI and existing regression assertions. Record each failure disposition rather than repairing obsolete business-role/palette/UI contracts just to increase pass rate. Critical regressions and unverified authorization remain release blockers.
+E1.1: permission catalog; audit frontend/Edge/SQL; define resource scopes and assignment capabilities; additive server model and controlled adapter; verify negative tests and migration. No cloud grants until an isolated replay, review, and explicit rollout decision. E1.1 design and isolated code may proceed in parallel with remaining critical E0 gates; no merge yet.
+E1.2: canonical public.tasks, compatible process/version/stage reference and migrate pilot board requests with identity/history preserved. Do not make private.board_requests a permanent silo.
+E2: versioned configurable workflow, transitions and authorization conditions.
+E3: board views and columns independent of roles.
+E4: typed fields/forms and scoped visibility.
+E5: role/permission/scope administration UI, grant audit, delegation safeguards and legacy adapter retirement after parity.
+E6: analytics with same data scopes. E7: event-driven automation with authorization and deduplication. E8: end-to-end testing/release; production only after explicit approval.
+
+## CI baseline and triage (run 47717281538, 879/920 passed)
+41 failures in 15 files. Initial disposition, not a finding that the failures are harmless:
+| Group | Failures | Disposition |
+|---|---:|---|
+| kanban-no-auto-status (8), status-kanban-parity (1) | 9 | E1.1/E2/E3 replace fixed-stage contracts; review override/category/assignment/confirmation safety before deferral; preserve server parity |
+| material-gallery (1), task-active-gallery-auto-open (2) | 3 | E2/E4 configurable stage visibility; unauthorized material exposure is a blocker |
+| phase-archive-history (1), phase-archive-readonly (2), task-photo-card (6), task-realtime-status (1) | 10 | E0 safety review: immutable archives, approved/purged assets, history, unintended upload, stale data; defer only presentation assertions with verified behavior |
+| admin-categories-table (2), task-card-menu (1) | 3 | E0 verify archive vs delete semantics and truthful destructive-action warnings; distinguish text-only differences |
+| password-generator (2) | 2 | E0 check generation/reveal/copy safety; wording-only discrepancy separately |
+| task-detail-selects (1), task-details-panel (9) | 10 | E3/E4 fixed status headings and layout after verifying actual authorization/transition behavior |
+| ld-latte-palette (3), workflow-columns (1) | 4 | design contract; palette decision deferred, malformed regex/semantic token validation to review |
+| Total | 41 | Do not skip/disable tests or lower coverage thresholds. |
+
+## Acceptance and release gates
+- Same effective grants and resource context produce same decision for two differently named roles.
+- Missing grant, unknown grant, absent/expired/revoked/locked session, inactive account/role, wrong scope, hidden field, illegal transition and stale revision deny with no side effect.
+- A permission cannot elevate the actor's own administrative authority. Owner recovery is preserved, protected from deletion, tested independently.
+- Board and detail views cannot grant actions; server parity, RLS/grants, storage and history remain enforced.
+- Critical CI, build, typecheck, lint, authorization regression tests pass. Each legacy test replacement has an explicit mapping to a new invariant; no blanket exclusions. Remaining unreviewed safety failures block merge.
+- No production writes, cloud role activation, automatic deletion, migration-history repair, paid environment, merge or deployment promotion in this ADR. Work branch and draft PR remain the staging boundary. Preview fixtures remain unchanged.
