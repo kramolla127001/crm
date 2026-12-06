@@ -1,7 +1,7 @@
 name: Verify CRM
 on:
   push:
-    branches: [main]
+    branches: [main, preview]
   pull_request:
 jobs:
   build:
@@ -20,6 +20,10 @@ jobs:
         continue-on-error: true
       # Generate TanStack routeTree.gen.ts before typechecking newly added routes.
       - run: bun run build
+        # Verification-only build: never use credentials for a live project.
+        env:
+          VITE_SUPABASE_URL: https://crm-test.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
       - name: typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run typecheck
