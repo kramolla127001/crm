@@ -99,7 +99,7 @@ export async function handleStylistLibrary(
   if(!libraryPathIsValid(folder,true)||
      (typeof offset!=="number" || !Number.isInteger(offset))||offset<0||offset>20000 ||
      typeof search!=="string"||search.length>100||
-     /[\x00-\x1f\x7f]/.test(search))
+     Array.from(search).some(char=>{const code=char.charCodeAt(0);return code<=31||code===127;}))
    return errorResult(reply,"Некорректные параметры каталога");
 
   // Storage is authoritative for keys; the private SQL catalog is refreshed
