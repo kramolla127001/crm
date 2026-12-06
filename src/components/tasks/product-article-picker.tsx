@@ -21,7 +21,7 @@ export function ProductArticlePicker({
 }){
  return <CatalogPicker id="ld" value={value} inputRef={inputRef} disabled={disabled}
    invalid={invalid} {...(describedBy !== undefined ? { describedBy } : {})} placeholder="Начните вводить артикул"
-   maxLength={100} search={searchCatalogProducts} itemKey={item=>item.id}
+   emptyMessage="В каталоге нет доступных товаров" maxLength={100} search={searchCatalogProducts} itemKey={item=>item.id}
    label={item=>item.article} detail={item=>item.category}
    onChange={text=>onChange(sanitizeProductArticle(text))} onSelect={onSelect}/>;
 }
