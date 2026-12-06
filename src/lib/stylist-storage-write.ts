@@ -7,14 +7,14 @@ const EXTENSIONS:Record<string,string[]>={
 export function validateStylistStorageFolderName(name:string):string|null {
  if(!name||name.length>100||name.trim()!==name||name.startsWith(".")||name.endsWith(".")||
     name==="."||name===".."||name.includes("/")||name.includes("\\")||
-    /[\x00-\x1f\x7f]/.test(name))
+    Array.from(name).some(char=>{const code=char.charCodeAt(0);return code<=31||code===127;}))
   return "Название папки: 1–100 символов, без /, \\, точек в начале или конце";
  return null;
 }
 export function validateStylistStorageImage(file:Pick<File,"name"|"size"|"type">):string|null {
  if(!file.name||file.name.length>180||file.name.trim()!==file.name||
     file.name.startsWith(".")||file.name.includes("/")||file.name.includes("\\")||
-    /[\x00-\x1f\x7f]/.test(file.name))
+    Array.from(file.name).some(char=>{const code=char.charCodeAt(0);return code<=31||code===127;}))
   return "Недопустимое название файла";
  if(file.size<=0||file.size>STYLIST_STORAGE_MAX_BYTES)
   return "Размер файла должен быть от 1 байта до 15 МБ";
