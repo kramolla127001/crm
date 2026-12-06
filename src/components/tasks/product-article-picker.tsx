@@ -20,7 +20,7 @@ export function ProductArticlePicker({
  disabled?:boolean;invalid?:boolean;describedBy?:string;
 }){
  return <CatalogPicker id="ld" value={value} inputRef={inputRef} disabled={disabled}
-   invalid={invalid} describedBy={describedBy} placeholder="Начните вводить артикул"
+   invalid={invalid} {...(describedBy !== undefined ? { describedBy } : {})} placeholder="Начните вводить артикул"
    maxLength={100} search={searchCatalogProducts} itemKey={item=>item.id}
    label={item=>item.article} detail={item=>item.category}
    onChange={text=>onChange(sanitizeProductArticle(text))} onSelect={onSelect}/>;
