@@ -4,6 +4,7 @@ import {Input} from "@/components/ui/input";
 
 interface PickerProps<T> {
  id:string; value:string; placeholder:string; maxLength:number;
+ emptyMessage?:string;
  search:(query:string)=>Promise<T[]>;
  itemKey:(item:T)=>string; label:(item:T)=>string; detail:(item:T)=>string;
  onChange:(value:string)=>void; onSelect:(item:T)=>void;
@@ -13,7 +14,7 @@ interface PickerProps<T> {
 
 export function CatalogPicker<T>({
  id,value,placeholder,maxLength,search,itemKey,label,detail,onChange,onSelect,
- inputRef,disabled=false,invalid=false,describedBy,
+ inputRef,disabled=false,invalid=false,describedBy,emptyMessage="Справочник пуст",
 }:PickerProps<T>){
  const listId=useId();
  const [expanded,setExpanded]=useState(false);
@@ -73,7 +74,7 @@ export function CatalogPicker<T>({
      <Loader2 className="size-3.5 animate-spin"/>{value.trim()?"Поиск…":"Загружаем каталог…"}
     </div>:error?<p role="status" className="px-3 py-2 text-xs text-destructive">{error}</p>
     :results.length===0?<p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-      {value.trim()?"Совпадений нет":"Справочник пуст"}
+      {value.trim()?"Совпадений нет":emptyMessage}
      </p>
     :results.map((item,index)=><button type="button" role="option"
       id={listId+"-"+index} aria-selected={index===highlighted}
