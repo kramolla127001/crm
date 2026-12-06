@@ -30,7 +30,7 @@ export function ReviewTagDivider() {
 }
 
 export function ReworkTag({ current = false, underline = false }: { current?: boolean; underline?: boolean }) {
-  const badge = <span role="status"
+  const badge = <span role="status" aria-label="На доработке"
     className="rounded-md border border-tone-danger/35 bg-tone-danger/10 px-2 py-0.5 text-[11px] font-semibold text-tone-danger">
     На доработке
   </span>;
