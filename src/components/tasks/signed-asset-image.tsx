@@ -99,7 +99,7 @@ export function SignedAssetImage({
     data-image-state={failed ? "failed" : url ? "ready" : nearPath === path ? "loading" : "deferred"}>
     {failed ? (
       <span className="flex flex-col items-center justify-center gap-1 px-2 text-center text-xs text-muted-foreground">
-        <span role="status">Ошибка загрузки фотографии</span>
+        <span role="status" aria-label="Ошибка загрузки фотографии">Ошибка загрузки фотографии</span>
         <button type="button" onClick={retryManually}
           aria-label="Повторить загрузку фотографии"
           className="rounded px-1.5 py-0.5 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
