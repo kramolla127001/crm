@@ -116,7 +116,7 @@ function TaskPage(){
  const activityStatus=task?.status;
  const activityCreatedAt=task?.created_at;
  const stages=useMemo(
-  ()=>activityStatus!==undefined&&activityCreatedAt!==undefined
+  ()=>activityTaskId!==undefined&&activityStatus!==undefined&&activityCreatedAt!==undefined
    ?buildTaskActivity(activity.data??[],[],activityStatus,activityCreatedAt):[],
   [activity.data,activityTaskId,activityStatus,activityCreatedAt],
  );
