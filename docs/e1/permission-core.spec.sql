@@ -71,7 +71,7 @@ AS $function$
    AND NOT u.locked_permanently
    AND (u.locked_until IS NULL OR u.locked_until<=now())
  LIMIT 1
-$function$
+$function$;
 REVOKE ALL ON FUNCTION private.local_actor(text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.local_actor(text) TO service_role;
 
