@@ -54,7 +54,7 @@ function Products() {
       <h1 className="text-2xl font-semibold">Товары</h1>
       {(canCreate || canEdit) && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); } }}>
         {canCreate && <DialogTrigger asChild><Button>Создать товар</Button></DialogTrigger>}
-        {open && (editing ? canEdit : canCreate) && <ProductDialog product={editing} saving={saving} setSaving={setSaving} onSaved={saved} />}
+        {open && (editing ? canEdit : canCreate) && <ProductDialog {...(editing !== undefined ? { product: editing } : {})} saving={saving} setSaving={setSaving} onSaved={saved} />}
       </Dialog>}
     </div>
     <AlertDialog open={canDelete && !!removing} onOpenChange={next => { if (!next && !saving) setRemoving(undefined); }}>
