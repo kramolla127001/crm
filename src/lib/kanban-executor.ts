@@ -1,16 +1,29 @@
 import { personName } from "./format";
-import { workflowColumn, type WorkflowColumnId } from "./workflow-columns";
+import type { WorkflowColumnId } from "./workflow-columns";
 import type { PhaseArchiveSummary } from "./api";
 import type { Profile, Task } from "./types";
 
 type ExecutorRole = "stylist" | "creator" | "designer" | "testing" | "manager";
 export type KanbanExecutor = { label: string; name: string };
 
-const ROLE_BY_GROUP: Partial<Record<string, ExecutorRole>> = {
-  "Стилизация": "stylist",
-  "AI-креатор": "creator",
-  "Дизайн": "designer",
-  "Тестирование": "testing",
+const ROLE_BY_COLUMN: Partial<Record<WorkflowColumnId, ExecutorRole>> = {
+  "manager.styling": "stylist",
+  "styling.queue": "stylist",
+  "styling.active": "stylist",
+  "styling.done": "stylist",
+  "manager.creator": "creator",
+  "creator.active": "creator",
+  "creator.review": "creator",
+  "creator.done": "creator",
+  "manager.design": "designer",
+  "design.queue": "designer",
+  "design.active": "designer",
+  "design.review": "designer",
+  "design.done": "designer",
+  "manager.testing": "testing",
+  "testing.queue": "testing",
+  "testing.active": "testing",
+  "testing.done": "testing",
 };
 
 const LABEL_BY_ROLE: Record<ExecutorRole, string> = {
@@ -22,13 +35,13 @@ const LABEL_BY_ROLE: Record<ExecutorRole, string> = {
 };
 
 /**
- * Read the canonical workflow-column group, never the rendered card text.
+ * Read stable workflow-column IDs, never a presentation group or translated label.
  * Shared "Общее" columns have no departmental phase: intake defaults to
  * the creator, while completed tasks use their actual category route.
  * Finished testing is attributed to the responsible manager, not the tester.
  */
 function executorRole(columnId: WorkflowColumnId, task?: Task): ExecutorRole {
-  const role = ROLE_BY_GROUP[workflowColumn(columnId).group];
+  const role = ROLE_BY_COLUMN[columnId];
   if (role) return role;
   if (task?.status === "completed") {
     return task.category?.route === "design" ? "designer" : "manager";
