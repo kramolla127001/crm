@@ -68,7 +68,7 @@ export function TaskStylistApprovalButton({
  return <Button type="button" size="sm" variant="default"
   disabled={busy||imageCount===0}
   title="Подтвердить фотографии креатора как стилист"
-  onClick={onApprove}>
+  onClick={()=>onApprove()}>
   Подтвердить (стилист)
  </Button>;
 }
