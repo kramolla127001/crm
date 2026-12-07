@@ -91,6 +91,43 @@ jobs:
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE process_id='$process_id'")" = 1
           rm -f "$a_log" "$b_log"
           echo "WIP last-slot concurrency assertion passed"
+          # Same capacity race, this time on two existing unassigned requests.
+          employee_id="$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT employee_id FROM private.crm_wip_rules WHERE name='Worker A capacity'")"
+          request_a="$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT id FROM private.crm_requests WHERE title='Employee race A'")"
+          request_b="$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT id FROM private.crm_requests WHERE title='Employee race B'")"
+          for id in "$employee_id" "$request_a" "$request_b"; do [[ "$id" =~ ^[0-9a-f-]{36}$ ]]; done
+          a_log="$(mktemp)"
+          b_log="$(mktemp)"
+          docker exec -e PGAPPNAME=crm_employee_race_a "$name" psql "${psql_args[@]}" \
+            -c "BEGIN; SET LOCAL ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$request_a',1,'$employee_id',NULL); SELECT pg_sleep(10); COMMIT;" >"$a_log" 2>&1 &
+          a_pid=$!
+          a_ready=0
+          for i in $(seq 1 50); do
+            if [[ "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='crm_employee_race_a' AND wait_event='PgSleep'")" == 1 ]]; then
+              a_ready=1; break
+            fi
+            sleep 0.1
+          done
+          if [[ "$a_ready" != 1 ]]; then cat "$a_log"; exit 1; fi
+          docker exec -e PGAPPNAME=crm_employee_race_b "$name" psql "${psql_args[@]}" \
+            -c "SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$request_b',1,'$employee_id',NULL);" >"$b_log" 2>&1 &
+          b_pid=$!
+          b_blocked=0
+          for i in $(seq 1 50); do
+            if [[ "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='crm_employee_race_b' AND wait_event_type='Lock'")" == 1 ]]; then
+              b_blocked=1; break
+            fi
+            sleep 0.1
+          done
+          if ! wait "$a_pid"; then cat "$a_log"; exit 1; fi
+          if wait "$b_pid"; then cat "$b_log"; exit 1; fi
+          cat "$a_log" "$b_log"
+          test "$b_blocked" = 1
+          grep -q 'Capacity limit reached' "$b_log"
+          test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id IN ('$request_a','$request_b') AND stage_responsible_id='$employee_id'")" = 1
+          test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT revision FROM private.crm_requests WHERE id='$request_b'")" = 1
+          rm -f "$a_log" "$b_log"
+          echo "Employee WIP last-slot assignment assertion passed"
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
