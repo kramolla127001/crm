@@ -30,7 +30,8 @@ describe("Transitional permission registry", () => {
 
   it("does not grant WIP override implicitly", () => {
     expect(isRegisteredPermission("requests.wip_override")).toBe(true);
-    expect(hasExplicitPermission({ ...enabled, role: "superuser" }, "requests.wip_override")).toBe(false);
+    const owner = { ...enabled, role: "superuser" };
+    expect(hasExplicitPermission(owner, "requests.wip_override")).toBe(false);
     expect(hasExplicitPermission({ ...enabled, permissions: ["requests.transition"] }, "requests.wip_override")).toBe(false);
     expect(hasExplicitPermission({ ...enabled, permissions: ["requests.wip_override"] }, "requests.wip_override")).toBe(true);
   });
