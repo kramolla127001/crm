@@ -41,7 +41,7 @@ export function BoardWipSettings({boardId,columns,items,revision,disabled,onRefr
    <label className="block text-sm">Лимит предупреждения<input className="mt-1 block w-full rounded-md border bg-background p-2" inputMode="numeric" value={limit} disabled={locked||!column} onChange={e=>setLimit(e.target.value)}/></label>
    {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
    {uncertain&&<p className="text-sm">Перед повторным сохранением обновите настройки.</p>}
-   <div className="flex gap-2"><Button type="submit" disabled={locked||!valid||parsed===previous}>Сохранить лимит</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>void onRefresh()}>Обновить настройки WIP</Button></div>
+   <div className="flex gap-2"><Button type="submit" disabled={locked||!valid||parsed===previous}>Сохранить лимит</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>void onRefresh().catch(e=>{setError(e instanceof Error?e.message:"Не удалось обновить настройки.");setUncertain(true);})}>Обновить настройки WIP</Button></div>
   </form>
  </details>;
 }
