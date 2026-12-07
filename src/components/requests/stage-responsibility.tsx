@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ErrorState,LoadingState } from "@/components/common";
 import { listParticipants } from "@/lib/api/requests";
 
-type Props={userId:string;requestId:string;revision:string;current:string|null;currentName?:string|null|undefined;canOverride?:boolean|undefined;disabled:boolean;canAssign:boolean;onSave:(employee:string|null,reason:string|null)=>void};
-export function StageResponsibility({userId,requestId,revision,current,currentName,canOverride,disabled,canAssign,onSave}:Props){
+type Props={userId:string;requestId:string;revision:string;current:string|null;currentName?:string|null|undefined;needsReview?:boolean|undefined;canOverride?:boolean|undefined;disabled:boolean;canAssign:boolean;onSave:(employee:string|null,reason:string|null)=>void};
+export function StageResponsibility({userId,requestId,revision,current,currentName,needsReview,canOverride,disabled,canAssign,onSave}:Props){
  const [open,setOpen]=useState(false);
  const [offset,setOffset]=useState(0);
  const [selected,setSelected]=useState(current??"");
@@ -21,6 +21,7 @@ export function StageResponsibility({userId,requestId,revision,current,currentNa
  return <section className="space-y-2 rounded-md border p-3" aria-label="Ответственный за этап">
   <h4 className="font-medium">Ответственный за этап</h4>
   <p className="text-sm">{current?(currentName||"Назначен ответственный"):"Без ответственного"}</p>
+  {current&&needsReview===true&&<p role="status" className="text-sm font-medium text-destructive">Требуется переназначение ответственного.</p>}
   {canAssign&&<Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(!open)}>{open?"Закрыть назначение":"Изменить ответственного"}</Button>}
   {open&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending?<LoadingState/>:
    <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!locked&&valid&&selected!==(current??"")&&(!selected||!useOverride||reason.trim()))onSave(selected||null,selected&&useOverride?reason.trim():null);}}>
