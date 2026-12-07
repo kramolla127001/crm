@@ -204,6 +204,34 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_role_admin_get" || op === "crm_role_grant_set" || op === "crm_role_rename") {
+      const revision = data.configuration_revision;
+      const isRead = op === "crm_role_admin_get";
+      if (!isRead && (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
+        BigInt(revision)>9223372036854775807n || typeof data.role !== "string" ||
+        !/^[a-z][a-z0-9_]{2,39}$/.test(data.role)))
+        return respond({error:"Некорректная роль или версия настроек."},400);
+      if (op === "crm_role_rename" && (typeof data.name !== "string" || data.name.trim().length<2 || data.name.trim().length>80))
+        return respond({error:"Введите название роли от 2 до 80 символов."},400);
+      if (op === "crm_role_grant_set" && (typeof data.key !== "string" ||
+        !Array.isArray(data.scopes) || data.scopes.length>6 ||
+        !data.scopes.every((s:unknown)=>typeof s==="string" && ["created","assigned","team","department","process","all"].includes(s)) ||
+        !Array.isArray(data.processes) || data.processes.length>256 ||
+        !data.processes.every((p:unknown)=>isUuid(p))))
+        return respond({error:"Некорректная область доступа."},400);
+      const rpcName = isRead ? "local_crm_role_admin_get" : op === "crm_role_rename" ? "local_crm_role_rename" : "local_crm_role_grant_set";
+      const params = isRead ? {p_token:token} : op === "crm_role_rename" ?
+        {p_token:token,p_expected_revision:revision,p_role:data.role,p_name:data.name} :
+        {p_token:token,p_expected_revision:revision,p_role:data.role,p_key:data.key,p_scopes:data.scopes,p_processes:data.processes};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if (error?.code === "PGRST202" || error?.code === "42883")
+        return respond({error:"Администрирование ролей ещё не подключено.",code:"E1_NOT_AVAILABLE"},503);
+      if (error?.code === "23505" && op === "crm_role_rename")
+        return respond({error:"Роль с таким названием уже существует.",code:"ROLE_NAME_DUPLICATE"},422);
+      if (error?.code === "40001")
+        return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "crm_role_create") {
       const revision = data.configuration_revision;
       if (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
