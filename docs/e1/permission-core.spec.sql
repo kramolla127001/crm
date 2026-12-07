@@ -193,3 +193,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Exercise the full draft snapshot editor.
 \ir workflow-draft-editor.spec.sql
+
+-- Verify canonical role administration.
+\ir role-admin-api.spec.sql
