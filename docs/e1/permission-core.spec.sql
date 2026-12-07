@@ -178,3 +178,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify separation from legacy grants and the first service-only scoped RPC.
 \ir task-summary.spec.sql
+
+-- Exercise the clean target request model (no legacy data migration).
+\ir clean-requests.spec.sql
