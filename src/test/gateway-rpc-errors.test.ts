@@ -18,6 +18,15 @@ describe("Gateway response contract", () => {
     expect(response.status).toBe(403);
     expect(JSON.stringify(await response.json())).not.toContain("private database diagnostics");
   });
+  it("maps only the exact WIP diagnostic to a sanitized conflict", async () => {
+    const response = safeRpcResponse({ code: "P0001", message: "private bucket and occupancy details", details: "CRM_WIP_LIMIT" });
+    expect(response.status).toBe(409);
+    const payload = await response.json();
+    expect(payload).toMatchObject({ code: "CRM_WIP_LIMIT" });
+    expect(JSON.stringify(payload)).not.toContain("private bucket");
+    const unrelated = safeRpcResponse({ code: "P0001", message: "Capacity limit reached" });
+    expect((await unrelated.json()).code).not.toBe("CRM_WIP_LIMIT");
+  });
   it("preserves the known duplicate-request conflict code", async () => {
     const response = taskConflictResponse({ code: "23505", message: "tasks_active_article_category" });
     expect(response.status).toBe(409);
