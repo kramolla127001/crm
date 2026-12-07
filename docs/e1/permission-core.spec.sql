@@ -187,3 +187,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Enforce individual transition rules and retire the broad transition RPC.
 \ir workflow-transition-rules.spec.sql
+
+-- Verify audited draft rule configuration.
+\ir workflow-rule-editor.spec.sql
