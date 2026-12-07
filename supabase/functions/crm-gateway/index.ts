@@ -337,6 +337,24 @@ Deno.serve(async (req) => {
         return respond({error:"Создание ролей ещё не подключено.",code:"E1_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
+    // Change only role access; published workflow topology and conditions stay immutable.
+    if (op === "crm_transition_access_set") {
+      const revision = data.configuration_revision;
+      if (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
+        BigInt(revision)>9223372036854775807n || !isUuid(data.version_id) ||
+        !isUuid(data.from_stage_id) || !isUuid(data.to_stage_id) ||
+        !Array.isArray(data.allowed_roles) || data.allowed_roles.length>256 ||
+        !data.allowed_roles.every((role:unknown)=>typeof role==="string" && /^[a-z][a-z0-9_]{2,39}$/.test(role)))
+        return respond({error:"Некорректные настройки доступа к переходу."},400);
+      const {error}=await admin.rpc("local_crm_transition_access_set",{
+        p_token:token,p_expected_revision:revision,p_version:data.version_id,
+        p_from:data.from_stage_id,p_to:data.to_stage_id,p_roles:data.allowed_roles,
+      });
+      if(error?.code==="40001") return respond({error:"Настройки изменились. Обновите редактор.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="22023") return respond({error:"Переход или выбранные роли недоступны. Проверьте конфигурацию.",code:"INVALID_TRANSITION_ACCESS"},422);
+      if(error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Настройка доступа ещё не подключена.",code:"E2_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:{saved:true,reload_required:true}});
+    }
     if (op === "crm_process_editor_list") {
       const limit = data.limit;
       const offset = data.offset;
