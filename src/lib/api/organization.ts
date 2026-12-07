@@ -19,3 +19,8 @@ export const assignEmployeeRole=(user_id:string,role:string|null,configuration_r
 export function membershipActive(snapshot:OrgSnapshot,kind:UnitKind,unitId:string,userId:string):boolean {
   return snapshot.memberships.some(m=>m.kind===kind&&m.unit_id===unitId&&m.user_id===userId&&m.active);
 }
+
+export const createEmployeeAccount=(login:string,name:string,password:string,configuration_revision:string)=>
+ gateway<{id:string;configuration_revision:string}>("crm_employee_create",{login,name,password,configuration_revision});
+export const setEmployeeActive=(user_id:string,active:boolean,configuration_revision:string)=>
+ gateway<{configuration_revision:string;changed:boolean}>("crm_employee_active_set",{user_id,active,configuration_revision});
