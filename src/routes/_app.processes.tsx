@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { ProcessGraphEditor } from "@/components/processes/process-graph-editor";
+import { WorkflowWipSettings } from "@/components/processes/workflow-wip-settings";
+import { saveWipRule } from "@/lib/api/wip";
 import { PublishedTransitionAccess } from "@/components/processes/published-transition-access";
 import { useMe } from "@/hooks/use-auth";
 import { LocalApiError } from "@/lib/local-client";
@@ -183,6 +185,11 @@ function Workspace({ ownerId }: { ownerId: string }) {
             void versions.refetch();
           },true);
         }}/>}
+      {editor.published&&editor.versionId&&editor.processId&&<WorkflowWipSettings key={editor.versionId+":"+editor.revision} userId={ownerId} processId={editor.processId} revision={editor.revision} stages={editor.graph.stages} disabled={busy||mustReload}
+        onReload={()=>{if(editor.versionId)void open(editor.versionId);}}
+        onSave={input=>{const id=editor.versionId;if(!id)return;void run(async()=>{
+          await saveWipRule(input);setMustReload(true);setEditor(fromSnapshot(await getProcessVersion(id)));setMustReload(false);setNotice("Правило WIP сохранено.");void versions.refetch();
+        },true);}}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
     </>}
