@@ -102,16 +102,16 @@ BEGIN
   SELECT 1 FROM private.e1_processes pr WHERE pr.id=p AND pr.active
  )) THEN RAISE EXCEPTION 'Invalid process selection' USING errcode='22023'; END IF;
  SELECT jsonb_build_object(
-  'granted',EXISTS(SELECT 1 FROM public.app_role_permissions WHERE role_slug=p_role AND permission_key=p_key),
+  'granted',EXISTS(SELECT 1 FROM private.e1_role_permissions WHERE role_slug=p_role AND permission_key=p_key),
   'scopes',coalesce((SELECT jsonb_agg(scope ORDER BY scope) FROM private.e1_task_permission_scopes WHERE role_slug=p_role AND permission_key=p_key),'[]'::jsonb),
   'processes',coalesce((SELECT jsonb_agg(process_id ORDER BY process_id) FROM private.e1_task_permission_processes WHERE role_slug=p_role AND permission_key=p_key),'[]'::jsonb)
  ) INTO v_old;
  -- Delete/recreate this operation only. FK cascades remove previous scope data.
- -- This touches the existing role grant table, so NEVER activate on cloud
- -- before the legacy authorization adapters have been replaced/reviewed.
- DELETE FROM public.app_role_permissions WHERE role_slug=p_role AND permission_key=p_key;
+ -- The E1 grant table is isolated from legacy unscoped authorization.
+ -- Do not enable cloud endpoints until the adapter and replay are validated.
+ DELETE FROM private.e1_role_permissions WHERE role_slug=p_role AND permission_key=p_key;
  IF cardinality(v_scopes)>0 THEN
-  INSERT INTO public.app_role_permissions(role_slug,permission_key) VALUES(p_role,p_key);
+  INSERT INTO private.e1_role_permissions(role_slug,permission_key) VALUES(p_role,p_key);
   INSERT INTO private.e1_task_permission_scopes(role_slug,permission_key,scope)
    SELECT p_role,p_key,s FROM unnest(v_scopes) s;
   INSERT INTO private.e1_task_permission_processes(role_slug,permission_key,process_id)
