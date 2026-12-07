@@ -211,3 +211,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Published workflow grants are mutable, graph conditions are not.
 \ir published-transition-access.spec.sql
+
+-- Verify onboarding state separately from real authentication.
+\ir employee-onboarding.spec.sql
