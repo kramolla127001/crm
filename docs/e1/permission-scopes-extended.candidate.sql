@@ -73,7 +73,7 @@ AS $e1$
    SELECT 1
    FROM public.profiles p
    JOIN public.app_roles r ON r.slug=p.role AND r.active
-   JOIN public.app_role_permissions rp ON rp.role_slug=r.slug
+   JOIN private.e1_role_permissions rp ON rp.role_slug=r.slug
    JOIN public.app_permissions perm ON perm.key=rp.permission_key
    JOIN private.e1_task_permission_scopes s
      ON s.role_slug=rp.role_slug AND s.permission_key=rp.permission_key
