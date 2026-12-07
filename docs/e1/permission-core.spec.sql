@@ -79,7 +79,7 @@ GRANT EXECUTE ON FUNCTION private.local_actor(text) TO service_role;
 
 DO $test$
 BEGIN
- IF (SELECT count(*) FROM public.app_permissions) <> 83 THEN RAISE EXCEPTION 'catalog count'; END IF;
+ IF (SELECT count(*) FROM public.app_permissions) <> 84 THEN RAISE EXCEPTION 'catalog count'; END IF;
  IF EXISTS (SELECT 1 FROM public.app_role_permissions) OR EXISTS (SELECT 1 FROM private.e1_role_permissions) THEN RAISE EXCEPTION 'unexpected role grant'; END IF;
  IF EXISTS (SELECT 1 FROM private.e1_task_permission_scopes) THEN RAISE EXCEPTION 'unexpected scope grant'; END IF;
 END $test$;
