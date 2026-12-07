@@ -15,7 +15,7 @@ describe("canonical request workspace",()=>{
   await listRequests(revision);expect(gateway).toHaveBeenLastCalledWith("crm_request_list",{limit:50,before:revision});
   await listCreationOptions(100);expect(gateway).toHaveBeenLastCalledWith("crm_request_create_options",{limit:100,offset:100});
   await getRequest("q");expect(gateway).toHaveBeenLastCalledWith("crm_request_detail",{request_id:"q"});
-  await createRequest(option,"Title","Text");expect(gateway).toHaveBeenLastCalledWith("crm_request_create",{process_id:"p",department_id:"d",team_id:"t",title:"Title",description:"Text"});
+  await createRequest(option,"Title","Text","operation-1");expect(gateway).toHaveBeenLastCalledWith("crm_request_create",{operation_id:"operation-1",process_id:"p",department_id:"d",team_id:"t",title:"Title",description:"Text"});
   await editRequestDescription("q",revision,"Ready");expect(gateway).toHaveBeenLastCalledWith("crm_request_edit_description",{request_id:"q",revision,description:"Ready"});
   await transitionRequest("q",revision,"end",true);expect(gateway).toHaveBeenLastCalledWith("crm_request_transition",{request_id:"q",revision,to_stage_id:"end",confirmed:true});
  });
