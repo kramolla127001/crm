@@ -22,8 +22,10 @@ async function digest(payload:string):Promise<string>{
 // Same tab/user + same normalized fields must reuse the pending operation.
 // A different payload requires an explicit acknowledgement of uncertain outcome.
 export async function prepareCreateAttempt(storage:AttemptStorage,userId:string,option:CreateOption,title:string,description:string,
- fingerprintOf:(payload:string)=>Promise<string>=digest,newId:()=>string=()=>crypto.randomUUID()):Promise<string>{
- const fingerprint=await fingerprintOf(JSON.stringify([option.process_id,option.department_id,option.team_id,title.trim(),description]));
+ fingerprintOf:(payload:string)=>Promise<string>=digest,newId:()=>string=()=>crypto.randomUUID(),wipReason:string|null=null):Promise<string>{
+ const payload=[option.process_id,option.department_id,option.team_id,title.trim(),description];
+ if(wipReason!==null){const reason=wipReason.trim();if(!reason||reason.length>1000)throw new Error("Укажите причину превышения WIP.");payload.push("wip_override",reason);}
+ const fingerprint=await fingerprintOf(JSON.stringify(payload));
  const previous=readCreateAttempt(storage,userId);
  if(previous){
   if(previous.fingerprint!==fingerprint)throw new Error("Есть незавершённая отправка с другими данными. Повторите исходную отправку или проверьте список и явно сбросьте операцию.");
@@ -39,3 +41,6 @@ export function completeCreateAttempt(storage:AttemptStorage,userId:string,opera
 export function discardCreateAttempt(storage:AttemptStorage,userId:string):void{
  storage.removeItem(storageKey(userId));
 }
+
+export const prepareCreateOverrideAttempt=(storage:AttemptStorage,userId:string,option:CreateOption,title:string,description:string,reason:string)=>
+ prepareCreateAttempt(storage,userId,option,title,description,digest,()=>crypto.randomUUID(),reason);
