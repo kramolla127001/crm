@@ -202,3 +202,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify canonical workspace and employee lifecycle.
 \ir request-workspace.spec.sql
+
+-- Verify canonical participant assignment and scoped history.
+\ir request-participants-history.spec.sql
