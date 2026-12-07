@@ -204,6 +204,28 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_request_participants" || op === "crm_request_participant_set" || op === "crm_request_history") {
+      const decimal = (v:unknown) => typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
+      if (!isUuid(data.request_id)) return respond({error:"Некорректная заявка."},400);
+      if (op==="crm_request_participant_set") {
+        if (!decimal(data.revision) || !isUuid(data.user_id) || typeof data.active!=="boolean")
+          return respond({error:"Некорректное назначение участника."},400);
+      } else {
+        if (!Number.isInteger(data.limit) || data.limit<1 || data.limit>100 ||
+          (op==="crm_request_participants" && (!Number.isInteger(data.offset) || data.offset<0 || data.offset>1000000)) ||
+          (op==="crm_request_history" && data.before!==null && (!decimal(data.before) || data.before==="0")))
+          return respond({error:"Некорректная страница."},400);
+      }
+      const params = op==="crm_request_participant_set" ?
+        {p_token:token,p_request:data.request_id,p_expected_revision:data.revision,p_user:data.user_id,p_active:data.active} :
+        op==="crm_request_participants" ? {p_token:token,p_request:data.request_id,p_limit:data.limit,p_offset:data.offset} :
+        {p_token:token,p_request:data.request_id,p_limit:data.limit,p_before:data.before};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001") return respond({error:"Заявка изменилась. Обновите карточку.",code:"REQUEST_CONFLICT"},409);
+      if(error?.code==="55000") return respond({error:"Заявка недоступна для изменения.",code:"REQUEST_STATE_CONFLICT"},409);
+      if(error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Функция ещё не подключена.",code:"E1_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "crm_request_list" || op === "crm_request_create_options" || op === "crm_request_detail" ||
         op === "crm_request_create" || op === "crm_request_edit_description" || op === "crm_request_transition") {
       const decimal = (v: unknown) => typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
