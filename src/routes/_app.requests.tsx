@@ -142,7 +142,7 @@ function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,
    <Button variant="outline" disabled={disabled||dirty||!!t.blocked_reason} onClick={()=>{if(t.require_confirmation&&!window.confirm("Выполнить переход: "+t.name+"?"))return;onTransition(t.to_stage_id,t.require_confirmation);}}>{t.name}</Button>
    {t.blocked_reason&&<p className="text-xs text-muted-foreground">{blockedReason(t.blocked_reason)}</p>}
   </div>)}</div>
-  {value.stage_responsible_id!==undefined&&<StageResponsibility requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsible_id} currentName={value.stage_responsible_name} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>}
+  {value.stage_responsible_id!==undefined&&<StageResponsibility requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsible_id} currentName={value.stage_responsible_name} needsReview={value.stage_responsible_needs_review} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>}
   {value.stage_responsible_id!==undefined&&<RequestHandoff value={value} userId={userId} disabled={disabled||dirty} onHandoff={onHandoff}/>}
   <RequestActivity canViewWipAudit={value.can_view_wip_audit} currentResponsible={value.stage_responsible_id} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
  </div>;
