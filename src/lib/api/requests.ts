@@ -15,3 +15,22 @@ export const transitionRequest=(request_id:string,revision:string,to_stage_id:st
 export const optionKey=(o:CreateOption)=>[o.process_id,o.department_id??"",o.team_id??""].join(":");
 export const optionLabel=(o:CreateOption)=>[o.process_name,o.department_name,o.team_name].filter(Boolean).join(" / ");
 export const blockedReason=(reason:TransitionChoice["blocked_reason"])=>reason==="description"?"Заполните описание заявки.":reason==="participant"?"Назначьте активного участника.":null;
+
+export type Participant={id:string;name:string;assigned:boolean;can_add:boolean};
+export type ParticipantPage={items:Participant[];next_offset:number|null;revision:string;editable:boolean};
+export type RequestEvent={revision:string;action:string;actor_name:string;created_at:string;details:Record<string,unknown>};
+export type HistoryPage={items:RequestEvent[];next_before:string|null};
+export const listParticipants=(request_id:string,offset=0)=>gateway<ParticipantPage>("crm_request_participants",{request_id,limit:50,offset});
+export const setParticipant=(request_id:string,revision:string,user_id:string,active:boolean)=>
+ gateway<{id:string;revision:string;changed:boolean}>("crm_request_participant_set",{request_id,revision,user_id,active});
+export const listRequestHistory=(request_id:string,before:string|null=null)=>gateway<HistoryPage>("crm_request_history",{request_id,limit:50,before});
+export function eventLabel(action:string):string {
+ switch(action){
+  case "request.created":return "Заявка создана";
+  case "request.description.updated":return "Описание изменено";
+  case "request.transitioned":return "Этап изменён";
+  case "request.participant.added":return "Участник назначен";
+  case "request.participant.removed":return "Участник исключён";
+  default:return action;
+ }
+}
