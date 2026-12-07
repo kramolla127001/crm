@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader,LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
-import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,
+import { RequestActivity } from "@/components/requests/request-activity";
+import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,setParticipant,
  optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
 export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
@@ -34,6 +35,8 @@ function Workspace({userId}:{userId:string}){
   try{await fn();await client.invalidateQueries({queryKey:["canonical-requests",userId]});
    await client.invalidateQueries({queryKey:["canonical-request-detail",userId]});
    await client.invalidateQueries({queryKey:["canonical-create-options",userId]});
+   await client.invalidateQueries({queryKey:["canonical-participants",userId]});
+   await client.invalidateQueries({queryKey:["canonical-history",userId]});
   }catch(e){setError(e instanceof Error?e.message:"Не удалось выполнить операцию");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
@@ -81,6 +84,8 @@ function Workspace({userId}:{userId:string}){
    {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} disabled={disabled||detail.isFetching}
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
     onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}/>}
+   {detail.data&&!detail.isError&&<RequestActivity requestId={detail.data.id} userId={userId} revision={detail.data.revision} disabled={disabled||detail.isFetching}
+    onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
  </div>;
 }
