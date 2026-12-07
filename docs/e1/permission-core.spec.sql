@@ -233,3 +233,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Employee WIP and atomic stage handoff; no real user data.
 \ir ../e3/stage-responsibility.spec.sql
+
+-- Separate request-scoped audit permission and restricted read projection.
+\ir ../e3/wip-audit.spec.sql
