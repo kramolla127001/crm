@@ -63,7 +63,7 @@ const READ_OPS = new Set([
   "crm_role_admin_get", "crm_org_get",
   "crm_request_list", "crm_request_create_options", "crm_request_detail",
   "crm_request_participants", "crm_request_history",
-  "crm_board_list", "crm_board_get", "crm_board_cards", "crm_board_move_options", "crm_board_cards_filtered", "crm_board_display",
+  "crm_board_list", "crm_board_get", "crm_board_cards", "crm_board_move_options", "crm_board_cards_filtered", "crm_board_display", "crm_board_views",
   "me","profiles","categories","tasks","task","phase_archives","phase_archive",
   "versions","stylist_conclusions","rejections","test_results","design_submissions",
   "comments","stage_comments","stylist_library_list","stylist_storage_list","product_suggest","category_suggest","asset_url","rejections_between",

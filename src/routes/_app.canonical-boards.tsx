@@ -7,6 +7,7 @@ import { useMe } from "@/hooks/use-auth";
 import { BoardEditor } from "@/components/boards/canonical-board-editor";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { RequestRow } from "@/lib/api/requests";
+import { BoardSavedViews } from "@/components/boards/board-saved-views";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
 import { listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
@@ -86,6 +87,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [filters,setFilters]=useState<BoardFilters>(defaultBoardFilters);
   const [search,setSearch]=useState("");
   const [terminal,setTerminal]=useState("all");
+  const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
   const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
   function applyFilters(next:BoardFilters){dragged.current=null;setFilters(next);setEpoch(v=>v+1);}
 
@@ -119,13 +121,15 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
       <Button type="submit" disabled={!!moving}>Применить</Button>
       <Button type="button" variant="outline" disabled={!!moving} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
     </form>
+    <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} disabled={!!moving}
+      onApply={(next,fields)=>{setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
     {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
     <div className="flex items-start gap-3 overflow-x-auto pb-3">
-      {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} filters={filters} fields={display.data.card_fields}
+      {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} filters={filters} fields={personalFields??display.data.card_fields}
         disabled={!!moving||!board.data.active}
         onMove={card=>openMove(card,column.id,null)}
         onDragStart={card=>{dragged.current={card,source:column.id};}}

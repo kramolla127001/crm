@@ -77,3 +77,9 @@ export const listFilteredBoardCards=(board_id:string,column_id:string,before:str
 export const getBoardDisplay=(board_id:string)=>gateway<BoardDisplay>("crm_board_display",{board_id});
 export const saveBoardDisplay=(board_id:string,configuration_revision:string,card_fields:CardField[])=>
  gateway<BoardDisplay>("crm_board_display_set",{board_id,configuration_revision,card_fields});
+
+export type SavedBoardView=BoardFilters&{id:string;name:string;card_fields:CardField[]|null;revision:string};
+export type BoardViewSave=BoardFilters&{view_id:string|null;revision:string|null;name:string;card_fields:CardField[]|null};
+export const listBoardViews=(board_id:string)=>gateway<{items:SavedBoardView[]}>("crm_board_views",{board_id});
+export const saveBoardView=(board_id:string,input:BoardViewSave)=>gateway<SavedBoardView>("crm_board_view_save",{board_id,...input,name:input.name.trim(),search:input.search.trim()});
+export const archiveBoardView=(board_id:string,view_id:string,revision:string)=>gateway<{id:string;archived:boolean}>("crm_board_view_archive",{board_id,view_id,revision});
