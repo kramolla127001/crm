@@ -80,7 +80,7 @@ GRANT EXECUTE ON FUNCTION private.local_actor(text) TO service_role;
 DO $test$
 BEGIN
  IF (SELECT count(*) FROM public.app_permissions) <> 83 THEN RAISE EXCEPTION 'catalog count'; END IF;
- IF EXISTS (SELECT 1 FROM public.app_role_permissions) THEN RAISE EXCEPTION 'unexpected role grant'; END IF;
+ IF EXISTS (SELECT 1 FROM public.app_role_permissions) OR EXISTS (SELECT 1 FROM private.e1_role_permissions) THEN RAISE EXCEPTION 'unexpected role grant'; END IF;
  IF EXISTS (SELECT 1 FROM private.e1_task_permission_scopes) THEN RAISE EXCEPTION 'unexpected scope grant'; END IF;
 END $test$;
 
@@ -105,9 +105,9 @@ UPDATE public.app_users SET locked_permanently=true WHERE id='00000000-0000-4000
 INSERT INTO private.app_sessions(token_digest,user_id,expires_at) VALUES
  (encode(extensions.digest('expired-fixture','sha256'),'hex'),'00000000-0000-4000-8000-000000000001',now()-interval '1 hour');
 
-INSERT INTO public.app_role_permissions(role_slug,permission_key)
+INSERT INTO private.e1_role_permissions(role_slug,permission_key)
 SELECT slug,'tasks.edit_article' FROM public.app_roles WHERE slug<>'superuser';
-INSERT INTO public.app_role_permissions(role_slug,permission_key)
+INSERT INTO private.e1_role_permissions(role_slug,permission_key)
 VALUES ('custom_a','tasks.view_details'),('custom_b','tasks.view_details');
 INSERT INTO private.e1_task_permission_scopes(role_slug,permission_key,scope)
 VALUES ('custom_a','tasks.edit_article','created'),('custom_b','tasks.edit_article','created'),
@@ -156,7 +156,7 @@ INSERT INTO e1_results VALUES
  ('all requires explicit scope',private.e1_has_task_permission('fixture-token-1','tasks.edit_article','10000000-0000-4000-8000-000000000002'),true),
  ('all does not bypass locked account',private.e1_has_task_permission('fixture-token-8','tasks.edit_article','10000000-0000-4000-8000-000000000002'),false),
  ('all does not imply other operations',private.e1_has_task_permission('fixture-token-1','tasks.delete','10000000-0000-4000-8000-000000000002'),false);
-DELETE FROM public.app_role_permissions WHERE role_slug='custom_a' AND permission_key='tasks.edit_article';
+DELETE FROM private.e1_role_permissions WHERE role_slug='custom_a' AND permission_key='tasks.edit_article';
 INSERT INTO e1_results VALUES
  ('grant revocation effective',private.e1_has_explicit_permission('fixture-token-1','tasks.edit_article'),false),
  ('scope revocation effective',private.e1_has_task_permission('fixture-token-1','tasks.edit_article','10000000-0000-4000-8000-000000000001'),false),
