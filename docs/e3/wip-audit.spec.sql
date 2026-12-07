@@ -1,0 +1,48 @@
+\ir wip-audit.candidate.sql
+DO $audit$
+DECLARE v_revision bigint; v_staff uuid; v_role text; v_request uuid; v_other uuid; v_empty uuid; v_worker uuid; v_result jsonb; v_page jsonb; v_prior text[];
+BEGIN
+ SELECT revision INTO STRICT v_revision FROM private.e1_admin_state WHERE singleton;
+ v_staff:=private.local_actor('published-access-staff');
+ SELECT role INTO STRICT v_role FROM public.profiles WHERE id=v_staff;
+ SELECT id INTO STRICT v_request FROM private.crm_requests WHERE title='WIP second';
+ SELECT id INTO STRICT v_other FROM private.crm_requests WHERE title='Responsible third';
+ SELECT id INTO STRICT v_empty FROM private.crm_requests WHERE title='WIP third';
+ SELECT stage_responsible_id INTO STRICT v_worker FROM private.crm_requests WHERE id=v_other;
+ -- Separate permission, no owner or override bypass, no seed grants.
+ IF EXISTS(SELECT 1 FROM private.e1_role_permissions WHERE permission_key='requests.wip_audit_view') THEN RAISE EXCEPTION 'Unexpected audit grant'; END IF;
+ SET LOCAL ROLE service_role;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Audit without permission';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_request_wip_audit('fixture-token-3',v_request,20,NULL);RAISE EXCEPTION 'Owner audit bypass';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ v_result:=public.local_crm_request_detail('published-access-staff',v_other);
+ IF v_result->>'stage_responsible_name' IS NULL OR v_result->>'stage_responsible_id' IS DISTINCT FROM v_worker::text OR v_result->>'can_view_wip_audit' IS DISTINCT FROM 'false' OR v_result->>'can_override_wip' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Responsibility detail metadata'; END IF;
+ IF v_result#>>'{transitions,0,terminal}' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Terminal metadata missing'; END IF;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_override',ARRAY['created'],ARRAY[]::uuid[]);v_revision:=v_revision+1;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Override implies audit access';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_override',ARRAY[]::text[],ARRAY[]::uuid[]);v_revision:=v_revision+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_audit_view',ARRAY['assigned'],ARRAY[]::uuid[]);v_revision:=v_revision+1;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Audit scope bypass';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_audit_view',ARRAY['created'],ARRAY[]::uuid[]);v_revision:=v_revision+1;
+ v_page:=public.local_crm_request_wip_audit('published-access-staff',v_request,1,NULL);
+ IF jsonb_array_length(v_page->'items')<>1 OR v_page#>>'{items,0,revision}' IS DISTINCT FROM '1'
+ OR v_page#>>'{items,0,reason}' IS DISTINCT FROM 'Approved urgent work' OR v_page#>>'{items,0,action}' IS DISTINCT FROM 'request.transitioned'
+ OR v_page->>'next_before' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Audit first page'; END IF;
+ IF (v_page#>'{items,0}') - ARRAY['revision','actor_name','reason','created_at','action'] <> '{}'::jsonb THEN RAISE EXCEPTION 'Audit reveals internal fields'; END IF;
+ v_page:=public.local_crm_request_wip_audit('published-access-staff',v_request,1,1);
+ IF jsonb_array_length(v_page->'items')<>1 OR v_page#>>'{items,0,revision}' IS DISTINCT FROM '0'
+ OR v_page#>>'{items,0,reason}' IS DISTINCT FROM 'Approved urgent intake' OR v_page#>>'{items,0,action}' IS DISTINCT FROM 'request.created'
+ OR v_page->>'next_before' IS NOT NULL THEN RAISE EXCEPTION 'Audit revision zero lost'; END IF;
+ IF jsonb_array_length(public.local_crm_request_wip_audit('published-access-staff',v_empty,20,NULL)->'items')<>0 THEN RAISE EXCEPTION 'Audit not request-local'; END IF;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,0,NULL);RAISE EXCEPTION 'Audit invalid limit';EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,0);RAISE EXCEPTION 'Audit invalid cursor';EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',gen_random_uuid(),20,NULL);RAISE EXCEPTION 'Audit missing request allowed';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF public.local_crm_request_detail('published-access-staff',v_request)->>'can_view_wip_audit' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Audit capability absent'; END IF;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'tasks.view_details',ARRAY[]::text[],ARRAY[]::uuid[]);v_revision:=v_revision+1;
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Audit without request view';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'tasks.view_details',ARRAY['created'],ARRAY[]::uuid[]);v_revision:=v_revision+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_audit_view',ARRAY[]::text[],ARRAY[]::uuid[]);
+ BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Revoked audit access';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ IF has_function_privilege('anon','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') OR NOT has_function_privilege('service_role','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') THEN RAISE EXCEPTION 'Audit ACL'; END IF;
+END $audit$;
+SELECT 'WIP scoped audit and detail metadata assertions passed' AS result;
