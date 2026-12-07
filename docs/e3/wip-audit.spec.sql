@@ -57,3 +57,25 @@ BEGIN
  IF has_function_privilege('anon','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') OR NOT has_function_privilege('service_role','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') THEN RAISE EXCEPTION 'Audit ACL'; END IF;
 END $audit$;
 SELECT 'WIP scoped audit and detail metadata assertions passed' AS result;
+
+-- Actual overlapping rules generate several internal rows for one override;
+-- the scoped request projection must expose exactly one operation.
+DO $overlap$
+DECLARE rev bigint; role_id text; pr uuid; stage uuid; q uuid; page jsonb;
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ SELECT role INTO STRICT role_id FROM public.profiles WHERE id=private.local_actor('published-access-staff');
+ SELECT process_id,stage_id INTO STRICT pr,stage FROM private.crm_requests WHERE title='WIP third';
+ PERFORM public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Audit overlap capacity','global',NULL,NULL,1,true,ARRAY[stage]);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'requests.wip_override',ARRAY['created'],ARRAY[]::uuid[]);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'requests.wip_audit_view',ARRAY['created'],ARRAY[]::uuid[]);rev:=rev+1;
+ SET LOCAL ROLE service_role;
+ q:=(public.local_crm_request_create_once_override('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Audit overlap fixture','','Approved overlapping limits')->>'id')::uuid;
+ page:=public.local_crm_request_wip_audit('published-access-staff',q,1,NULL);
+ IF jsonb_array_length(page->'items')<>1 OR page#>>'{items,0,revision}' IS DISTINCT FROM '0' OR page->>'next_before' IS NOT NULL OR page#>>'{items,0,reason}' IS DISTINCT FROM 'Approved overlapping limits' THEN RAISE EXCEPTION 'Duplicate audit operations'; END IF;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'requests.wip_override',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'requests.wip_audit_view',ARRAY[]::text[],ARRAY[]::uuid[]);
+ RESET ROLE;
+ IF (SELECT count(*) FROM private.crm_wip_override_audit WHERE request_id=q)<>2 THEN RAISE EXCEPTION 'Overlap fixture did not exceed both rules'; END IF;
+END $overlap$;
+SELECT 'WIP overlapping audit projection assertions passed' AS result;
