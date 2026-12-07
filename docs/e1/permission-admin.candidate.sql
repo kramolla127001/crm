@@ -63,7 +63,7 @@ END;
 $e1$;
 REVOKE ALL ON FUNCTION private.e1_admin_record(uuid,text,text,jsonb,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 
--- First vertical slice: five existing task-level capabilities only.
+-- First vertical slice: task capabilities plus scoped creation and transitions.
 -- Empty scopes revoke the grant; process requires a nonempty explicit selection.
 -- No automatic business-role creation/activation or broad/security grants.
 -- Future operation registry must classify scope and protected capabilities.
@@ -86,7 +86,7 @@ BEGIN
  -- Lock target role to serialize concurrent E1 changes with legacy role edits.
  PERFORM 1 FROM public.app_roles r WHERE r.slug=p_role AND NOT r.is_system FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Role changed' USING errcode='40001'; END IF;
- IF p_key IS NULL OR NOT (p_key=ANY(ARRAY['tasks.view_details','tasks.edit_article','tasks.edit_description','tasks.edit_priority','tasks.edit_product_url']))
+ IF p_key IS NULL OR NOT (p_key=ANY(ARRAY['tasks.view_details','tasks.edit_article','tasks.edit_description','tasks.edit_priority','tasks.edit_product_url','tasks.create','requests.transition']))
  OR NOT EXISTS(SELECT 1 FROM public.app_permissions WHERE key=p_key) THEN
   RAISE EXCEPTION 'Unsupported scoped operation' USING errcode='22023';
  END IF;
@@ -95,6 +95,7 @@ BEGIN
  OR EXISTS(SELECT 1 FROM unnest(p_scopes) s WHERE s NOT IN ('created','assigned','team','department','process','all')) THEN
   RAISE EXCEPTION 'Invalid scope selection' USING errcode='22023';
  END IF;
+ IF p_key='tasks.create' AND 'assigned'=ANY(p_scopes) THEN RAISE EXCEPTION 'Assignment scope is invalid for creation' USING errcode='22023'; END IF;
  SELECT coalesce(array_agg(DISTINCT s ORDER BY s),ARRAY[]::text[]) INTO v_scopes FROM unnest(p_scopes) s;
  SELECT coalesce(array_agg(DISTINCT p ORDER BY p),ARRAY[]::uuid[]) INTO v_processes FROM unnest(p_processes) p;
  IF ('process'=ANY(v_scopes)) IS DISTINCT FROM (cardinality(v_processes)>0)
