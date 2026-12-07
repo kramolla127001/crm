@@ -24,6 +24,15 @@ describe("request creation attempt",()=>{
   discardCreateAttempt(storage,"u");
   expect(await prepareCreateAttempt(storage,"u",option,"Different","Text",digest,()=>id2)).toBe(id2);
  });
+ it("binds explicit override reason to the operation without retaining its text",async()=>{
+  const {storage,data}=fixture();
+  const identity=async(value:string)=>value.includes("wip_override")?value.includes("Reason A")?"override-a":"override-b":"ordinary";
+  expect(await prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id," Reason A ")).toBe(id);
+  expect(await prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,"Reason A")).toBe(id);
+  await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,"Reason B")).rejects.toThrow("незавершённая");
+  await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2)).rejects.toThrow("незавершённая");
+  expect([...data.values()].join(" ")).not.toContain("Reason A");
+ });
  it("isolates accounts and clears only a confirmed matching attempt",async()=>{
   const {storage}=fixture();
   await prepareCreateAttempt(storage,"u",option,"Title","Text",digest,()=>id);
