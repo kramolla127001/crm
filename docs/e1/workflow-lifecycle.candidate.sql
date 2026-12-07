@@ -1,9 +1,6 @@
 -- E2 workflow graph and lifecycle candidate. Disposable replay only.
 BEGIN;
-INSERT INTO public.app_permissions(key,label,group_name) VALUES
- ('requests.transition','Выполнять переходы заявок','Заявки')
-ON CONFLICT(key) DO NOTHING;
--- Additive candidate permission. Catalog parity must be updated before release.
+-- requests.transition is registered in the shared permission-core catalog.
 CREATE TABLE private.crm_process_transitions (
  version_id uuid NOT NULL REFERENCES private.crm_process_versions(id),
  from_stage_id uuid NOT NULL,
