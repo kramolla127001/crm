@@ -97,7 +97,7 @@ describe("Kanban drag and Status selector permission parity",()=>{
         .toBeDefined();
        expect(option!.disabled,`disabled ${value} for ${route}/${stage.status}/${actor.role}`)
         .not.toBe(true);
-       expect(statusDestinationAction(current,actor,actions,value,true)).toBe(plan.action);
+       expect(statusDestinationAction(current,actor,actions,value,true),`action parity ${route}/${stage.status}/${stage.stage??"-"}/${column}/${actor.role}`).toBe(plan.action);
       }
       expect(picker.editable).toBe(true);
       checked++;

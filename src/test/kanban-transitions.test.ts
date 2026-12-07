@@ -141,6 +141,20 @@ describe("Manual task status selector permission checks", () => {
       .toEqual({ action: "submit_ai", immediate: true });
   });
 
+  it("prefers normal submission, stylist completion and cancellation over a manual override",()=>{
+    const stylist={...user(["styling.finish","tasks.status_override"]),role:"stylist"};
+    const assigned=task("stylist",{stylist_id:stylist.id,workflow_stage_id:"styling.active"});
+    expect(planKanbanTransition(assigned,"in_progress",stylist))
+     .toEqual({action:"finish_stylist",immediate:true});
+    expect(planKanbanTransition(task("in_progress"),"review",user(["ai.submit","tasks.status_override"])))
+     .toEqual({action:"submit_ai",immediate:true});
+    expect(planKanbanTransition(task("in_progress"),"cancelled",user(["tasks.cancel_all","tasks.status_override"])))
+     .toEqual({action:"cancel",immediate:false});
+    // A genuine exceptional move still requires the separate override.
+    expect(planKanbanTransition(assigned,"in_progress",{...stylist,permissions:["tasks.status_override"]}))
+     .toEqual({action:"change_status",immediate:true});
+  });
+
   it("does not change status without the needed permission", () => {
     expect(planKanbanTransition(task("in_progress"), "review", user([]))).toBeNull();
   });

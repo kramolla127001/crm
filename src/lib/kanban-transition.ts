@@ -43,14 +43,14 @@ export function planKanbanTransition(
   if (task.status === "testing" && target === "completed" &&
       allowed.has("finish_test"))
     return { action: "finish_test", immediate: true };
-  // This explicit role permission bypasses the normal workflow, including
-  // closed tasks and backwards moves, and is always audited by PostgreSQL.
-  if (allowed.has("change_status")) return {
+  // A privileged override is a fallback, not a substitute for an available
+  // workflow command. Both Status and Kanban must preserve the same audit,
+  // completion/snapshot and validation behavior when normal actions exist.
+  const manualOverride = (): KanbanTransition | null => allowed.has("change_status") ? {
     action: "change_status",
-    // Cancelling must always open a reason dialog, including supervisor overrides.
     immediate: target !== "cancelled" && !needsStylistBypassForStatusChange(task, target),
-  };
-  if (task.status === "completed" || task.status === "cancelled") return null;
+  } : null;
+  if (task.status === "completed" || task.status === "cancelled") return manualOverride();
   let action: TaskAction | null = null;
 
   if (target === "cancelled") action = "cancel";
@@ -80,7 +80,7 @@ export function planKanbanTransition(
   else if (task.status === "design_review" && target === "completed")
     action = "approve_design";
 
-  if (!action || !allowed.has(action)) return null;
+  if (!action || !allowed.has(action)) return manualOverride();
   return {
     action,
     immediate: ["claim", "claim_design", "set_stylist", "finish_stylist", "submit_ai", "submit_design", "start_test", "finish_test", "approve_design"].includes(action)

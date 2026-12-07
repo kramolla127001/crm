@@ -87,7 +87,7 @@ describe("Archived Done Kanban cards",()=>{
   const archiveCard=screen.getByRole("button",{name:/Архив заявки №51/});
   expect(archiveCard).toHaveTextContent("LD-51");
   expect(archiveCard).toHaveTextContent("Название категории");
-  expect(archiveCard).toHaveTextContent("Стилизация · Готово");
+  expect(archiveCard).toHaveTextContent("У стилиста · Готово");
   expect(archiveCard).toHaveTextContent("Только просмотр");
   expect(archiveCard).toHaveAttribute("draggable","false");
   fireEvent.dragStart(archiveCard);
@@ -137,7 +137,7 @@ describe("Kanban drag and drop status changes",()=>{
       me={{...actor,permissions:["styling.request","tasks.claim"]}}
       onViewColumnAsTable={vi.fn()} onRequestTransition={vi.fn()}/>
   </QueryClientProvider>);
-  const {column}=drag(18,"Стилизация");
+  const {column}=drag(18,"У стилиста");
   expect(column).toHaveAttribute("data-column","manager.styling");
   await waitFor(()=>expect(runTaskActionMock).toHaveBeenCalledWith(
     "task-1","route_styling",{expected_version:7}));
@@ -158,7 +158,7 @@ describe("Kanban drag and drop status changes",()=>{
       me={{...actor,permissions:["styling.request","tasks.claim"]}}
       onViewColumnAsTable={vi.fn()} onRequestTransition={vi.fn()}/>
   </QueryClientProvider>);
-  drag(18,"Стилизация");
+  drag(18,"У стилиста");
   await waitFor(()=>expect(runTaskActionMock).toHaveBeenCalledWith(
     "task-1","route_styling",{expected_version:7}));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -174,7 +174,7 @@ describe("Kanban drag and drop status changes",()=>{
       me={{...actor,role:"production_head",permissions:["tasks.assign_stylist"]}}
       onViewColumnAsTable={vi.fn()} onRequestTransition={vi.fn()}/>
   </QueryClientProvider>);
-  drag(18,"Стилизация");
+  drag(18,"У стилиста");
   await waitFor(()=>expect(runTaskActionMock).toHaveBeenCalledWith(
     "task-1","route_styling",{expected_version:12}));
  });
@@ -189,7 +189,7 @@ describe("Kanban drag and drop status changes",()=>{
       me={{...actor,role:"production_head",permissions:["ai.approve"]}}
       onViewColumnAsTable={vi.fn()} onRequestTransition={vi.fn()}/>
   </QueryClientProvider>);
-  drag(18,"Дизайн");
+  drag(18,"У дизайнера");
   await waitFor(()=>expect(runTaskActionMock).toHaveBeenCalledWith(
     "task-1","approve_ai",{}));
  });
@@ -204,7 +204,7 @@ describe("Kanban drag and drop status changes",()=>{
       me={{...actor,role:"production_head",permissions:["ai.approve"]}}
       onViewColumnAsTable={vi.fn()} onRequestTransition={vi.fn()}/>
   </QueryClientProvider>);
-  drag(18,"Тестирование");
+  drag(18,"У тестировщика");
   await waitFor(()=>expect(runTaskActionMock).toHaveBeenCalledWith(
     "task-1","approve_ai",{}));
  });
@@ -220,7 +220,7 @@ describe("Kanban drag and drop status changes",()=>{
   </QueryClientProvider>);
   const link=screen.getByRole("link",{name:/Заявка №18/});
   expect(link).toHaveAttribute("draggable","false");
-  drag(18,"Тестирование");
+  drag(18,"У тестировщика");
   expect(runTaskActionMock).not.toHaveBeenCalled();
  });
  it("makes authorized cards draggable and runs an immediate workflow command",async()=>{
@@ -271,10 +271,11 @@ describe("Kanban drag and drop status changes",()=>{
   expect(runTaskActionMock).not.toHaveBeenCalled();
  });
  it("requires confirmation for a manual override that bypasses stylist review",()=>{
-  const review={...task,status:"review" as TaskStatus,stylist_reviewed_cycle:null};
+  const review={...task,status:"review" as TaskStatus,stylist_reviewed_cycle:null,
+    category:{...task.category!,route:"testing" as const}};
   const request=vi.fn();
   setup([review],["review","ready"],{...actor,permissions:["tasks.status_override"]},request);
-  drag(18,"К выполнению");
+  drag(18,"К тестированию");
   expect(request).toHaveBeenCalledWith(review,"ready","change_status");
   expect(runTaskActionMock).not.toHaveBeenCalled();
  });
