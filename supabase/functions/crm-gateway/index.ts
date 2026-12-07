@@ -237,7 +237,7 @@ Deno.serve(async (req) => {
         return respond({error:"Некорректная страница заявок."},400);
       if (op==="crm_request_create_options" && (!Number.isInteger(data.offset) || data.offset<0 || data.offset>1000000))
         return respond({error:"Некорректная страница процессов."},400);
-      if (op==="crm_request_create" && (!isUuid(data.process_id) || !nullableUuid(data.department_id) ||
+      if (op==="crm_request_create" && (!isUuid(data.operation_id) || !isUuid(data.process_id) || !nullableUuid(data.department_id) ||
         !nullableUuid(data.team_id) || typeof data.title!=="string" || data.title.trim().length<1 || data.title.trim().length>200 ||
         typeof data.description!=="string" || data.description.length>20000))
         return respond({error:"Проверьте поля и процесс заявки."},400);
@@ -249,14 +249,15 @@ Deno.serve(async (req) => {
         return respond({error:"Некорректное описание."},400);
       if (op==="crm_request_transition" && (!isUuid(data.to_stage_id) || typeof data.confirmed!=="boolean"))
         return respond({error:"Некорректный переход."},400);
-      const rpcName = op==="crm_request_transition" ? "local_crm_request_transition_checked" : "local_"+op;
+      const rpcName = op==="crm_request_transition" ? "local_crm_request_transition_checked" : op==="crm_request_create" ? "local_crm_request_create_once" : "local_"+op;
       const params = op==="crm_request_list" ? {p_token:token,p_limit:data.limit,p_before:data.before} :
         op==="crm_request_create_options" ? {p_token:token,p_limit:data.limit,p_offset:data.offset} :
         op==="crm_request_detail" ? {p_token:token,p_request:data.request_id} :
-        op==="crm_request_create" ? {p_token:token,p_process:data.process_id,p_department:data.department_id,p_team:data.team_id,p_title:data.title,p_description:data.description} :
+        op==="crm_request_create" ? {p_token:token,p_operation_id:data.operation_id,p_process:data.process_id,p_department:data.department_id,p_team:data.team_id,p_title:data.title,p_description:data.description} :
         op==="crm_request_edit_description" ? {p_token:token,p_request:data.request_id,p_expected_revision:data.revision,p_description:data.description} :
         {p_token:token,p_request:data.request_id,p_expected_revision:data.revision,p_to_stage:data.to_stage_id,p_confirmed:data.confirmed};
       const {data:result,error}=await admin.rpc(rpcName,params);
+      if (op==="crm_request_create" && error?.code==="22023" && error.message==="Creation operation payload mismatch") return respond({error:"Ключ отправки уже связан с другими данными. Проверьте предыдущую заявку.",code:"CREATE_PAYLOAD_CONFLICT"},409);
       if (error?.code==="40001") return respond({error:"Заявка изменилась. Обновите карточку.",code:"REQUEST_CONFLICT"},409);
       if (error?.code==="55000") return respond({error:"Операция недоступна на текущем этапе.",code:"REQUEST_STATE_CONFLICT"},409);
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Новая модель заявок ещё не подключена.",code:"E1_NOT_AVAILABLE"},503);
