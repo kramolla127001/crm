@@ -204,6 +204,42 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_request_list" || op === "crm_request_create_options" || op === "crm_request_detail" ||
+        op === "crm_request_create" || op === "crm_request_edit_description" || op === "crm_request_transition") {
+      const decimal = (v: unknown) => typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
+      const nullableUuid = (v: unknown) => v===null || isUuid(v);
+      const page = op==="crm_request_list" || op==="crm_request_create_options";
+      if (page && (!Number.isInteger(data.limit) || data.limit<1 || data.limit>100))
+        return respond({error:"Некорректный размер страницы."},400);
+      if (op==="crm_request_list" && data.before!==null && (!decimal(data.before) || data.before==="0"))
+        return respond({error:"Некорректная страница заявок."},400);
+      if (op==="crm_request_create_options" && (!Number.isInteger(data.offset) || data.offset<0 || data.offset>1000000))
+        return respond({error:"Некорректная страница процессов."},400);
+      if (op==="crm_request_create" && (!isUuid(data.process_id) || !nullableUuid(data.department_id) ||
+        !nullableUuid(data.team_id) || typeof data.title!=="string" || data.title.trim().length<1 || data.title.trim().length>200 ||
+        typeof data.description!=="string" || data.description.length>20000))
+        return respond({error:"Проверьте поля и процесс заявки."},400);
+      if ((op==="crm_request_detail" || op==="crm_request_edit_description" || op==="crm_request_transition") && !isUuid(data.request_id))
+        return respond({error:"Некорректная заявка."},400);
+      if ((op==="crm_request_edit_description" || op==="crm_request_transition") && !decimal(data.revision))
+        return respond({error:"Некорректная версия заявки."},400);
+      if (op==="crm_request_edit_description" && (typeof data.description!=="string" || data.description.length>20000))
+        return respond({error:"Некорректное описание."},400);
+      if (op==="crm_request_transition" && (!isUuid(data.to_stage_id) || typeof data.confirmed!=="boolean"))
+        return respond({error:"Некорректный переход."},400);
+      const rpcName = op==="crm_request_transition" ? "local_crm_request_transition_checked" : "local_"+op;
+      const params = op==="crm_request_list" ? {p_token:token,p_limit:data.limit,p_before:data.before} :
+        op==="crm_request_create_options" ? {p_token:token,p_limit:data.limit,p_offset:data.offset} :
+        op==="crm_request_detail" ? {p_token:token,p_request:data.request_id} :
+        op==="crm_request_create" ? {p_token:token,p_process:data.process_id,p_department:data.department_id,p_team:data.team_id,p_title:data.title,p_description:data.description} :
+        op==="crm_request_edit_description" ? {p_token:token,p_request:data.request_id,p_expected_revision:data.revision,p_description:data.description} :
+        {p_token:token,p_request:data.request_id,p_expected_revision:data.revision,p_to_stage:data.to_stage_id,p_confirmed:data.confirmed};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if (error?.code==="40001") return respond({error:"Заявка изменилась. Обновите карточку.",code:"REQUEST_CONFLICT"},409);
+      if (error?.code==="55000") return respond({error:"Операция недоступна на текущем этапе.",code:"REQUEST_STATE_CONFLICT"},409);
+      if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Новая модель заявок ещё не подключена.",code:"E1_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "crm_org_get" || op === "crm_org_unit_save" || op === "crm_org_membership_set" || op === "crm_employee_role_set") {
       const revision = data.configuration_revision;
       const isRead = op === "crm_org_get";
