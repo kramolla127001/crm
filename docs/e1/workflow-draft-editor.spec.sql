@@ -85,3 +85,28 @@ BEGIN
  THEN RAISE EXCEPTION 'draft editor ACL'; END IF;
 END $test$;
 SELECT 'draft snapshot editor assertions passed' AS result;
+
+DO $test$
+DECLARE v jsonb; next_page jsonb; rev bigint;
+BEGIN
+ SELECT revision INTO rev FROM private.e1_admin_state WHERE singleton;
+ v:=public.local_crm_process_editor_list('fixture-token-3',1,0);
+ IF jsonb_array_length(v->'items') IS DISTINCT FROM 1 OR v->>'next_offset' IS DISTINCT FROM '1'
+ OR v->>'configuration_revision' IS DISTINCT FROM rev::text THEN RAISE EXCEPTION 'list page'; END IF;
+ next_page:=public.local_crm_process_editor_list('fixture-token-3',1,1);
+ IF next_page#>>'{items,0,version_id}' IS NOT DISTINCT FROM v#>>'{items,0,version_id}' THEN RAISE EXCEPTION 'duplicate page'; END IF;
+ v:=public.local_crm_process_editor_list('fixture-token-3',1,1000000);
+ IF v->'items' IS DISTINCT FROM '[]'::jsonb OR v->>'next_offset' IS NOT NULL
+ OR v->>'configuration_revision' IS DISTINCT FROM rev::text THEN RAISE EXCEPTION 'empty page'; END IF;
+ BEGIN
+  PERFORM public.local_crm_process_editor_list('fixture-token-1',1,0);
+  RAISE EXCEPTION 'nonowner list'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.local_crm_process_editor_list('fixture-token-3',101,0);
+  RAISE EXCEPTION 'page limit'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ IF has_function_privilege('anon','public.local_crm_process_editor_list(text,integer,integer)','EXECUTE')
+ OR has_function_privilege('authenticated','public.local_crm_process_editor_list(text,integer,integer)','EXECUTE')
+ OR NOT has_function_privilege('service_role','public.local_crm_process_editor_list(text,integer,integer)','EXECUTE')
+ THEN RAISE EXCEPTION 'list ACL'; END IF;
+END $test$;
+SELECT 'editor list assertions passed' AS result;
