@@ -4,7 +4,7 @@ export type RequestPage={items:RequestRow[];next_before:string|null};
 export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null};
 export type CreatePage={items:CreateOption[];next_offset:number|null};
 export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;blocked_reason:"description"|"participant"|null};
-export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;transitions:TransitionChoice[]};
+export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;stage_responsible_id?:string|null;can_assign_responsible?:boolean;transitions:TransitionChoice[]};
 export const listRequests=(before:string|null=null)=>gateway<RequestPage>("crm_request_list",{limit:50,before});
 export const listCreationOptions=(offset=0)=>gateway<CreatePage>("crm_request_create_options",{limit:100,offset});
 export const getRequest=(request_id:string)=>gateway<RequestDetail>("crm_request_detail",{request_id});
@@ -31,6 +31,16 @@ export function eventLabel(action:string):string {
   case "request.transitioned":return "Этап изменён";
   case "request.participant.added":return "Участник назначен";
   case "request.participant.removed":return "Участник исключён";
+  case "request.stage_responsible.changed":return "Ответственный за этап изменён";
   default:return action;
  }
 }
+
+export type ResponsibilityResult={id:string;revision:string;stage_responsible_id:string|null;changed:boolean};
+export type HandoffResult={id:string;revision:string;stage_id:string;stage_responsible_id:string|null};
+export const setStageResponsible=(request_id:string,revision:string,employee_id:string|null,wip_reason:string|null=null)=>
+ gateway<ResponsibilityResult>("crm_request_responsible_set",{request_id,revision,employee_id,wip_reason});
+export const handoffRequest=(request_id:string,revision:string,to_stage_id:string,confirmed:boolean,next_responsible_id:string|null,wip_reason:string|null=null)=>
+ gateway<HandoffResult>("crm_request_handoff",{request_id,revision,to_stage_id,confirmed,next_responsible_id,wip_reason});
+export const createRequestOverride=(option:CreateOption,title:string,description:string,operation_id:string,wip_reason:string)=>gateway<{id:string;number:string;revision:string;stage_id:string;replayed:boolean}>("crm_request_create_override",{
+ operation_id,process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,title,description,wip_reason});
