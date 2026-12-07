@@ -181,3 +181,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Exercise the clean target request model (no legacy data migration).
 \ir clean-requests.spec.sql
+
+-- Exercise publication and the new request lifecycle.
+\ir workflow-lifecycle.spec.sql
