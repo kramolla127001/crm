@@ -19,7 +19,7 @@ export function RequestHandoff({userId,value,disabled,onHandoff}:Props){
  const choice=value.transitions.find(t=>t.to_stage_id===stage);
  const useOverride=value.can_override_wip!==false&&override;
  const nextEmployee=choice?.terminal===true?"":employee;
- const locked=disabled||(value.can_assign_responsible===true&&(query.isFetching||query.isError||!page?.editable||page.revision!==value.revision));
+ const locked=disabled||(choice?.terminal!==true&&value.can_assign_responsible===true&&(query.isFetching||query.isError||!page?.editable||page.revision!==value.revision));
  const valid=!locked&&!!choice&&!choice.blocked_reason&&(!choice.require_confirmation||confirmed)&&(!nextEmployee||candidates.some(p=>p.id===nextEmployee))&&(!useOverride||!!reason.trim());
  if(value.terminal||!value.transitions.length)return null;
  return <section className="space-y-2 rounded-md border p-3" aria-label="Передача заявки">
