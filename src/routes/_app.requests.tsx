@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader,LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import { RequestHandoff } from "@/components/requests/request-handoff";
+import { StageResponsibility } from "@/components/requests/stage-responsibility";
 import { RequestActivity } from "@/components/requests/request-activity";
 import { prepareCreateAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
-import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,setParticipant,
+import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,setParticipant,setStageResponsible,handoffRequest,
  optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
 export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
@@ -38,6 +40,8 @@ function Workspace({userId}:{userId:string}){
    await client.invalidateQueries({queryKey:["canonical-create-options",userId]});
    await client.invalidateQueries({queryKey:["canonical-participants",userId]});
    await client.invalidateQueries({queryKey:["canonical-history",userId]});
+   await client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
+   await client.invalidateQueries({queryKey:["canonical-board-wip",userId]});
   }catch(e){setError(e instanceof Error?e.message:"Не удалось выполнить операцию");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
@@ -93,7 +97,11 @@ function Workspace({userId}:{userId:string}){
    {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} disabled={disabled||detail.isFetching}
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
     onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}/>}
-   {detail.data&&!detail.isError&&<RequestActivity requestId={detail.data.id} userId={userId} revision={detail.data.revision} disabled={disabled||detail.isFetching}
+   {detail.data&&!detail.isError&&detail.data.stage_responsible_id!==undefined&&<StageResponsibility key={detail.data.id+":"+detail.data.revision} requestId={detail.data.id} userId={userId} revision={detail.data.revision} current={detail.data.stage_responsible_id} canAssign={detail.data.can_assign_responsible===true} disabled={disabled||detail.isFetching}
+    onSave={(employee,reason)=>void mutate(async()=>{await setStageResponsible(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственный за этап изменён.");})}/>}
+   {detail.data&&!detail.isError&&detail.data.stage_responsible_id!==undefined&&<RequestHandoff key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
+    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequest(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}/>} 
+   {detail.data&&!detail.isError&&<RequestActivity currentResponsible={detail.data.stage_responsible_id} requestId={detail.data.id} userId={userId} revision={detail.data.revision} disabled={disabled||detail.isFetching}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
  </div>;
