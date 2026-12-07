@@ -100,14 +100,11 @@ function Workspace({userId}:{userId:string}){
   </section>}
   {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
-   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} disabled={disabled||detail.isFetching}
+   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
-    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}/>}
-   {detail.data&&!detail.isError&&detail.data.stage_responsible_id!==undefined&&<StageResponsibility key={detail.data.id+":"+detail.data.revision} requestId={detail.data.id} userId={userId} revision={detail.data.revision} current={detail.data.stage_responsible_id} canAssign={detail.data.can_assign_responsible===true} disabled={disabled||detail.isFetching}
-    onSave={(employee,reason)=>void mutate(async()=>{await setStageResponsible(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственный за этап изменён.");})}/>}
-   {detail.data&&!detail.isError&&detail.data.stage_responsible_id!==undefined&&<RequestHandoff key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
-    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequest(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}/>} 
-   {detail.data&&!detail.isError&&<RequestActivity currentResponsible={detail.data.stage_responsible_id} requestId={detail.data.id} userId={userId} revision={detail.data.revision} disabled={disabled||detail.isFetching}
+    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}
+    onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsible(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственный за этап изменён.");})}
+    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequest(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
  </div>;
@@ -129,7 +126,7 @@ function CreateEditor({options,disabled,onCreate}:{options:CreateOption[];disabl
   <Button type="submit" disabled={disabled||!option||!title.trim()||(override&&!reason.trim())}>Создать заявку</Button>
  </form>;
 }
-function RequestEditor({value,disabled,onSave,onTransition}:{value:RequestDetail;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void}){
+function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,onHandoff,onParticipant}:{value:RequestDetail;userId:string;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string|null,reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string|null,reason:string|null)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
  const [description,setDescription]=useState(value.description);
  const dirty=description!==value.description;
  return <div className="space-y-3">
@@ -144,5 +141,8 @@ function RequestEditor({value,disabled,onSave,onTransition}:{value:RequestDetail
    <Button variant="outline" disabled={disabled||dirty||!!t.blocked_reason} onClick={()=>{if(t.require_confirmation&&!window.confirm("Выполнить переход: "+t.name+"?"))return;onTransition(t.to_stage_id,t.require_confirmation);}}>{t.name}</Button>
    {t.blocked_reason&&<p className="text-xs text-muted-foreground">{blockedReason(t.blocked_reason)}</p>}
   </div>)}</div>
+  {value.stage_responsible_id!==undefined&&<StageResponsibility requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsible_id} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>}
+  {value.stage_responsible_id!==undefined&&<RequestHandoff value={value} userId={userId} disabled={disabled||dirty} onHandoff={onHandoff}/>}
+  <RequestActivity currentResponsible={value.stage_responsible_id} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
  </div>;
 }
