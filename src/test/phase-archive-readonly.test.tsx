@@ -56,7 +56,7 @@ describe("Archived Done task detail uses the live modal design without editors",
   expect(await within(dialog).findByText("Описание снимка")).toBeInTheDocument();
   expect(dialog).toHaveAttribute("data-state","open");
   const rail=within(dialog).getByRole("complementary",{name:"Сведения архивной заявки"});
-  expect(rail).toHaveTextContent("AI-креатор: Готово");
+  expect(rail).toHaveTextContent("У креатора: Готово");
   expect(rail).toHaveTextContent("Артикул");
   expect(rail).toHaveTextContent("LD-ARCHIVE");
   expect(dialog).toHaveTextContent("Завершённый этап");
@@ -148,7 +148,7 @@ describe("Archived Done task detail uses the live modal design without editors",
   expect(within(area).getAllByTestId("photo-version-badge")).toHaveLength(1);
   expect(within(area).getByTestId("photo-version-badge")).toHaveTextContent("v2");
   expect(within(area).getByText("1 фото")).toBeInTheDocument();
-  fireEvent.click(within(area).getByRole("button",{name:"Просмотреть версии фото v2.jpg"}));
+  fireEvent.keyDown(within(area).getByRole("button",{name:"Просмотреть версии фото v2.jpg"}),{key:"Enter",code:"Enter"});
   const item=await screen.findByRole("menuitem",{
    name:/Версия 1 файла v1.jpg доступна только для просмотра/,
   });

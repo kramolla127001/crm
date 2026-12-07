@@ -50,7 +50,8 @@ function CreatorGalleryProbe({ readSlots }: { readSlots: () => Promise<string[]>
     queryKey: qk.taskPart("task-157", "slots"),
     queryFn: readSlots,
   });
-  return <output data-testid="creator-photo-count">{photos.data?.length ?? 0}</output>;
+  return <><output data-testid="creator-photo-count">{photos.data?.length ?? 0}</output>
+    <ul aria-label="Фотографии креатора">{photos.data?.map(id=><li key={id}>{id}</li>)}</ul></>
 }
 
 function mount() {
@@ -107,19 +108,26 @@ describe("Task status updates across user sessions", () => {
         <CreatorGalleryProbe readSlots={readSlots} />
       </QueryClientProvider>,
     );
-    await act(async () => { await Promise.resolve(); });
+    // React Query schedules observer notifications through timers, not only
+    // microtasks; flush both before asserting on the rendered gallery.
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(screen.getByTestId("creator-photo-count")).toHaveTextContent("4");
+    expect(screen.getByText("deleted-photo")).toBeInTheDocument();
 
     // A different logged-in user's mutation was committed in PostgreSQL.
-    database = ["original-1", "original-2", "replacement-photo"];
+    database = ["original-1", "original-2", "original-3", "replacement-photo"];
     await act(async () => {
       live.onMessage?.();
-      vi.advanceTimersByTime(800);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(800);
+      await vi.advanceTimersByTimeAsync(1);
     });
 
     expect(readSlots).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId("creator-photo-count")).toHaveTextContent("3");
+    // A replacement may leave the count unchanged; check the rendered identity
+    // and the authoritative query cache rather than just the number of photos.
+    expect(screen.getByTestId("creator-photo-count")).toHaveTextContent("4");
+    expect(screen.getByText("replacement-photo")).toBeInTheDocument();
+    expect(screen.queryByText("deleted-photo")).not.toBeInTheDocument();
     expect(client.getQueryData(qk.taskPart("task-157", "slots"))).toEqual(database);
   });
 

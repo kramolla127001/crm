@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {useEffect,useState} from "react";
 import {afterEach,describe,expect,it} from "vitest";
-import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {TaskActivityFeed} from "@/components/tasks/detail/task-activity-feed";
 import {FileDropzone} from "@/components/tasks/upload";
 import {lastAvailableMaterialGallery} from "@/lib/material-gallery";
@@ -45,6 +45,9 @@ function Demo({
   }}
  />;
 }
+function currentStage(container:HTMLElement){
+ return within(container.querySelector<HTMLElement>("details#current-task-stage")!);
+}
 function currentToggles(container:HTMLElement){
  const stage=container.querySelector<HTMLDetailsElement>("details#current-task-stage")!;
  return [...stage.querySelectorAll('button[aria-expanded]')]
@@ -78,9 +81,9 @@ describe("Current task stage gallery auto-expansion",()=>{
   const {container,rerender}=render(<Demo status="in_progress"
    kinds={["manager_reference","stylist_reference","ai"]}/>);
   expect(currentToggles(container).map(x=>x.expanded)).toEqual([false,false,true]);
-  fireEvent.click(screen.getByRole("button",{name:"Развернуть manager_reference"}));
+  fireEvent.click(currentStage(container).getByRole("button",{name:"Развернуть manager_reference"}));
   expect(currentToggles(container).map(x=>x.expanded)).toEqual([true,false,true]);
-  fireEvent.click(screen.getByRole("button",{name:"Свернуть ai"}));
+  fireEvent.click(currentStage(container).getByRole("button",{name:"Свернуть ai"}));
   expect(currentToggles(container).map(x=>x.expanded)).toEqual([true,false,false]);
   rerender(<Demo status="review" kinds={["manager_reference","stylist_reference","ai"]}
    visit="review-1"/>);
@@ -91,8 +94,8 @@ describe("Current task stage gallery auto-expansion",()=>{
  it("reapplies automatic expansion when returning to the same status in a new visit",async()=>{
   const {container,rerender}=render(<Demo status="stylist"
    kinds={["manager_reference","stylist_reference"]} visit="stylist-visit-1"/>);
-  fireEvent.click(screen.getByRole("button",{name:"Развернуть manager_reference"}));
-  fireEvent.click(screen.getByRole("button",{name:"Свернуть stylist_reference"}));
+  fireEvent.click(currentStage(container).getByRole("button",{name:"Развернуть manager_reference"}));
+  fireEvent.click(currentStage(container).getByRole("button",{name:"Свернуть stylist_reference"}));
   expect(currentToggles(container).map(x=>x.expanded)).toEqual([true,false]);
   // Reopening the same status can produce a new visit with the same workflow
   // substage; it must not inherit the previous visit's manual gallery choices.
