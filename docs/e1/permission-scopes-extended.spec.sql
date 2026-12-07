@@ -22,7 +22,7 @@ INSERT INTO private.e1_task_context(task_id,department_id,team_id,process_id) VA
 INSERT INTO public.tasks(id,created_by) VALUES
  ('10000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000001');
 -- Each operation has its own scope; no unrelated permission inherits it.
-INSERT INTO public.app_role_permissions(role_slug,permission_key)
+INSERT INTO private.e1_role_permissions(role_slug,permission_key)
 SELECT role_slug,permission_key FROM
  (VALUES ('custom_a'),('custom_b')) r(role_slug)
  CROSS JOIN (VALUES ('tasks.edit_priority'),('tasks.edit_description'),('tasks.edit_product_url')) p(permission_key);
