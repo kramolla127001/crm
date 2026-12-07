@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from "vitest";
+import { cloneProcessGraph, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, type ProcessGraph } from "@/lib/api/processes";
+import { gateway } from "@/lib/local-client";
+
+vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
+
+const graph:ProcessGraph = {
+  stages:[
+    {id:"a",name:"Начало",is_initial:true,is_terminal:false},
+    {id:"b",name:"Проверка",is_initial:false,is_terminal:false},
+    {id:"c",name:"Готово",is_initial:false,is_terminal:true},
+  ],
+  transitions:[
+    {from_stage_id:"a",to_stage_id:"b",require_description:true,require_participant:false,require_confirmation:false,allowed_roles:["operator"]},
+    {from_stage_id:"b",to_stage_id:"a",require_description:false,require_participant:false,require_confirmation:false,allowed_roles:["operator"]},
+    {from_stage_id:"b",to_stage_id:"c",require_description:false,require_participant:true,require_confirmation:true,allowed_roles:["lead"]},
+  ],
+};
+describe("Process graph editor model",()=>{
+  it("accepts cycles with an exit",()=>expect(graphProblems(graph)).toEqual([]));
+  it("rejects a cycle without an exit",()=>expect(graphProblems({...graph,transitions:graph.transitions.slice(0,2)})).not.toEqual([]));
+  it("rejects unreachable stages and missing initial/terminal",()=>{
+    expect(graphProblems({...graph,stages:[...graph.stages,{id:"d",name:"D",is_initial:false,is_terminal:false}]})).not.toEqual([]);
+    expect(graphProblems({...graph,stages:graph.stages.map(s=>({...s,is_initial:false,is_terminal:false}))})).not.toEqual([]);
+  });
+  it("rejects edges leaving terminal, self edges and duplicate edges",()=>{
+    const edge=graph.transitions[0]!;
+    for(const bad of [{...edge,from_stage_id:"c"},{...edge,to_stage_id:"a"},edge])
+      expect(graphProblems({...graph,transitions:[...graph.transitions,bad]})).not.toEqual([]);
+  });
+  it("deletes only edges referencing a removed stage",()=>{
+    const next=removeProcessStage(graph,"c");
+    expect(next.stages.map(s=>s.id)).toEqual(["a","b"]);
+    expect(next.transitions).toEqual(graph.transitions.slice(0,2));
+    expect(graph.stages).toHaveLength(3);
+  });
+  it("clones with fresh IDs, mapped edges and independent role selections",()=>{
+    let n=0;
+    const next=cloneProcessGraph(graph,()=>"new-"+(++n));
+    expect(next.stages.map(s=>s.id)).toEqual(["new-1","new-2","new-3"]);
+    expect(next.transitions.map(e=>[e.from_stage_id,e.to_stage_id])).toEqual([["new-1","new-2"],["new-2","new-1"],["new-2","new-3"]]);
+    expect(graphProblems(next)).toEqual([]);
+    next.transitions[0]!.allowed_roles.push("other");
+    expect(graph.transitions[0]!.allowed_roles).toEqual(["operator"]);
+  });
+  it("uses explicit RPC operations and preserves decimal revisions",async()=>{
+    const revision="9007199254740993";
+    await listProcessVersions(50);
+    expect(gateway).toHaveBeenLastCalledWith("crm_process_editor_list",{limit:50,offset:50});
+    await saveProcessDraft({configuration_revision:revision,process_id:null,version_id:null,name:"Новый процесс",graph});
+    expect(gateway).toHaveBeenLastCalledWith("crm_process_draft_save",{configuration_revision:revision,process_id:null,version_id:null,name:"Новый процесс",graph});
+    await publishProcessVersion("version-id",revision);
+    expect(gateway).toHaveBeenLastCalledWith("crm_process_publish",{version_id:"version-id",configuration_revision:revision});
+  });
+});
