@@ -122,7 +122,10 @@ describe("Administration categories table", () => {
     renderPanel();
     const row = screen.getByRole("row", { name: "Редактировать категорию Фотографии" });
     fireEvent.click(within(row).getByRole("button", { name: "Удалить категорию Фотографии" }));
-    expect(screen.getByText(/Сами заявки, их история и аналитика не изменятся/)).toBeInTheDocument();
+    expect(screen.getByText(/В ранее созданных заявках категория останется/)).toBeInTheDocument();
+    expect(screen.getByText(/Категория станет недоступна для новых заявок/)).toBeInTheDocument();
+    expect(screen.getByText(/их история не изменится/)).toBeInTheDocument();
+    expect(mocks.deleteCategory).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /^Удалить категорию$/ }));
     await waitFor(() => expect(mocks.deleteCategory).toHaveBeenCalledWith("category-1"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

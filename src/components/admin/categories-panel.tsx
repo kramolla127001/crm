@@ -253,7 +253,7 @@ export function CategoriesPanel() {
           <AlertDialogHeader>
             <AlertDialogTitle>Удалить категорию «{deleting?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
-              Категория станет недоступна для новых заявок. Ранее созданные заявки и их история не изменятся.
+              Категория станет недоступна для новых заявок. В ранее созданных заявках категория останется; их история не изменится.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

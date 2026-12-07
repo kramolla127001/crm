@@ -216,7 +216,7 @@ describe("Sidebar task selectors and permission boundaries", () => {
   expect(trigger.className).toContain("[&>span]:line-clamp-none");
   expect(trigger.className).toContain("[&>svg]:shrink-0");
   expect(trigger.querySelector("svg")).toBeInTheDocument();
-  const badge=trigger.querySelector('[title="Стилизация: К выполнению"]');
+  const badge=trigger.querySelector('[title="У стилиста: К выполнению"]');
   expect(badge).toBeInTheDocument();
   expect(badge).toHaveClass("whitespace-normal","break-words");
  });

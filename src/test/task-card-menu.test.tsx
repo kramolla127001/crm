@@ -41,7 +41,8 @@ describe("Permanent deletion menu on Kanban card",()=>{
   const item=await screen.findByRole("menuitem",{name:"Удалить заявку"});
   fireEvent.click(item);
   expect(screen.getByRole("alertdialog",{name:"Удалить заявку №54 навсегда?"})).toBeInTheDocument();
-  expect(screen.getByText(/фотографии, версии, комментарии, история/)).toBeInTheDocument();
+  expect(screen.getByText(/фотографиями, их версиями, комментариями, проверками и историей/)).toBeInTheDocument();
+  expect(screen.getByText(/безвозвратно/)).toBeInTheDocument();
   expect(onDelete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"Отмена"}));
   expect(onDelete).not.toHaveBeenCalled();

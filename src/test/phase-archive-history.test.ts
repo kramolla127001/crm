@@ -116,7 +116,8 @@ describe("Frozen Done snapshots reproduce complete history to capture",()=>{
      {id:5,action:"submit_ai",created_at:"2026-11-29T19:20:00Z",
       details:{before:{status:"in_progress"},after:{status:"review"}}},
      {id:6,action:"stylist_review",created_at:"2026-11-29T19:30:00Z"},
-     {id:7,action:"approve_ai",created_at:capture,
+     // Approval occurs at this archive capture, after the review events.
+     {id:7,action:"approve_ai",created_at:"2026-11-29T20:00:00Z",
       details:{before:{status:"review"},after:{status:"ready"}}},
     ],
    },

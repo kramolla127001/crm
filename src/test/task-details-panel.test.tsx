@@ -216,7 +216,7 @@ describe("Status tag headings on the task details screen",()=>{
   const statusRow=[...container.querySelectorAll("dl > div")].find(
    row=>row.querySelector("dt")?.textContent==="Статус");
   expect(statusRow?.querySelector("dd")).toHaveTextContent(heading);
-  expect(statusRow?.querySelector("dd > div > span")).toHaveAttribute(
+  expect(statusRow?.querySelector("dd span[title]")).toHaveAttribute(
    "title",heading===stage?heading:`${heading}: ${stage}`);
  });
 });

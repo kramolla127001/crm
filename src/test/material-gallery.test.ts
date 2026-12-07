@@ -275,7 +275,7 @@ describe("Auto-opening the last accessible gallery within the current workflow v
   expect(lastAvailableMaterialGallery(visible,true)).toBe("manager_reference");
   const withStylist=order.filter(kind=>shouldShowStageMaterialGallery(
    "stylist",kind,kind==="manager_reference"||kind==="stylist_reference",
-   false,true,true,false));
+   false,true,kind==="stylist_reference",false));
   expect(withStylist).toEqual(["manager_reference","stylist_reference"]);
   expect(lastAvailableMaterialGallery(withStylist,true)).toBe("stylist_reference");
  });

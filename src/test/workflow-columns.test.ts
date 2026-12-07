@@ -5,7 +5,7 @@ const task=(status:TaskStatus,patch:Partial<Task>={}):Task=>({
  status,category:{route:"testing"},stylist_id:null,creator_id:null,designer_id:null,...patch,
 } as Task);
 describe("Personal workflow column catalog",()=>{
- it("uses only centrally defined LD LATTE tokens for all 20 column indicators",()=>{
+ it("uses only centrally defined CRM theme tokens for all 20 column indicators",()=>{
   const expected={
    "intake.todo":"var(--muted-foreground)",
    "manager.styling":"var(--primary)",
@@ -31,7 +31,7 @@ describe("Personal workflow column catalog",()=>{
   expect(Object.keys(expected)).toEqual([...WORKFLOW_COLUMN_IDS]);
   expect(WORKFLOW_COLUMN_DOT_COLORS).toEqual(expected);
   for(const id of WORKFLOW_COLUMN_IDS)
-   expect(WORKFLOW_COLUMN_DOT_COLORS[id]).toMatch(/^var\\(--[a-z-]+\\)$/);
+   expect(WORKFLOW_COLUMN_DOT_COLORS[id]).toMatch(/^var\(--[a-z-]+\)$/);
  });
 
  it("keeps each column's indicator identical for all roles and custom configurations",()=>{

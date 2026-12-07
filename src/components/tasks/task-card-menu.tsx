@@ -133,7 +133,7 @@ export function TaskCardMenu({
     <AlertDialogHeader>
      <AlertDialogTitle>Удалить заявку №{task.number} навсегда?</AlertDialogTitle>
      <AlertDialogDescription>
-      Заявка со всеми фотографиями, комментариями, проверками и историей будет удалена безвозвратно.
+      Заявка будет удалена безвозвратно вместе с фотографиями, их версиями, комментариями, проверками и историей.
 Отменить действие нельзя.
      </AlertDialogDescription>
     </AlertDialogHeader>

@@ -62,7 +62,7 @@ export function PasswordGeneratorField({
    <RefreshCw aria-hidden="true"/> Сгенерировать пароль
   </Button>
   {generated&&<p className="text-xs text-muted-foreground" aria-live="polite">
-   Скопируйте и сохраните новый пароль.
+   Сгенерирован надёжный пароль. Скопируйте и сохраните его в безопасном месте.
   </p>}
  </div>;
 }
