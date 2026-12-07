@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { boardSaveProblems, moveBoardColumn, setBoardStage, type BoardSave } from "@/lib/api/canonical-boards";
+vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const columns = [{id:"a", name:"New", stage_ids:["s1","s2"]}, {id:"b", name:"Done", stage_ids:["s3"]}];
 const draft: BoardSave = {board_id:null,name:"Example",active:true,columns,allowed_roles:["custom"],configuration_revision:"9007199254740993"};
 describe("canonical board editor",()=>{

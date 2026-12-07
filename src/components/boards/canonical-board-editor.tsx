@@ -10,16 +10,17 @@ import { getProcessVersion, listProcessVersions, type ProcessSnapshot } from "@/
 type Props = { userId: string; boardId: string | null; revision: string; onClose: () => void; onSaved: (board: BoardConfig) => void };
 
 export function BoardEditor(props: Props) {
+  const [newDraft] = useState<BoardSave | null>(() => props.boardId === null ? ({
+    board_id: null, name: "", active: true, configuration_revision: props.revision,
+    columns: [{id: crypto.randomUUID(), name: "", stage_ids: []}], allowed_roles: [],
+  }) : null);
   const snapshot = useQuery({
     queryKey: ["canonical-board-editor", props.userId, props.boardId],
     queryFn: () => getBoard(props.boardId!),
     enabled: props.boardId !== null, retry: false, staleTime: 0, gcTime: 0,
     refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
-  if (props.boardId === null) return <EditorForm {...props} initial={{
-    board_id: null, name: "", active: true, configuration_revision: props.revision,
-    columns: [{id: crypto.randomUUID(), name: "", stage_ids: []}], allowed_roles: [],
-  }}/>;
+  if (newDraft) return <EditorForm {...props} initial={newDraft}/>;
   if (snapshot.isError) return <div className="space-y-2"><ErrorState error={snapshot.error} onRetry={() => snapshot.refetch()}/><Button variant="outline" onClick={props.onClose}>К доскам</Button></div>;
   if (snapshot.isPending || snapshot.isFetching) return <LoadingState/>;
   if (!isBoardConfig(snapshot.data)) return <div className="space-y-2"><p role="alert">Нет доступа к настройкам доски.</p><Button variant="outline" onClick={props.onClose}>К доскам</Button></div>;
@@ -79,7 +80,7 @@ function EditorForm({ userId, initial, onClose, onSaved }: Props & { initial: Bo
     onClose();
   }
   async function submit() {
-    if (running.current || locked || issues.length || !dirty && draft.board_id !== null) return;
+    if (running.current || locked || issues.length || version.isFetching || (!dirty && draft.board_id !== null)) return;
     if (!window.confirm("Сохранить настройки доски? Доступ к доске не даёт прав на сами заявки.")) return;
     running.current = true;
     setBusy(true);setError("");
@@ -101,7 +102,7 @@ function EditorForm({ userId, initial, onClose, onSaved }: Props & { initial: Bo
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {uncertain && <p role="alert" className="text-sm">Перед повторной записью вернитесь к списку и проверьте, сохранилась ли доска. Автоматического повтора нет.</p>}
     {catalog.isError ? <ErrorState error={catalog.error} onRetry={()=>catalog.refetch()}/> : catalog.isPending && <LoadingState/>}
-    {catalog.data && catalog.data.configuration_revision !== draft.configuration_revision || staleVersion ? <p role="alert" className="text-sm text-destructive">Конфигурация изменилась. Закройте редактор и откройте актуальную версию.</p> : null}
+    {(catalog.data && catalog.data.configuration_revision !== draft.configuration_revision) || staleVersion ? <p role="alert" className="text-sm text-destructive">Конфигурация изменилась. Закройте редактор и откройте актуальную версию.</p> : null}
     <fieldset disabled={locked} className="space-y-3">
       <label className="block text-sm font-medium">Название доски
         <Input className="mt-1" value={draft.name} maxLength={120} onChange={e=>setDraft(old=>({...old,name:e.target.value}))}/>
