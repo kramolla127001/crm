@@ -9,6 +9,9 @@ import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { RequestRow } from "@/lib/api/requests";
 import { BoardAudienceSettings } from "@/components/boards/board-audience-settings";
 import { BoardSavedViews } from "@/components/boards/board-saved-views";
+import { BoardWipSettings,BoardWipStatus } from "@/components/boards/board-wip-settings";
+import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
+import { LocalApiError } from "@/lib/local-client";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
 import { listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
@@ -90,6 +93,15 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [terminal,setTerminal]=useState("all");
   const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
   const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
+  const wip=useQuery({queryKey:["canonical-board-wip",userId,boardId],queryFn:()=>getBoardWipWarnings(boardId),retry:false,staleTime:0,gcTime:0});
+  const [wipRefresh,setWipRefresh]=useState(0);
+  async function refreshWip(){
+    const result=await wip.refetch();
+    if(result.isError)throw result.error;
+    setWipRefresh(v=>v+1);
+    void display.refetch();
+    void client.invalidateQueries({queryKey:["canonical-board-list",userId]});
+  }
   function applyFilters(next:BoardFilters){dragged.current=null;setFilters(next);setEpoch(v=>v+1);}
 
   const dragged=useRef<{card:RequestRow;source:string}|null>(null);
@@ -104,6 +116,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     void client.invalidateQueries({queryKey:["canonical-requests",userId]});
     void client.invalidateQueries({queryKey:["canonical-request-detail",userId]});
     void client.invalidateQueries({queryKey:["canonical-history",userId]});
+    void client.invalidateQueries({queryKey:["canonical-board-wip",userId,boardId]});
   }
   const board = useQuery({
     queryKey: ["canonical-board-view", userId, boardId],
@@ -128,12 +141,14 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
       onApply={(next,fields)=>{setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
     {display.data.configuration_revision!==undefined&&<BoardAudienceSettings userId={userId} boardId={boardId} disabled={!!moving} onSaved={()=>{void display.refetch();void client.invalidateQueries({queryKey:["canonical-board-list",userId]});}}/>}
     {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
+    {wip.isError&&!(wip.error instanceof LocalApiError&&wip.error.code==="WIP_NOT_AVAILABLE")&&<p className="text-sm text-muted-foreground">Информационные лимиты недоступны. <Button type="button" variant="outline" size="sm" onClick={()=>void wip.refetch()}>Повторить загрузку WIP</Button></p>}
+    {!wip.isError&&!wip.isFetching&&wip.data?.configuration_revision!==undefined&&<BoardWipSettings key={wip.data.configuration_revision+":"+wipRefresh} boardId={boardId} columns={board.data.columns} items={wip.data.items} revision={wip.data.configuration_revision} disabled={!!moving} onRefresh={refreshWip}/>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
     <div className="flex items-start gap-3 overflow-x-auto pb-3">
-      {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} filters={filters} fields={personalFields??display.data.card_fields}
+      {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
         disabled={!!moving||!board.data.active}
         onMove={card=>openMove(card,column.id,null)}
         onDragStart={card=>{dragged.current={card,source:column.id};}}
@@ -144,7 +159,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   </section>;
 }
 
-function Column({ userId, boardId, column, filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; warning?:BoardWipWarning; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
@@ -156,6 +171,7 @@ function Column({ userId, boardId, column, filters,fields,disabled,onMove,onDrag
     onDragOver={e=>{if(!disabled&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
     onDrop={e=>{if(!disabled&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();onDrop();}}}>
     <h3 className="font-semibold break-words">{column.name}</h3>
+    <BoardWipStatus warning={warning}/>
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>
         {!page.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных заявок.</p>}
