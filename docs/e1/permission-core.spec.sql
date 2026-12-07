@@ -230,3 +230,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- WIP presentation thresholds never grant access or constrain the workflow.
 \ir ../e3/board-wip-warning.spec.sql
+
+-- Employee WIP and atomic stage handoff; no real user data.
+\ir ../e3/stage-responsibility.spec.sql
