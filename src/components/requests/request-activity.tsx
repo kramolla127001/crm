@@ -5,15 +5,15 @@ import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
-export function RequestActivity({requestId,userId,revision,disabled,onParticipant}:Props){
+type Props={currentResponsible?:string|null;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+export function RequestActivity({currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
  const [tab,setTab]=useState<"participants"|"history"|null>(null);
  return <section className="space-y-3 border-t pt-4">
   <div className="flex flex-wrap gap-2">
    <Button type="button" variant={tab==="participants"?"default":"outline"} onClick={()=>setTab(tab==="participants"?null:"participants")}>Участники</Button>
    <Button type="button" variant={tab==="history"?"default":"outline"} onClick={()=>setTab(tab==="history"?null:"history")}>История</Button>
   </div>
-  {tab==="participants"&&<Participants key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
+  {tab==="participants"&&<Participants currentResponsible={currentResponsible} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
   {tab==="history"&&<History key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
  </section>;
 }
@@ -21,7 +21,7 @@ function AccessError({error,retry}:{error:unknown;retry:()=>void}){
  if(error instanceof LocalApiError&&error.status===403)return <p className="text-sm text-muted-foreground">Нет разрешения на этот раздел заявки.</p>;
  return <ErrorState error={error} onRetry={retry}/>;
 }
-function Participants({requestId,userId,revision,disabled,onParticipant}:Props){
+function Participants({currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
  const [offset,setOffset]=useState(0);
  const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset],queryFn:()=>listParticipants(requestId,offset),retry:false,staleTime:0});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
@@ -32,8 +32,8 @@ function Participants({requestId,userId,revision,disabled,onParticipant}:Props){
   <p className="text-sm text-muted-foreground">Назначение может предоставить доступ по области «Назначенные». Для добавления доступны только подходящие активные сотрудники.</p>
   {!page.items.length&&<p className="text-sm text-muted-foreground">Нет участников или доступных сотрудников.</p>}
   {page.items.map(p=><div key={p.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm">
-   <span>{p.name}{p.assigned?" · Назначен":""}</span>
-   <Button size="sm" type="button" variant="outline" disabled={disabled||query.isFetching||!page.editable||page.revision!==revision||(!p.assigned&&!p.can_add)}
+   <span>{p.name}{p.assigned?" · Назначен":""}{currentResponsible===p.id?" · Ответственный за этап":""}</span>
+   <Button size="sm" type="button" variant="outline" disabled={disabled||query.isFetching||!page.editable||page.revision!==revision||(!p.assigned&&!p.can_add)||currentResponsible===p.id}
     onClick={()=>{if(window.confirm(p.assigned?"Исключить участника? Его доступ по назначению может быть отозван.":"Назначить сотрудника? Это может предоставить доступ к заявке."))onParticipant(p.id,!p.assigned,page.revision);}}>{p.assigned?"Исключить":"Назначить"}</Button>
   </div>)}
   {page.revision!==revision&&<p className="text-sm text-muted-foreground">Карточка устарела. Обновите заявку.</p>}
