@@ -204,6 +204,20 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    // E3.4: board-constrained canonical transitions; no legacy fallback.
+    if (op === "crm_board_move_options" || op === "crm_board_move") {
+      const decimal=(v:unknown)=>typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
+      if(!isUuid(data.board_id)||!isUuid(data.request_id)||!isUuid(data.source_column_id)||!decimal(data.revision)||
+        (op==="crm_board_move"&&(!isUuid(data.target_column_id)||!isUuid(data.to_stage_id)||typeof data.confirmed!=="boolean")))
+        return respond({error:"Некорректное перемещение карточки."},400);
+      const common={p_token:token,p_board:data.board_id,p_request:data.request_id,p_source:data.source_column_id,p_expected_revision:data.revision};
+      const params=op==="crm_board_move"?{...common,p_target:data.target_column_id,p_to_stage:data.to_stage_id,p_confirmed:data.confirmed}:common;
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Доска или заявка изменилась. Обновите данные.",code:"BOARD_MOVE_CONFLICT"},409);
+      if(error?.code==="22023"||error?.code==="55000")return respond({error:"Переход недоступен или не выполнены его условия.",code:"BOARD_MOVE_BLOCKED"},422);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Перемещение карточек ещё не подключено.",code:"E3_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E3 board configuration and card reads. No board-based grant of request access.
     if (op === "crm_board_list" || op === "crm_board_get" || op === "crm_board_save" || op === "crm_board_cards") {
       const decimal=(v:unknown)=>typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
