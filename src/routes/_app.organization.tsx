@@ -3,9 +3,10 @@ import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordGeneratorField } from "@/components/admin/password-generator-field";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
-import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,
+import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,createEmployeeAccount,setEmployeeActive,
  type OrgSnapshot,type UnitKind,type Employee } from "@/lib/api/organization";
 
 export const Route=createFileRoute("/_app/organization")({component:OrganizationPage});
@@ -80,16 +81,22 @@ function Workspace({ownerId}:{ownerId:string}){
   </section>
   <section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Сотрудники</h2>
+   <EmployeeCreateForm disabled={disabled} onCreate={(login,name,password)=>void run(async()=>{
+    const created=await createEmployeeAccount(login,name,password,revision);
+    setEmployee(created.id);
+   },"Учётная запись создана в отключённом состоянии. Назначьте роль и активируйте сотрудника.")}/>
+
    <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={disabled} onChange={e=>setEmployee(e.target.value)}><option value="">Выберите сотрудника</option>{snapshot.employees.map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
    {current?.protected&&<p className="text-sm text-muted-foreground">Учётная запись владельца защищена от изменений роли и членства.</p>}
    {current&&!current.protected&&<EmployeeEditor key={current.id+":"+revision} employee={current} snapshot={snapshot} disabled={disabled}
+     onActive={active=>void run(()=>setEmployeeActive(current.id,active,revision),active?"Учётная запись активирована.":"Учётная запись отключена, сессии отозваны.")}
      onRole={role=>void run(()=>assignEmployeeRole(current.id,role,revision),"Роль сотрудника сохранена. Старые сессии отозваны.")}
      onMember={(k,id,active)=>void run(()=>setMembership({configuration_revision:revision,kind:k,unit_id:id,user_id:current.id,active}),"Членство сохранено.")}/>}
-   {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников. Создайте учётную запись в разделе администрирования сотрудников, затем вернитесь сюда.</p>}
+   {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников. Создайте учётную запись выше.</p>}
   </section>
  </div>;
 }
-function EmployeeEditor({employee,snapshot,disabled,onRole,onMember}:{employee:Employee;snapshot:OrgSnapshot;disabled:boolean;onRole:(role:string|null)=>void;onMember:(kind:UnitKind,id:string,active:boolean)=>void}){
+function EmployeeEditor({employee,snapshot,disabled,onRole,onMember,onActive}:{employee:Employee;snapshot:OrgSnapshot;disabled:boolean;onRole:(role:string|null)=>void;onMember:(kind:UnitKind,id:string,active:boolean)=>void;onActive:(active:boolean)=>void}){
  const [role,setRole]=useState(employee.role==="pending"?"":employee.role);
  const roles=snapshot.roles.filter(r=>r.active);
  const known=roles.some(r=>r.slug===role);
@@ -100,10 +107,40 @@ function EmployeeEditor({employee,snapshot,disabled,onRole,onMember}:{employee:E
    <label className="min-w-52 flex-1 text-sm">Пользовательская роль<select className="mt-1 block w-full rounded-md border bg-background p-2" value={role} disabled={disabled} onChange={e=>setRole(e.target.value)}><option value="">Без бизнес-роли</option>{role&&!known&&<option value={role}>{role} (недоступная роль)</option>}{roles.map(r=><option key={r.slug} value={r.slug}>{r.name}</option>)}</select></label>
    <Button type="submit" disabled={disabled||!roleValid||role===old}>Назначить роль</Button>
   </form>
+  <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+   <p className="text-sm">{employee.active?"Учётная запись активна":"Учётная запись отключена"}{employee.locked?" · Блокировка безопасности":""}</p>
+   <Button type="button" variant="outline" disabled={disabled||(!employee.active&&(employee.locked||!roles.some(r=>r.slug===employee.role)))}
+    onClick={()=>{if(window.confirm(employee.active?"Отключить сотрудника и отозвать его сессии?":"Активировать учётную запись сотрудника?"))onActive(!employee.active);}}>
+    {employee.active?"Отключить":"Активировать"}
+   </Button>
+   {!employee.active&&employee.locked&&<p className="text-sm text-muted-foreground">Сначала устраните блокировку через отдельный механизм безопасности.</p>}
+  </div>
   <p className="text-sm text-muted-foreground">Изменение роли не активирует и не разблокирует учётную запись. Членство изменяется отдельно.</p>
   {snapshot.departments.map(d=><div key={d.id} className="space-y-2 rounded-md border p-3">
    <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={membershipActive(snapshot,"department",d.id,employee.id)} disabled={disabled||(!d.active&&!membershipActive(snapshot,"department",d.id,employee.id))} onChange={e=>onMember("department",d.id,e.target.checked)}/>{d.name}</label>
    {snapshot.teams.filter(t=>t.department_id===d.id).map(t=><label className="ml-5 flex items-center gap-2 text-sm" key={t.id}><input type="checkbox" checked={membershipActive(snapshot,"team",t.id,employee.id)} disabled={disabled||((!d.active||!t.active)&&!membershipActive(snapshot,"team",t.id,employee.id))} onChange={e=>onMember("team",t.id,e.target.checked)}/>{t.name}</label>)}
   </div>)}
+ </div>;
+}
+
+function EmployeeCreateForm({disabled,onCreate}:{disabled:boolean;onCreate:(login:string,name:string,password:string)=>void}){
+ const [open,setOpen]=useState(false);
+ const [login,setLogin]=useState("");
+ const [name,setName]=useState("");
+ const [password,setPassword]=useState("");
+ const valid=/^[a-z][a-z0-9_.-]{2,39}$/.test(login.trim().toLowerCase())&&name.trim().length>=2&&name.trim().length<=160&&password.length>=12&&password.length<=256;
+ function close(){setPassword("");setLogin("");setName("");setOpen(false);}
+ return <div className="space-y-3 rounded-md border bg-background p-3">
+  {!open?<Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(true)}>Создать сотрудника</Button>:
+   <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(disabled||!valid)return;
+    const values=[login.trim().toLowerCase(),name.trim(),password] as const;
+    close();onCreate(...values);
+   }}>
+    <p className="text-sm text-muted-foreground">Аккаунт будет отключён до отдельной активации. Сохраните пароль в безопасном месте перед отправкой. Пароль не будет показан повторно.</p>
+    <label className="block text-sm">Логин<Input className="mt-1" autoComplete="off" maxLength={40} value={login} disabled={disabled} onChange={e=>setLogin(e.target.value)}/></label>
+    <label className="block text-sm">Имя сотрудника<Input className="mt-1" maxLength={160} value={name} disabled={disabled} onChange={e=>setName(e.target.value)}/></label>
+    <PasswordGeneratorField label="Пароль" placeholder="Не менее 12 символов" value={password} onChange={setPassword} disabled={disabled}/>
+    <div className="flex gap-2"><Button type="submit" disabled={disabled||!valid}>Создать отключённый аккаунт</Button><Button type="button" variant="outline" disabled={disabled} onClick={close}>Отмена</Button></div>
+   </form>}
  </div>;
 }
