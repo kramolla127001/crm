@@ -33,7 +33,7 @@ export function WorkflowWipSettings({userId,processId,revision,stages,disabled,o
   </>}
  </section>;
 }
-function RuleEditor({rule,processId,revision,stages,org,disabled,onSave}:{rule?:WipRule;processId:string;revision:string;stages:ProcessStage[];org:OrgSnapshot;disabled:boolean;onSave:Props["onSave"]}){
+function RuleEditor({rule,processId,revision,stages,org,disabled,onSave}:{rule?:WipRule|undefined;processId:string;revision:string;stages:ProcessStage[];org:OrgSnapshot;disabled:boolean;onSave:Props["onSave"]}){
  const [name,setName]=useState(rule?.name??"");
  const [scope,setScope]=useState<WipScope>(rule?.scope??"global");
  const [target,setTarget]=useState(rule?.department_id??rule?.team_id??rule?.employee_id??"");
