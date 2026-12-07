@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { ProcessGraphEditor } from "@/components/processes/process-graph-editor";
+import { PublishedTransitionAccess } from "@/components/processes/published-transition-access";
 import { useMe } from "@/hooks/use-auth";
 import { LocalApiError } from "@/lib/local-client";
 import {
-  cloneProcessGraph, createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishProcessVersion, saveProcessDraft,
+  cloneProcessGraph, createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishProcessVersion, saveProcessDraft, saveTransitionAccess,
   type ProcessGraph, type ProcessSnapshot, type ProcessPage,
 } from "@/lib/api/processes";
 
@@ -171,6 +172,17 @@ function Workspace({ ownerId }: { ownerId: string }) {
           <Button type="submit" variant="outline" disabled={busy||mustReload||roleName.trim().length<2}>Создать роль</Button>
         </form>
       </section>}
+      {editor.published&&editor.versionId&&<PublishedTransitionAccess key={editor.versionId+":"+editor.revision}
+        graph={editor.graph} roles={page?.eligible_roles??[]} disabled={busy||mustReload||!page||versions.isFetching||versions.isError}
+        onSave={(edge,roles)=>{const id=editor.versionId;if(!id)return;
+          void run(async()=>{
+            await saveTransitionAccess(id,editor.revision,edge,roles);
+            setMustReload(true);
+            setEditor(fromSnapshot(await getProcessVersion(id)));
+            setMustReload(false);setNotice("Доступ к переходу сохранён.");
+            void versions.refetch();
+          },true);
+        }}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
     </>}
