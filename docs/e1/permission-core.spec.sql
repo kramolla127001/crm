@@ -224,3 +224,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Preliminary WIP geometry, without any enforcement or configuration.
 \ir ../e3/board-wip-projection.spec.sql
+
+-- WIP authoritative workflow rules and explicit audited override integration.
+\ir ../e3/workflow-wip.spec.sql
