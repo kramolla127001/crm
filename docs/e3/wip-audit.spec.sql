@@ -167,3 +167,12 @@ BEGIN
  IF (SELECT count(*) FROM private.crm_request_events WHERE request_id=q)<>3 OR NOT EXISTS(SELECT 1 FROM private.crm_requests WHERE id=q AND stage_responsible_id=worker AND revision=2) THEN RAISE EXCEPTION 'Lifecycle altered canonical request or its history'; END IF;
 END $org_lifecycle$;
 SELECT 'WIP membership role and account eligibility lifecycle assertions passed' AS result;
+
+-- Separate unassigned request for independent account/profile lock contention.
+DO $race$
+DECLARE pr uuid; worker uuid; q uuid;
+BEGIN
+ SELECT process_id,employee_id INTO STRICT pr,worker FROM private.crm_wip_rules WHERE name='Worker B capacity';
+ q:=(public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Eligibility race request','')->>'id')::uuid;
+ PERFORM public.local_crm_request_participant_set('published-access-staff',q,0,worker,true);
+END $race$;

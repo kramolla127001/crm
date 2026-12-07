@@ -142,15 +142,34 @@ AS $f$ SELECT private.crm_wip_check_entry_scoped(p_token,p_request,p_previous_st
 -- Assignment never implicitly grants participant access. Caller needs existing
 -- scoped view + assign rights; target must already be an eligible participant.
 CREATE FUNCTION private.crm_validate_stage_responsible(p_token text,p_request uuid,p_stage uuid,p_employee uuid)
-RETURNS void LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=''
 AS $f$
+DECLARE v_role text;
 BEGIN
  IF p_employee IS NOT NULL THEN
   IF NOT private.crm_has_request_permission(p_token,'tasks.view_details',p_request)
   OR NOT private.crm_has_request_permission(p_token,'tasks.assign',p_request)
-  OR NOT private.crm_participant_eligible(p_request,p_employee)
   OR NOT EXISTS(SELECT 1 FROM private.crm_request_participants x WHERE x.request_id=p_request AND x.user_id=p_employee)
   THEN RAISE EXCEPTION 'Responsible employee assignment denied' USING errcode='42501'; END IF;
+  -- E1 configuration and request locks are already held by the caller.
+  -- Legacy account/profile mutations do not all use the same lock order.
+  -- Compatible shared row locks permit concurrent assignments; NOWAIT
+  -- rejects a competing write instead of introducing a lock-order deadlock.
+  BEGIN
+   PERFORM 1 FROM public.app_users WHERE id=p_employee FOR SHARE NOWAIT;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Responsible employee assignment denied' USING errcode='42501'; END IF;
+   SELECT role INTO v_role FROM public.profiles WHERE id=p_employee FOR SHARE NOWAIT;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Responsible employee assignment denied' USING errcode='42501'; END IF;
+   PERFORM 1 FROM public.app_roles WHERE slug=v_role FOR SHARE NOWAIT;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Responsible employee assignment denied' USING errcode='42501'; END IF;
+  EXCEPTION WHEN lock_not_available THEN
+   RAISE EXCEPTION 'Employee eligibility changed; refresh and retry' USING errcode='40001';
+  END;
+  -- Re-evaluate only after acquiring locks. Read-time membership is serialized
+  -- by the E1 guard; status/role/account writers now conflict with row locks.
+  IF NOT private.crm_participant_eligible(p_request,p_employee) THEN
+   RAISE EXCEPTION 'Responsible employee assignment denied' USING errcode='42501';
+  END IF;
   IF NOT EXISTS(SELECT 1 FROM private.crm_requests q JOIN private.crm_process_stages s ON s.id=p_stage AND s.version_id=q.version_id AND NOT s.is_terminal WHERE q.id=p_request)
   THEN RAISE EXCEPTION 'Invalid responsible stage' USING errcode='22023'; END IF;
  END IF;

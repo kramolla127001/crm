@@ -128,6 +128,38 @@ jobs:
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT revision FROM private.crm_requests WHERE id='$request_b'")" = 1
           rm -f "$a_log" "$b_log"
           echo "Employee WIP last-slot assignment assertion passed"
+          # Concurrent employee/profile updates must not admit a stale
+          # assignment or deadlock on the legacy reverse account lock order.
+          target_id="$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT employee_id FROM private.crm_wip_rules WHERE name='Worker B capacity'")"
+          target_request="$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT id FROM private.crm_requests WHERE title='Eligibility race request'")"
+          for id in "$target_id" "$target_request"; do [[ "$id" =~ ^[0-9a-f-]{36}$ ]]; done
+          for relation in app_users profiles; do
+            a_log="$(mktemp)"
+            b_log="$(mktemp)"
+            docker exec -e PGAPPNAME=crm_eligibility_writer "$name" psql "${psql_args[@]}" \
+              -c "BEGIN; SELECT id FROM public.$relation WHERE id='$target_id' FOR UPDATE; SELECT pg_sleep(10); ROLLBACK;" >"$a_log" 2>&1 &
+            a_pid=$!
+            a_ready=0
+            for i in $(seq 1 50); do
+              if [[ "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='crm_eligibility_writer' AND wait_event='PgSleep'")" == 1 ]]; then
+                a_ready=1; break
+              fi
+              sleep 0.1
+            done
+            if [[ "$a_ready" != 1 ]]; then cat "$a_log"; exit 1; fi
+            if docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+              -c "SET statement_timeout='3s'; SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$target_request',1,'$target_id',NULL);" >"$b_log" 2>&1; then
+              cat "$b_log"; exit 1
+            fi
+            cat "$b_log"
+            grep -q '40001: Employee eligibility changed; refresh and retry' "$b_log"
+            if ! wait "$a_pid"; then cat "$a_log"; exit 1; fi
+            test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$target_request' AND revision=1 AND stage_responsible_id IS NULL")" = 1
+            rm -f "$a_log" "$b_log"
+          done
+          docker exec "$name" psql "${psql_args[@]}" -c "SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$target_request',1,'$target_id',NULL);"
+          test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$target_request' AND revision=2 AND stage_responsible_id='$target_id'")" = 1
+          echo "Employee eligibility concurrent-write assertions passed"
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
