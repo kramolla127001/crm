@@ -31,7 +31,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const consistent=options.data?.request_id===source.request_id&&options.data?.revision===source.revision&&options.data?.source_column_id===source.source_column_id;
   const choices=options.data&&consistent?boardMoveChoices(options.data,target):[];
   const choice=choices.find(c=>c.to_stage_id===selected);
-  const terminal=detail.data?.transitions.find(t=>t.to_stage_id===selected)?.terminal===true;
+  const terminal=detail.data?.transitions?.find(t=>t.to_stage_id===selected)?.terminal===true;
   const nextEmployee=terminal?"":employee;
   const canOverride=detail.data?.can_override_wip!==false;
   const useOverride=canOverride&&override;
