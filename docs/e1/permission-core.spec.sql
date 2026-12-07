@@ -227,3 +227,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- WIP authoritative workflow rules and explicit audited override integration.
 \ir ../e3/workflow-wip.spec.sql
+
+-- WIP presentation thresholds never grant access or constrain the workflow.
+\ir ../e3/board-wip-warning.spec.sql
