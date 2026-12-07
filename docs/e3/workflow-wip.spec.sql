@@ -94,3 +94,19 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('local_crm_wip_rule_save','local_crm_request_create_once_override','local_crm_request_transition_checked_override','local_crm_board_move_override') AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR NOT has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'WIP public RPC ACL'; END IF;
 END $test$;
 SELECT 'WIP canonical create transition override assertions passed' AS result;
+
+-- Leave a dedicated empty capacity-one process for the two-connection CI test.
+DO $race$
+DECLARE rev bigint; v jsonb; pr uuid; ver uuid; role_id text; s uuid:=gen_random_uuid(); e uuid:=gen_random_uuid();
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ SELECT role INTO STRICT role_id FROM public.profiles WHERE id=private.local_actor('published-access-staff');
+ v:=public.local_crm_process_draft_save('fixture-token-3',rev,NULL,NULL,'WIP concurrency fixture process',
+ jsonb_build_object('stages',jsonb_build_array(
+ jsonb_build_object('id',s,'name','Start','is_initial',true,'is_terminal',false),
+ jsonb_build_object('id',e,'name','Done','is_initial',false,'is_terminal',true)),
+ 'transitions',jsonb_build_array(jsonb_build_object('from_stage_id',s,'to_stage_id',e,'require_description',false,'require_participant',false,'require_confirmation',false,'allowed_roles',jsonb_build_array(role_id)))));
+ pr:=(v->>'process_id')::uuid;ver:=(v->>'version_id')::uuid;rev:=rev+1;
+ PERFORM public.local_crm_publish_process('fixture-token-3',rev,ver);rev:=rev+1;
+ PERFORM public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Race capacity','global',NULL,NULL,1,true,ARRAY[s]);
+END $race$;
