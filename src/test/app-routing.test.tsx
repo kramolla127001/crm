@@ -14,4 +14,9 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+  it("matches the canonical board route separately from legacy boards", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/canonical-boards").at(-1)?.routeId).toBe("/_app/canonical-boards");
+    expect(router.matchRoutes("/boards").at(-1)?.routeId).toBe("/_app/boards");
+  });
 });

@@ -22,6 +22,7 @@ export function AppSidebar() {
   const items = [
     { to: "/tasks", label: "Заявки", icon: FolderKanban, show: true },
     { to: "/requests", label: "Универсальные заявки", icon: FolderKanban, show: true },
+    { to: "/canonical-boards", label: "Универсальные доски", icon: PanelsTopLeft, show: true },
     { to: "/products", label: "Товары", icon: Package, show: hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: canViewStylistStorage(me) },
     { to: "/analytics", label: "Аналитика", icon: BarChart3, show: canViewAnalytics(me) },
