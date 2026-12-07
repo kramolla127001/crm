@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
@@ -8,8 +8,8 @@ import { ProcessGraphEditor } from "@/components/processes/process-graph-editor"
 import { useMe } from "@/hooks/use-auth";
 import { LocalApiError } from "@/lib/local-client";
 import {
-  cloneProcessGraph, getProcessVersion, graphProblems, listProcessVersions, publishProcessVersion, saveProcessDraft,
-  type ProcessGraph, type ProcessSnapshot,
+  cloneProcessGraph, createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishProcessVersion, saveProcessDraft,
+  type ProcessGraph, type ProcessSnapshot, type ProcessPage,
 } from "@/lib/api/processes";
 
 export const Route = createFileRoute("/_app/processes")({ component: ProcessesPage });
@@ -35,6 +35,8 @@ function ProcessesPage() {
     <p>Конструктор процессов доступен системному владельцу.</p>;
 }
 function Workspace({ ownerId }: { ownerId: string }) {
+  const queryClient = useQueryClient();
+  const [roleName, setRoleName] = useState("");
   const [offset, setOffset] = useState(0);
   const versions = useQuery({queryKey:["crm-process-editor", ownerId, offset], queryFn:()=>listProcessVersions(offset), retry:false, staleTime:0});
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -144,6 +146,31 @@ function Workspace({ ownerId }: { ownerId: string }) {
           </>}
         </div>
       </div>
+      {!editor.published && <section className="space-y-2 rounded-lg border bg-card p-4">
+        <h2 className="font-semibold">Роли для переходов</h2>
+        <p className="text-sm text-muted-foreground">{page?.eligible_roles.length ? "Создайте дополнительную роль при необходимости." : "Нет активных пользовательских ролей. Создайте первую роль, чтобы назначить её переходу."} Новая роль не получает разрешений автоматически.</p>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{
+          e.preventDefault();
+          if(busy||mustReload||roleName.trim().length<2)return;
+          void run(async()=>{
+            const created=await createProcessRole(roleName.trim(),editor.revision);
+            await queryClient.cancelQueries({queryKey:["crm-process-editor",ownerId]});
+            queryClient.setQueriesData<ProcessPage>({queryKey:["crm-process-editor",ownerId]},old=>old?{
+              ...old,configuration_revision:created.configuration_revision,
+              eligible_roles:[...old.eligible_roles.filter(r=>r.slug!==created.role.slug),created.role]
+            }:old);
+            setEditor(old=>old?{...old,revision:created.configuration_revision}:old);
+            setRoleName("");setNotice("Роль создана. Выберите её в настройках перехода.");
+            void versions.refetch();
+          },true);
+        }}>
+          <label className="min-w-52 flex-1 text-sm">Название новой роли
+            <Input className="mt-1" value={roleName} maxLength={80} disabled={busy||mustReload}
+              placeholder="Например, Исполнитель" onChange={e=>setRoleName(e.target.value)}/>
+          </label>
+          <Button type="submit" variant="outline" disabled={busy||mustReload||roleName.trim().length<2}>Создать роль</Button>
+        </form>
+      </section>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
     </>}
