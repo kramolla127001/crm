@@ -5,7 +5,7 @@
 DO $test$
 DECLARE rev bigint; staff uuid; role_id text; v jsonb; pr uuid; ver uuid;
  s uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); e uuid:=gen_random_uuid();
- rule_id uuid; second_rule uuid; q uuid; q2 uuid; q3 uuid; k1 uuid:=gen_random_uuid(); k2 uuid:=gen_random_uuid(); k3 uuid:=gen_random_uuid();
+ v_initial_rule uuid; second_rule uuid; q uuid; q2 uuid; q3 uuid; k1 uuid:=gen_random_uuid(); k2 uuid:=gen_random_uuid(); k3 uuid:=gen_random_uuid();
  board uuid; c1 uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); c3 uuid:=gen_random_uuid(); c4 uuid:=gen_random_uuid();
  baseline bigint; before_audit bigint;
 BEGIN
@@ -35,7 +35,7 @@ BEGIN
  BEGIN
  PERFORM public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Terminal','global',NULL,NULL,1,true,ARRAY[e]);RAISE EXCEPTION 'Terminal WIP configuration';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
- v:=public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Initial capacity','global',NULL,NULL,1,true,ARRAY[s]);rule_id:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Initial capacity','global',NULL,NULL,1,true,ARRAY[s]);v_initial_rule:=(v->>'id')::uuid;rev:=rev+1;
  v:=public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Working capacity','global',NULL,NULL,1,true,ARRAY[a,b]);second_rule:=(v->>'id')::uuid;rev:=rev+1;
  v:=public.local_crm_board_save('fixture-token-3',rev,NULL,'WIP integration board',true,
  jsonb_build_array(jsonb_build_object('id',c1,'name','Start','stage_ids',jsonb_build_array(s)),jsonb_build_object('id',c2,'name','Working','stage_ids',jsonb_build_array(a)),jsonb_build_object('id',c3,'name','Review','stage_ids',jsonb_build_array(b)),jsonb_build_object('id',c4,'name','Done','stage_ids',jsonb_build_array(e))),ARRAY[role_id]);
@@ -85,8 +85,8 @@ BEGIN
  PERFORM public.local_crm_request_transition_checked_override('published-access-staff',q3,0,a,false,'Revoked override');RAISE EXCEPTION 'Revoked override accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RESET ROLE;
- IF (SELECT count(*) FROM private.crm_wip_override_audit x WHERE x.rule_id IN(rule_id,second_rule))<>2
- OR NOT EXISTS(SELECT 1 FROM private.crm_wip_override_audit x WHERE x.request_id=q2 AND x.request_revision=0 AND x.rule_id=rule_id AND x.actor_id=staff AND x.reason='Approved urgent intake')
+ IF (SELECT count(*) FROM private.crm_wip_override_audit x WHERE x.rule_id IN(v_initial_rule,second_rule))<>2
+ OR NOT EXISTS(SELECT 1 FROM private.crm_wip_override_audit x WHERE x.request_id=q2 AND x.request_revision=0 AND x.rule_id=v_initial_rule AND x.actor_id=staff AND x.reason='Approved urgent intake')
  OR NOT EXISTS(SELECT 1 FROM private.crm_wip_override_audit x WHERE x.request_id=q2 AND x.request_revision=1 AND x.rule_id=second_rule AND x.actor_id=staff AND x.reason='Approved urgent work')
  THEN RAISE EXCEPTION 'Override audit mismatch'; END IF;
  IF (SELECT stage_id FROM private.crm_requests WHERE id=q) IS DISTINCT FROM e OR (SELECT revision FROM private.crm_requests WHERE id=q3)<>0 THEN RAISE EXCEPTION 'Final state mismatch'; END IF;
