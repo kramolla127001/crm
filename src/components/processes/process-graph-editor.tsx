@@ -94,6 +94,7 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
             <div className="flex flex-wrap gap-3 text-sm">{choices.map(role => <label key={role.slug} className="flex items-center gap-1.5">
               <input type="checkbox" checked={edge.allowed_roles.includes(role.slug)} onChange={e => edgePatch(edge, {allowed_roles:e.target.checked ? [...edge.allowed_roles, role.slug] : edge.allowed_roles.filter(slug => slug !== role.slug)})}/>{role.name}
             </label>)}</div>
+            {!choices.length && <p className="text-sm text-muted-foreground">Создайте пользовательскую роль в блоке «Роли для переходов» выше.</p>}
             {!edge.allowed_roles.length && <p className="text-sm text-muted-foreground">Без назначенных ролей переход запрещён всем.</p>}
           </div>
           {!readOnly && <Button type="button" size="sm" variant="ghost" onClick={() => onChange({...graph,transitions:graph.transitions.filter(e => edgeKey(e) !== edgeKey(edge))})}>Удалить переход</Button>}
