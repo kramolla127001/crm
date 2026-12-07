@@ -56,7 +56,7 @@ Deno.test("malformed inputs and missing session fail before RPC; unrelated ops r
  ["crm_wip_rule_save",{...rule,scope:"global",department_id:id,team_id:null}],
  ["crm_wip_employee_rule_save",{...rule,employee_id:null}],
  ["crm_board_wip_warning_set",{board_id:id,column_id:stage,configuration_revision:rev,warning_limit:0}],
- ["crm_request_responsible_set",{request_id:id,revision:9223372036854775807,employee_id:employee,wip_reason:null}],
+ ["crm_request_responsible_set",{request_id:id,revision:Number("9223372036854775807"),employee_id:employee,wip_reason:null}],
  ["crm_request_responsible_set",{request_id:id,revision:"9223372036854775808",employee_id:employee,wip_reason:null}],
  ["crm_request_handoff",{...transition,next_responsible_id:employee,wip_reason:" \t\n"}],
  ["crm_board_handoff",{...transition,...board,next_responsible_id:null}],
