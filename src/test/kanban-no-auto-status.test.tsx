@@ -131,6 +131,9 @@ describe("Kanban drag and drop status changes",()=>{
   const ongoing={...task,status:"in_progress" as TaskStatus,creator_id:"creator",version:7,current_cycle:0};
   runTaskActionMock.mockResolvedValueOnce({task:{...ongoing,status:"stylist",stylist_id:null,workflow_stage_id:"styling.queue"}});
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  // The actual board is fed by an existing task-list query. Seed that cache
+  // so this test exercises the same confirmed-mutation cache update path.
+  client.setQueryData(["tasks"],[ongoing]);
   render(<QueryClientProvider client={client}>
     <KanbanBoard tasks={[ongoing]} columns={["manager.styling","creator.active"]}
       archives={[]}
