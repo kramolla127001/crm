@@ -91,6 +91,16 @@ INSERT INTO public.app_permissions(key,label,group_name) VALUES
   ('workflow.override', 'Работать вместо назначенного исполнителя', 'Заявки')
 ON CONFLICT (key) DO NOTHING;
 
+-- Staging grants must not be visible to legacy unscoped authorization.
+-- The old public.app_role_permissions table is deliberately untouched.
+CREATE TABLE private.e1_role_permissions (
+ role_slug text NOT NULL REFERENCES public.app_roles(slug) ON DELETE CASCADE,
+ permission_key text NOT NULL REFERENCES public.app_permissions(key) ON DELETE RESTRICT,
+ PRIMARY KEY(role_slug,permission_key)
+);
+ALTER TABLE private.e1_role_permissions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.e1_role_permissions FROM PUBLIC,anon,authenticated,service_role;
+
 -- One explicit scope per role+permission; more than one scope is an OR.
 -- No scope rows are seeded. Existing unscoped grants do not imply access to tasks.
 -- 'created' and 'assigned' deliberately remain separate pending owner review.
@@ -101,7 +111,7 @@ CREATE TABLE private.e1_task_permission_scopes (
   scope text NOT NULL CHECK (scope IN ('created','assigned','all')),
   PRIMARY KEY (role_slug,permission_key,scope),
   FOREIGN KEY (role_slug,permission_key)
-    REFERENCES public.app_role_permissions(role_slug,permission_key) ON DELETE CASCADE
+    REFERENCES private.e1_role_permissions(role_slug,permission_key) ON DELETE CASCADE
 );
 ALTER TABLE private.e1_task_permission_scopes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.e1_task_permission_scopes FROM PUBLIC,anon,authenticated,service_role;
@@ -118,7 +128,7 @@ AS $e1$
     SELECT 1
     FROM public.profiles AS p
     JOIN public.app_roles AS r ON r.slug=p.role AND r.active
-    JOIN public.app_role_permissions AS rp ON rp.role_slug=r.slug
+    JOIN private.e1_role_permissions AS rp ON rp.role_slug=r.slug
     JOIN public.app_permissions AS perm ON perm.key=rp.permission_key
     WHERE p.id=private.local_actor(p_token) AND p.active
       AND perm.key=p_key
@@ -138,7 +148,7 @@ AS $e1$
     SELECT 1
     FROM public.profiles AS p
     JOIN public.app_roles AS r ON r.slug=p.role AND r.active
-    JOIN public.app_role_permissions AS rp ON rp.role_slug=r.slug
+    JOIN private.e1_role_permissions AS rp ON rp.role_slug=r.slug
     JOIN public.app_permissions AS perm ON perm.key=rp.permission_key
     JOIN private.e1_task_permission_scopes AS s
       ON s.role_slug=rp.role_slug AND s.permission_key=rp.permission_key
