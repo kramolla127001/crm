@@ -204,6 +204,15 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    // Request-local audit. Never return private bucket identities or occupancy.
+    if (op === "crm_request_wip_audit") {
+      const decimal=(v:unknown)=>typeof v==="string"&&/^[1-9][0-9]{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
+      if(!isUuid(data.request_id)||!Number.isInteger(data.limit)||data.limit<1||data.limit>100||(data.before!==null&&!decimal(data.before)))
+        return respond({error:"Некорректная страница журнала."},400);
+      const {data:result,error}=await admin.rpc("local_crm_request_wip_audit",{p_token:token,p_request:data.request_id,p_limit:data.limit,p_before:data.before});
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Журнал WIP ещё не подключён.",code:"WIP_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E3.6 explicit WIP configuration, assignment, handoff and override.
     // The existing custom session and all scope checks remain authoritative in SQL.
     if (op === "crm_wip_rules" || op === "crm_wip_rule_save" || op === "crm_wip_employee_rule_save" ||
