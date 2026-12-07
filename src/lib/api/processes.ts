@@ -16,6 +16,8 @@ export type ProcessPage = {
   configuration_revision: string; items: (ProcessVersion & { active: boolean })[];
   next_offset: number | null; eligible_roles: EditorRole[];
 };
+export const createProcessRole = (name: string, configuration_revision: string) =>
+  gateway<{role: EditorRole; configuration_revision: string}>("crm_role_create", {name, configuration_revision});
 export const listProcessVersions = (offset = 0) =>
   gateway<ProcessPage>("crm_process_editor_list", { limit: 50, offset });
 export const getProcessVersion = (version_id: string) =>
