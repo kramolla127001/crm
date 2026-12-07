@@ -26,6 +26,7 @@ export function AppSidebar() {
     { to: "/analytics", label: "Аналитика", icon: BarChart3, show: canViewAnalytics(me) },
     { to: "/processes", label: "Бизнес-процессы", icon: Workflow, show: me?.role === "superuser" },
     { to: "/roles", label: "Роли и разрешения", icon: Settings2, show: me?.role === "superuser" },
+    { to: "/organization", label: "Организационная структура", icon: Settings2, show: me?.role === "superuser" },
     { to: "/boards", label: "Воронки и доски", icon: PanelsTopLeft, show: me?.role === "superuser" },
     { to: "/employees", label: "Администрирование", icon: Settings2, show: canManageEmployees(me) || canAdministerCategories(me) || canUnlockAccounts(me) },
   ] as const;
