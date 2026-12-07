@@ -114,9 +114,9 @@ BEGIN
  END IF;
  IF NOT private.crm_may_create_request(p_token,p_process,p_department,p_team)
  THEN RAISE EXCEPTION 'Request creation denied' USING errcode='42501'; END IF;
- IF p_wip_reason IS NOT NULL AND length(btrim(p_wip_reason)) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
+ IF p_wip_reason IS NOT NULL AND length(regexp_replace(p_wip_reason,'^[[:space:]]+|[[:space:]]+$','','g')) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
  v_digest:=extensions.digest((CASE WHEN p_wip_reason IS NULL THEN jsonb_build_array(p_process,p_department,p_team,btrim(p_title),p_description)
- ELSE jsonb_build_array(p_process,p_department,p_team,btrim(p_title),p_description,'wip_override',btrim(p_wip_reason)) END)::text,'sha256');
+ ELSE jsonb_build_array(p_process,p_department,p_team,btrim(p_title),p_description,'wip_override',regexp_replace(p_wip_reason,'^[[:space:]]+|[[:space:]]+$','','g')) END)::text,'sha256');
  -- Unique constraint serializes identical actor/key submissions, including
  -- concurrent transactions. An exception rolls back both receipt and request.
  INSERT INTO private.crm_request_creation_keys(actor_id,operation_id,payload_digest)
@@ -223,7 +223,7 @@ CREATE FUNCTION public.local_crm_request_create_once_override(p_token text,p_ope
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
 BEGIN
- IF p_wip_reason IS NULL OR length(btrim(p_wip_reason)) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
+ IF p_wip_reason IS NULL OR length(regexp_replace(p_wip_reason,'^[[:space:]]+|[[:space:]]+$','','g')) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
  RETURN private.crm_request_create_once_wip(p_token,p_operation_id,p_process,p_department,p_team,p_title,p_description,p_wip_reason);
 END;
 $f$;
@@ -239,7 +239,7 @@ CREATE FUNCTION public.local_crm_request_transition_checked_override(p_token tex
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
 BEGIN
- IF p_wip_reason IS NULL OR length(btrim(p_wip_reason)) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
+ IF p_wip_reason IS NULL OR length(regexp_replace(p_wip_reason,'^[[:space:]]+|[[:space:]]+$','','g')) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
  RETURN private.crm_request_transition_wip(p_token,p_request,p_expected_revision,p_to_stage,p_confirmed,p_wip_reason);
 END;
 $f$;
@@ -255,7 +255,7 @@ CREATE FUNCTION public.local_crm_board_move_override(p_token text,p_board uuid,p
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
 BEGIN
- IF p_wip_reason IS NULL OR length(btrim(p_wip_reason)) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
+ IF p_wip_reason IS NULL OR length(regexp_replace(p_wip_reason,'^[[:space:]]+|[[:space:]]+$','','g')) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Invalid capacity override reason' USING errcode='22023'; END IF;
  RETURN private.crm_board_move_wip(p_token,p_board,p_request,p_source,p_target,p_expected_revision,p_to_stage,p_confirmed,p_wip_reason);
 END;
 $f$;
