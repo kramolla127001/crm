@@ -202,6 +202,40 @@ Deno.serve(async (req) => {
     // E1 read-only route. The SQL RPC checks the actual session and resource
     // scope in the same statement that reads the summary; never fall back to
     // local_gateway or accept a caller-provided permission, role or scope.
+    // E2 editor operations are explicit and fail closed. The custom session
+    // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_process_editor_get" || op === "crm_process_draft_save" || op === "crm_process_publish") {
+      const rpcName = op === "crm_process_editor_get" ? "local_crm_process_editor_get" :
+        op === "crm_process_draft_save" ? "local_crm_process_draft_save" : "local_crm_publish_process";
+      const revision = data.configuration_revision;
+      const validRevision = typeof revision === "string" && /^(0|[1-9][0-9]{0,18})$/.test(revision) &&
+        BigInt(revision) <= 9223372036854775807n;
+      const nullableUuid = (v: unknown) => v === null || isUuid(v);
+      if (op === "crm_process_editor_get" || op === "crm_process_publish") {
+        if (!isUuid(data.version_id) || (op === "crm_process_publish" && !validRevision))
+          return respond({error:"Некорректная версия процесса"},400);
+      } else if (!validRevision || !nullableUuid(data.process_id) || !nullableUuid(data.version_id) ||
+        (data.name !== null && typeof data.name !== "string") ||
+        !data.graph || typeof data.graph !== "object" || Array.isArray(data.graph) ||
+        JSON.stringify(data.graph).length > 524288) {
+        return respond({error:"Некорректная конфигурация процесса"},400);
+      }
+      const params = op === "crm_process_editor_get" ? {p_token:token,p_version:data.version_id} :
+        op === "crm_process_publish" ? {p_token:token,p_version:data.version_id,p_expected_revision:revision} :
+        {p_token:token,p_expected_revision:revision,p_process:data.process_id,p_version:data.version_id,
+          p_name:data.name,p_graph:data.graph};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if (error?.code === "PGRST202" || error?.code === "42883")
+        return respond({error:"Конструктор процессов ещё не подключён",code:"E2_NOT_AVAILABLE"},503);
+      if (error?.code === "55000")
+        return respond({error:"Версия процесса недоступна для изменения. Обновите редактор.",code:"PROCESS_VERSION_UNAVAILABLE"},409);
+      if (error?.code === "22023" && error.message === "Invalid process graph")
+        return respond({error:"Проверьте начальный и конечные этапы, а также достижимость всех этапов.",code:"INVALID_PROCESS_GRAPH"},422);
+      if (error) return safeRpcResponse(error);
+      // PostgreSQL bigint can exceed JS safe integer range; never expose the
+      // numeric publish result as a revision. The editor must reload snapshot.
+      return respond({data:op === "crm_process_publish" ? {published:true,reload_required:true} : result});
+    }
     if (op === "e_task_summary") {
       if (!isUuid(data.task_id)) return respond({error:"Некорректная заявка"},400);
       const {data:summary,error}=await admin.rpc("local_e1_task_summary",{
