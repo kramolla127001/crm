@@ -45,6 +45,26 @@ AS $f$
 DECLARE v_actor uuid; v_id uuid:=p_rule; v_old jsonb; v_new jsonb; v_revision bigint; v_name text:=btrim(p_name);
 BEGIN
  v_actor:=private.e1_admin_guard(p_token,p_expected_revision);
+ -- An existing rule may always be switched off without changing its
+ -- geometry, even when its target or process is no longer active.
+ -- Do not relax validation for new rules, activation or other edits.
+ IF p_active IS FALSE AND v_id IS NOT NULL THEN
+  v_old:=private.crm_wip_rule_config(v_id);
+  IF v_old IS NOT NULL AND (v_old-'active')=jsonb_build_object(
+   'id',v_id,'process_id',p_process,'name',v_name,'scope',p_scope,
+   'department_id',p_department,'team_id',p_team,'employee_id',p_employee,
+   'capacity',p_capacity,'stage_ids',(SELECT coalesce(jsonb_agg(x ORDER BY x),'[]'::jsonb) FROM unnest(p_stages) x))
+   AND p_stages IS NOT NULL THEN
+   IF (v_old->>'active')::boolean THEN
+    UPDATE private.crm_wip_rules SET active=false WHERE id=v_id;
+    v_new:=private.crm_wip_rule_config(v_id);
+    v_revision:=private.e1_admin_record(v_actor,'wip.rule.save',v_id::text,v_old,v_new);
+   ELSE
+    v_new:=v_old;v_revision:=p_expected_revision;
+   END IF;
+   RETURN v_new||jsonb_build_object('configuration_revision',v_revision::text);
+  END IF;
+ END IF;
  IF v_name IS NULL OR length(v_name) NOT BETWEEN 1 AND 120 OR p_active IS NULL OR p_capacity IS NULL OR p_capacity NOT BETWEEN 1 AND 1000000
  OR p_scope IS NULL OR p_scope NOT IN ('global','department','team','employee')
  OR NOT EXISTS(SELECT 1 FROM private.e1_processes WHERE id=p_process AND active)

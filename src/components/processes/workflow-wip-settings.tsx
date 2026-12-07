@@ -43,7 +43,10 @@ function RuleEditor({rule,processId,revision,stages,org,disabled,onSave}:{rule?:
  const currentStages=stages.filter(s=>!s.is_terminal);
  const otherStages=selected.filter(id=>!currentStages.some(s=>s.id===id));
  const targets=scope==="department"?org.departments.filter(d=>d.active):scope==="team"?org.teams.filter(t=>t.active&&org.departments.some(d=>d.id===t.department_id&&d.active)):scope==="employee"?org.employees.filter(e=>e.active&&!e.protected&&e.role!=="pending"&&org.roles.some(r=>r.slug===e.role&&r.active)):[];
- const valid=name.trim().length>0&&name.trim().length<=120&&/^[1-9][0-9]{0,6}$/.test(capacity)&&Number(capacity)<=1000000&&selected.length>0&&selected.length<=512&&(scope==="global"||targets.some(t=>t.id===target));
+ const availableTarget=scope==="global"||targets.some(t=>t.id===target);
+ const unchangedRule=!!rule&&name.trim()===rule.name&&scope===rule.scope&&target===(rule.department_id??rule.team_id??rule.employee_id??"")&&Number(capacity)===rule.capacity&&selected.length===rule.stage_ids.length&&selected.every(id=>rule.stage_ids.includes(id));
+ const disableUnavailable=unchangedRule&&!active;
+ const valid=name.trim().length>0&&name.trim().length<=120&&/^[1-9][0-9]{0,6}$/.test(capacity)&&Number(capacity)<=1000000&&selected.length>0&&selected.length<=512&&(availableTarget||disableUnavailable);
  function save(){
   if(disabled||!valid)return;
   if(active&&!window.confirm("Сохранить активное ограничение? Оно будет применяться к новым поступлениям заявок в выбранные этапы."))return;
@@ -62,6 +65,7 @@ function RuleEditor({rule,processId,revision,stages,org,disabled,onSave}:{rule?:
   <label className="block text-sm">Максимум активных заявок<input className="mt-1 block w-full rounded-md border bg-background p-2" inputMode="numeric" value={capacity} disabled={disabled} onChange={e=>setCapacity(e.target.value)}/></label>
   <fieldset className="space-y-1" disabled={disabled}><legend className="font-medium text-sm">Этапы опубликованной версии</legend>{currentStages.map(s=><label key={s.id} className="flex gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setSelected(old=>e.target.checked?[...new Set([...old,s.id])]:old.filter(id=>id!==s.id))}/>{s.name}</label>)}</fieldset>
   {otherStages.length>0&&<p className="text-xs text-muted-foreground">В правиле ещё {otherStages.length} этапов других версий. Они сохраняются без изменений.</p>}
+  {!availableTarget&&rule&&<p role="status" className="text-sm text-muted-foreground">Объект ограничения недоступен. Можно выключить правило без изменения его параметров или выбрать доступный объект.</p>}
   <label className="flex gap-2 text-sm"><input type="checkbox" checked={active} disabled={disabled} onChange={e=>setActive(e.target.checked)}/>Активное жёсткое ограничение</label>
   <Button type="submit" disabled={disabled||!valid}>Сохранить правило WIP</Button>
  </form>;

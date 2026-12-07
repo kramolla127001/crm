@@ -113,4 +113,21 @@ describe("WIP user interfaces",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Сохранить правило WIP"}));
   expect(save).toHaveBeenCalledWith({rule_id:null,process_id:"p",name:"Capacity",capacity:3,active:false,stage_ids:["s"],configuration_revision:revision,scope:"global",department_id:null,team_id:null});
  });
+ it("allows only unchanged deactivation for an unavailable employee target",async()=>{
+  const existing={id:"rule",process_id:"p",name:"Capacity",scope:"employee",employee_id:"u",department_id:null,team_id:null,capacity:3,active:true,stage_ids:["s"]};
+  mock.mockImplementation(async op=>op==="crm_wip_rules"?{items:[existing],next_offset:null,configuration_revision:revision} as never:{configuration_revision:revision,departments:[],teams:[],employees:[{id:"u",name:"Employee",active:false,protected:false,role:"worker",locked:false}],roles:[{slug:"worker",name:"Worker",active:true}],memberships:[]} as never);
+  const save=vi.fn();
+  setup(<WorkflowWipSettings userId="owner" processId="p" revision={revision} stages={[{id:"s",name:"Work",is_initial:true,is_terminal:false}]} disabled={false} onSave={save} onReload={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Настроить WIP"}));fireEvent.change(await screen.findByLabelText("Правило"),{target:{value:"rule"}});
+  const button=screen.getByRole("button",{name:"Сохранить правило WIP"});
+  expect(button).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Активное жёсткое ограничение"}));
+  expect(button).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Максимум активных заявок"),{target:{value:"4"}});
+  expect(button).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Максимум активных заявок"),{target:{value:"3"}});
+  fireEvent.click(button);
+  expect(save).toHaveBeenCalledExactlyOnceWith({rule_id:"rule",process_id:"p",name:"Capacity",capacity:3,active:false,stage_ids:["s"],configuration_revision:revision,scope:"employee",employee_id:"u"});
+ });
+
 });

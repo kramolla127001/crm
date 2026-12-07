@@ -79,3 +79,47 @@ BEGIN
  IF (SELECT count(*) FROM private.crm_wip_override_audit WHERE request_id=q)<>2 THEN RAISE EXCEPTION 'Overlap fixture did not exceed both rules'; END IF;
 END $overlap$;
 SELECT 'WIP overlapping audit projection assertions passed' AS result;
+
+-- Disable a rule after its employee becomes ineligible without deleting it
+-- or changing any request assignment, audit event, or capacity geometry.
+DO $lifecycle$
+DECLARE rev bigint; r private.crm_wip_rules%ROWTYPE; ids uuid[]; q uuid; v jsonb; prior jsonb;
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ SELECT * INTO STRICT r FROM private.crm_wip_rules WHERE name='Worker B capacity';
+ SELECT array_agg(stage_id ORDER BY stage_id) INTO ids FROM private.crm_wip_rule_stages WHERE rule_id=r.id;
+ SELECT id INTO STRICT q FROM private.crm_requests WHERE title='Responsible third';
+ prior:=private.crm_wip_rule_config(r.id);
+ UPDATE public.profiles SET active=false WHERE id=r.employee_id;
+ SET LOCAL ROLE service_role;
+ BEGIN
+  PERFORM public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,true,ids);
+  RAISE EXCEPTION 'Inactive target activation allowed';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity+1,false,ids);
+  RAISE EXCEPTION 'Inactive target geometry edit allowed';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN
+  PERFORM public.local_crm_wip_employee_rule_save('published-access-staff',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,false,ids);
+  RAISE EXCEPTION 'Nonowner disabled rule';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.local_crm_wip_employee_rule_save('fixture-token-3',rev-1,r.id,r.process_id,r.name,r.employee_id,r.capacity,false,ids);
+  RAISE EXCEPTION 'Stale deactivation';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ v:=public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,false,ids);rev:=rev+1;
+ IF v->>'configuration_revision' IS DISTINCT FROM rev::text OR v->>'active' IS DISTINCT FROM 'false' OR (v-'active'-'configuration_revision') IS DISTINCT FROM (prior-'active') THEN RAISE EXCEPTION 'Deactivation changed geometry'; END IF;
+ v:=public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,false,ids);
+ IF v->>'configuration_revision' IS DISTINCT FROM rev::text THEN RAISE EXCEPTION 'No-op deactivation changed revision'; END IF;
+ BEGIN
+  PERFORM public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,true,ids);
+  RAISE EXCEPTION 'Ineligible employee rule reactivated';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ RESET ROLE;
+ IF NOT EXISTS(SELECT 1 FROM private.crm_requests WHERE id=q AND stage_responsible_id=r.employee_id AND revision=2) THEN RAISE EXCEPTION 'Deactivation changed responsibility'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.e1_admin_audit WHERE revision=rev AND action='wip.rule.save') THEN RAISE EXCEPTION 'Deactivation missing audit'; END IF;
+ UPDATE public.profiles SET active=true WHERE id=r.employee_id;
+ PERFORM public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,true,ids);
+END $lifecycle$;
+SELECT 'WIP unavailable target deactivation assertions passed' AS result;
