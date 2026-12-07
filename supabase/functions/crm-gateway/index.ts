@@ -204,6 +204,21 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_role_create") {
+      const revision = data.configuration_revision;
+      if (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
+        BigInt(revision)>9223372036854775807n || typeof data.name !== "string" ||
+        data.name.trim().length<2 || data.name.trim().length>80)
+        return respond({error:"Введите название роли от 2 до 80 символов."},400);
+      const {data:result,error}=await admin.rpc("local_crm_role_create",{
+        p_token:token,p_expected_revision:revision,p_name:data.name,
+      });
+      if (error?.code === "23505")
+        return respond({error:"Роль с таким названием уже существует.",code:"ROLE_NAME_DUPLICATE"},422);
+      if (error?.code === "PGRST202" || error?.code === "42883")
+        return respond({error:"Создание ролей ещё не подключено.",code:"E1_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "crm_process_editor_list") {
       const limit = data.limit;
       const offset = data.offset;
