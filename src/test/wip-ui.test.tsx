@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import type {ReactNode} from "react";
+import {StageResponsibility} from "@/components/requests/stage-responsibility";
+import {RequestHandoff} from "@/components/requests/request-handoff";
+import {BoardWipSettings,BoardWipStatus} from "@/components/boards/board-wip-settings";
+import {WorkflowWipSettings} from "@/components/processes/workflow-wip-settings";
+import {gateway} from "@/lib/local-client";
+import type {RequestDetail} from "@/lib/api/requests";
+vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
+const mock=vi.mocked(gateway);
+const revision="9007199254740993";
+const page={revision,editable:true,next_offset:null,items:[{id:"u",name:"Assigned employee",assigned:true,can_add:false},{id:"x",name:"Unassigned employee",assigned:false,can_add:true}]};
+function setup(node:ReactNode){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);}
+beforeEach(()=>{mock.mockReset();});
+afterEach(cleanup);
+describe("WIP user interfaces",()=>{
+ it("selects only existing participants and requires explicit override reason",async()=>{
+  mock.mockResolvedValue(page as never);const save=vi.fn();
+  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={null} disabled={false} canAssign onSave={save}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Изменить ответственного"}));
+  const select=await screen.findByLabelText("Ответственный сотрудник");
+  expect(screen.queryByRole("option",{name:"Unassigned employee"})).not.toBeInTheDocument();
+  fireEvent.change(select,{target:{value:"u"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/Запросить превышение/}));
+  const button=screen.getByRole("button",{name:"Сохранить ответственного"});
+  expect(button).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Причина превышения"),{target:{value:"Urgent"}});
+  fireEvent.click(button);expect(save).toHaveBeenCalledWith("u","Urgent");
+ });
+ it("blocks stale responsibility selection and hides mutation for viewers",async()=>{
+  mock.mockResolvedValue({...page,revision:"2"} as never);const save=vi.fn();
+  const view=setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={null} disabled={false} canAssign onSave={save}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Изменить ответственного"}));
+  await screen.findByText("Карточка устарела. Обновите заявку.");
+  expect(screen.getByRole("button",{name:"Сохранить ответственного"})).toBeDisabled();expect(save).not.toHaveBeenCalled();
+  view.unmount();setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current="u" disabled={false} canAssign={false} onSave={save}/>);
+  expect(screen.queryByRole("button",{name:"Изменить ответственного"})).not.toBeInTheDocument();
+ });
+ it("sends a single confirmed handoff command",async()=>{
+  mock.mockResolvedValue(page as never);const save=vi.fn();
+  const value:RequestDetail={id:"q",number:"1",title:"Fixture",process_id:"p",process_name:"P",stage_id:"s",stage_name:"S",revision,terminal:false,description:"",priority:"normal",version_id:"v",can_edit_description:false,can_assign_responsible:true,stage_responsible_id:null,transitions:[{to_stage_id:"next",name:"Review",require_confirmation:true,blocked_reason:null}]};
+  setup(<RequestHandoff userId="viewer" value={value} disabled={false} onHandoff={save}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Передать на следующий этап"}));
+  fireEvent.change(screen.getByLabelText("Целевой этап"),{target:{value:"next"}});
+  fireEvent.change(await screen.findByLabelText("Следующий ответственный"),{target:{value:"u"}});
+  const button=screen.getByRole("button",{name:"Подтвердить передачу"});expect(button).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Подтверждаю переход"}));fireEvent.click(button);
+  expect(save).toHaveBeenCalledTimes(1);expect(save).toHaveBeenCalledWith("next",true,"u",null);
+ });
+ it("shows informational visible count and preserves revision on warning save",async()=>{
+  const refresh=vi.fn(async()=>{});mock.mockResolvedValue({column_id:"c",warning_limit:5,configuration_revision:"2"} as never);
+  setup(<><BoardWipStatus warning={{column_id:"c",warning_limit:2,visible_active_count:"3",warning:true}}/><BoardWipSettings boardId="b" columns={[{id:"c",name:"Work"}]} items={[{column_id:"c",warning_limit:2,visible_active_count:"3",warning:true}]} revision={revision} disabled={false} onRefresh={refresh}/></>);
+  expect(screen.getByText("Доступные активные заявки: 3 / 2")).toBeInTheDocument();
+  expect(screen.getByText(/Переход не блокируется/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Информационные WIP-лимиты"));
+  fireEvent.change(screen.getByLabelText("Колонка"),{target:{value:"c"}});
+  fireEvent.change(screen.getByLabelText("Лимит предупреждения"),{target:{value:"5"}});
+  fireEvent.click(screen.getByRole("button",{name:"Сохранить лимит"}));
+  await waitFor(()=>expect(refresh).toHaveBeenCalledTimes(1));
+  expect(mock).toHaveBeenCalledWith("crm_board_wip_warning_set",{board_id:"b",column_id:"c",configuration_revision:revision,warning_limit:5});
+ });
+ it("creates inactive rule and excludes terminal stages",async()=>{
+  mock.mockImplementation(async op=>op==="crm_wip_rules"?{items:[],next_offset:null,configuration_revision:revision} as never:{configuration_revision:revision,departments:[],teams:[],employees:[],roles:[],memberships:[]} as never);
+  const save=vi.fn();
+  setup(<WorkflowWipSettings userId="owner" processId="p" revision={revision} stages={[{id:"s",name:"Work",is_initial:true,is_terminal:false},{id:"e",name:"Done",is_initial:false,is_terminal:true}]} disabled={false} onSave={save} onReload={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Настроить WIP"}));fireEvent.change(await screen.findByLabelText("Правило"),{target:{value:"new"}});
+  fireEvent.change(screen.getByLabelText("Название правила"),{target:{value:"Capacity"}});
+  fireEvent.change(screen.getByLabelText("Максимум активных заявок"),{target:{value:"3"}});
+  expect(screen.queryByRole("checkbox",{name:"Done"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Work"}));
+  expect(screen.getByRole("checkbox",{name:"Активное жёсткое ограничение"})).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button",{name:"Сохранить правило WIP"}));
+  expect(save).toHaveBeenCalledWith({rule_id:null,process_id:"p",name:"Capacity",capacity:3,active:false,stage_ids:["s"],configuration_revision:revision,scope:"global",department_id:null,team_id:null});
+ });
+});
