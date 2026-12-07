@@ -196,3 +196,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify canonical role administration.
 \ir role-admin-api.spec.sql
+
+-- Verify organizational administration.
+\ir org-admin.spec.sql
