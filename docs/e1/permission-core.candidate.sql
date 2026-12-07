@@ -47,6 +47,7 @@ INSERT INTO public.app_permissions(key,label,group_name) VALUES
   ('logs.view', 'Просматривать логи заявки', 'Обсуждения и история'),
   ('profile.change_password', 'Менять свой пароль', 'Личный кабинет'),
   ('profile.edit_self', 'Редактировать свои данные: ФИО и Telegram', 'Личный кабинет'),
+  ('requests.transition', 'Выполнять переходы заявок', 'Заявки'),
   ('review.view', 'Просматривать замечания к материалам', 'Обсуждения и история'),
   ('security.unlock_accounts', 'Снимать блокировку входа сотрудника', 'Безопасность'),
   ('staff.view', 'Просматривать сотрудников', 'Управление'),
