@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { PanelsTopLeft, BarChart3, FolderKanban, HardDrive, Package, Settings2 } from "lucide-react";
+import { PanelsTopLeft, BarChart3, FolderKanban, HardDrive, Package, Settings2, Workflow } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -24,6 +24,7 @@ export function AppSidebar() {
     { to: "/products", label: "Товары", icon: Package, show: hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: canViewStylistStorage(me) },
     { to: "/analytics", label: "Аналитика", icon: BarChart3, show: canViewAnalytics(me) },
+    { to: "/processes", label: "Бизнес-процессы", icon: Workflow, show: me?.role === "superuser" },
     { to: "/boards", label: "Воронки и доски", icon: PanelsTopLeft, show: me?.role === "superuser" },
     { to: "/employees", label: "Администрирование", icon: Settings2, show: canManageEmployees(me) || canAdministerCategories(me) || canUnlockAccounts(me) },
   ] as const;
