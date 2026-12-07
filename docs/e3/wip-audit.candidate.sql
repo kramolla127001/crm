@@ -110,6 +110,7 @@ BEGIN
  'version_id',q.version_id,'revision',q.revision::text,'terminal',s.is_terminal,
  'stage_responsible_id',q.stage_responsible_id,
  'stage_responsible_name',(SELECT rp.full_name FROM public.profiles rp WHERE rp.id=q.stage_responsible_id),
+ 'stage_responsible_needs_review',q.stage_responsible_id IS NOT NULL AND NOT private.crm_participant_eligible(q.id,q.stage_responsible_id),
  'can_view_wip_audit',private.crm_has_request_permission(p_token,'requests.wip_audit_view',q.id),
  'can_override_wip',private.crm_has_request_permission(p_token,'requests.wip_override',q.id),
  'can_assign_responsible',v.published_at IS NOT NULL AND NOT s.is_terminal AND private.crm_has_request_permission(p_token,'tasks.assign',q.id),
