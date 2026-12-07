@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneProcessGraph, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, type ProcessGraph } from "@/lib/api/processes";
+import { cloneProcessGraph, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
 import { gateway } from "@/lib/local-client";
 
 vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
@@ -51,5 +51,10 @@ describe("Process graph editor model",()=>{
     expect(gateway).toHaveBeenLastCalledWith("crm_process_draft_save",{configuration_revision:revision,process_id:null,version_id:null,name:"Новый процесс",graph});
     await publishProcessVersion("version-id",revision);
     expect(gateway).toHaveBeenLastCalledWith("crm_process_publish",{version_id:"version-id",configuration_revision:revision});
+    const edge=graph.transitions[0]!;
+    await saveTransitionAccess("version-id",revision,edge,[]);
+    expect(gateway).toHaveBeenLastCalledWith("crm_transition_access_set",{version_id:"version-id",configuration_revision:revision,from_stage_id:"a",to_stage_id:"b",allowed_roles:[]});
+    await saveTransitionAccess("version-id",revision,edge,["operator"]);
+    expect(gateway).toHaveBeenLastCalledWith("crm_transition_access_set",{version_id:"version-id",configuration_revision:revision,from_stage_id:"a",to_stage_id:"b",allowed_roles:["operator"]});
   });
 });
