@@ -61,6 +61,7 @@ export class LocalApiError extends Error {
 const READ_OPS = new Set([
   "crm_process_editor_list", "crm_process_editor_get",
   "crm_role_admin_get", "crm_org_get",
+  "crm_request_list", "crm_request_create_options", "crm_request_detail",
   "me","profiles","categories","tasks","task","phase_archives","phase_archive",
   "versions","stylist_conclusions","rejections","test_results","design_submissions",
   "comments","stage_comments","stylist_library_list","stylist_storage_list","product_suggest","category_suggest","asset_url","rejections_between",
