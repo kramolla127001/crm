@@ -1,0 +1,109 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  graphProblems, removeProcessStage, type EditorRole, type ProcessGraph, type ProcessStage, type ProcessTransition,
+} from "@/lib/api/processes";
+
+type Props = {
+  graph: ProcessGraph; onChange: (graph: ProcessGraph) => void; roles: EditorRole[]; readOnly: boolean;
+};
+const edgeKey = (e: ProcessTransition) => e.from_stage_id + ":" + e.to_stage_id;
+
+export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) {
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const problems = graphProblems(graph);
+  const stageName = (id: string) => graph.stages.find(s => s.id === id)?.name ?? id;
+  const fromStage = graph.stages.find(s => s.id === from);
+  const canAdd = !readOnly && !!fromStage && !fromStage.is_terminal && from !== to &&
+    graph.stages.some(s => s.id === to) &&
+    !graph.transitions.some(e => e.from_stage_id === from && e.to_stage_id === to);
+  function stagePatch(id: string, patch: Partial<ProcessStage>) {
+    onChange({
+      ...graph,
+      stages: graph.stages.map(s => s.id === id ? { ...s, ...patch } :
+        patch.is_initial ? { ...s, is_initial: false } : s),
+    });
+  }
+  function edgePatch(edge: ProcessTransition, patch: Partial<ProcessTransition>) {
+    onChange({ ...graph, transitions: graph.transitions.map(e => edgeKey(e) === edgeKey(edge) ? { ...e, ...patch } : e) });
+  }
+  function reorder(index: number, step: number) {
+    const next = [...graph.stages];
+    const dest = index + step;
+    const a = next[index], b = next[dest];
+    if (!a || !b) return;
+    next[index] = b; next[dest] = a;
+    onChange({ ...graph, stages: next });
+  }
+  return <div className="space-y-5">
+    <section className="space-y-3 rounded-lg border bg-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">Этапы процесса ({graph.stages.length}/32)</h2>
+        {!readOnly && <Button type="button" variant="outline" disabled={graph.stages.length >= 32} onClick={() =>
+          onChange({ ...graph, stages: [...graph.stages, { id: crypto.randomUUID(), name: "Новый этап", is_initial: !graph.stages.length, is_terminal: false }] })
+        }>Добавить этап</Button>}
+      </div>
+      {!graph.stages.length && <p className="text-sm text-muted-foreground">Добавьте начальный и завершающий этапы.</p>}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {graph.stages.map((s, i) => <fieldset disabled={readOnly} key={s.id} className="min-w-0 space-y-3 rounded-md border bg-background p-3">
+          <legend className="px-1 text-xs text-muted-foreground">Этап {i + 1}</legend>
+          <Input aria-label={"Название этапа " + (i + 1)} value={s.name} maxLength={120} onChange={e => stagePatch(s.id, { name: e.target.value })}/>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.is_initial} onChange={e => stagePatch(s.id, { is_initial: e.target.checked, is_terminal: e.target.checked ? false : s.is_terminal })}/>Начальный</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.is_terminal} onChange={e => stagePatch(s.id, { is_terminal: e.target.checked, is_initial: e.target.checked ? false : s.is_initial })}/>Завершающий</label>
+          </div>
+          {!readOnly && <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={i === 0} onClick={() => reorder(i, -1)} aria-label={"Поднять этап " + (i+1)}>↑</Button>
+            <Button type="button" size="sm" variant="outline" disabled={i === graph.stages.length - 1} onClick={() => reorder(i, 1)} aria-label={"Опустить этап " + (i+1)}>↓</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => onChange(removeProcessStage(graph, s.id))}>Удалить этап</Button>
+          </div>}
+        </fieldset>)}
+      </div>
+    </section>
+    <section className="space-y-3 rounded-lg border bg-card p-4">
+      <h2 className="font-semibold">Переходы ({graph.transitions.length})</h2>
+      {!readOnly && <div className="flex flex-wrap items-end gap-3">
+        <label className="min-w-40 flex-1 text-sm">Откуда
+          <select className="mt-1 block w-full rounded-md border bg-background p-2" value={from} onChange={e => setFrom(e.target.value)}>
+            <option value="">Выберите этап</option>{graph.stages.filter(s => !s.is_terminal).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        <label className="min-w-40 flex-1 text-sm">Куда
+          <select className="mt-1 block w-full rounded-md border bg-background p-2" value={to} onChange={e => setTo(e.target.value)}>
+            <option value="">Выберите этап</option>{graph.stages.filter(s => s.id !== from).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        <Button type="button" variant="outline" disabled={!canAdd} onClick={() => onChange({ ...graph, transitions: [...graph.transitions, {
+          from_stage_id: from, to_stage_id: to, require_description: false, require_participant: false, require_confirmation: false, allowed_roles: [],
+        }] })}>Добавить переход</Button>
+      </div>}
+      {!graph.transitions.length && <p className="text-sm text-muted-foreground">Переходы ещё не настроены.</p>}
+      {graph.transitions.map(edge => {
+        const choices = [...roles, ...edge.allowed_roles.filter(slug => !roles.some(r => r.slug === slug)).map(slug => ({slug, name: slug + " (недоступная роль)"}))];
+        return <fieldset key={edgeKey(edge)} disabled={readOnly} className="space-y-3 rounded-md border bg-background p-3">
+          <legend className="max-w-full break-words px-1 text-sm font-medium">{stageName(edge.from_stage_id)} → {stageName(edge.to_stage_id)}</legend>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={edge.require_description} onChange={e => edgePatch(edge, {require_description:e.target.checked})}/>Описание заполнено</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={edge.require_participant} onChange={e => edgePatch(edge, {require_participant:e.target.checked})}/>Активный участник</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={edge.require_confirmation} onChange={e => edgePatch(edge, {require_confirmation:e.target.checked})}/>Подтверждение</label>
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Разрешённые роли</p>
+            <div className="flex flex-wrap gap-3 text-sm">{choices.map(role => <label key={role.slug} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={edge.allowed_roles.includes(role.slug)} onChange={e => edgePatch(edge, {allowed_roles:e.target.checked ? [...edge.allowed_roles, role.slug] : edge.allowed_roles.filter(slug => slug !== role.slug)})}/>{role.name}
+            </label>)}</div>
+            {!edge.allowed_roles.length && <p className="text-sm text-muted-foreground">Без назначенных ролей переход запрещён всем.</p>}
+          </div>
+          {!readOnly && <Button type="button" size="sm" variant="ghost" onClick={() => onChange({...graph,transitions:graph.transitions.filter(e => edgeKey(e) !== edgeKey(edge))})}>Удалить переход</Button>}
+        </fieldset>;
+      })}
+    </section>
+    <section aria-label="Проверка графа" className="rounded-lg border bg-card p-4 text-sm">
+      <h2 className="mb-2 font-semibold">Проверка структуры</h2>
+      {problems.length ? <ul className="list-disc space-y-1 pl-5 text-muted-foreground">{problems.map(p => <li key={p}>{p}</li>)}</ul> : <p>Структура корректна. Сервер повторно проверит граф при публикации.</p>}
+      {graph.transitions.some(e => !e.allowed_roles.length) && <p className="mt-2 text-muted-foreground">Некоторые переходы пока недоступны ни одной роли.</p>}
+    </section>
+  </div>;
+}
