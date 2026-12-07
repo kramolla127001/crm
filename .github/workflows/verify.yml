@@ -56,6 +56,41 @@ jobs:
           docker cp docs/e3 "$name:/tmp/e3"
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres \
             -d crm_e1_isolated_test -f /tmp/e1/permission-core.spec.sql
+          # Two independent database sessions contend for one available WIP slot.
+          psql_args=(-X -v ON_ERROR_STOP=1 -U postgres -d crm_e1_isolated_test)
+          process_id="$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT id FROM private.e1_processes WHERE name='WIP concurrency fixture process'")"
+          [[ "$process_id" =~ ^[0-9a-f-]{36}$ ]]
+          a_log="$(mktemp)"
+          b_log="$(mktemp)"
+          docker exec -e PGAPPNAME=crm_wip_race_a "$name" psql "${psql_args[@]}" \
+            -c "BEGIN; SET LOCAL ROLE service_role; SELECT public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),'$process_id',NULL,NULL,'Race A',''); SELECT pg_sleep(10); COMMIT;" >"$a_log" 2>&1 &
+          a_pid=$!
+          a_ready=0
+          for i in $(seq 1 50); do
+            if [[ "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='crm_wip_race_a' AND wait_event='PgSleep'")" == 1 ]]; then
+              a_ready=1; break
+            fi
+            sleep 0.1
+          done
+          if [[ "$a_ready" != 1 ]]; then cat "$a_log"; exit 1; fi
+          docker exec -e PGAPPNAME=crm_wip_race_b "$name" psql "${psql_args[@]}" \
+            -c "SET ROLE service_role; SELECT public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),'$process_id',NULL,NULL,'Race B','');" >"$b_log" 2>&1 &
+          b_pid=$!
+          b_blocked=0
+          for i in $(seq 1 50); do
+            if [[ "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='crm_wip_race_b' AND wait_event_type='Lock'")" == 1 ]]; then
+              b_blocked=1; break
+            fi
+            sleep 0.1
+          done
+          if ! wait "$a_pid"; then cat "$a_log"; exit 1; fi
+          if wait "$b_pid"; then cat "$b_log"; exit 1; fi
+          cat "$a_log" "$b_log"
+          test "$b_blocked" = 1
+          grep -q 'Capacity limit reached' "$b_log"
+          test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE process_id='$process_id'")" = 1
+          rm -f "$a_log" "$b_log"
+          echo "WIP last-slot concurrency assertion passed"
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
