@@ -172,3 +172,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Run extended scopes in the same disposable database after base assertions.
 \ir permission-scopes-extended.spec.sql
+
+-- Run protected administration assertions after the extended scope fixture.
+\ir permission-admin.spec.sql
