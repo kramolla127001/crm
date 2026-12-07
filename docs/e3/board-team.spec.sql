@@ -1,0 +1,41 @@
+\ir board-team.candidate.sql
+DO $test$
+DECLARE rev bigint; staff uuid; outsider uuid; role_id text; board uuid; other uuid; team uuid; dep uuid; cols jsonb; v jsonb; shared_id uuid;
+BEGIN
+ SELECT revision INTO rev FROM private.e1_admin_state WHERE singleton;
+ staff:=private.local_actor('published-access-staff'); outsider:=private.local_actor('participant-target');
+ SELECT role INTO role_id FROM public.profiles WHERE id=staff;
+ SELECT id INTO STRICT other FROM private.crm_boards WHERE name='Other board';
+ cols:=public.local_crm_board_get('fixture-token-3',other)->'columns';
+ v:=public.local_crm_board_save('fixture-token-3',rev,null,'Team fixture board',true,cols,ARRAY[role_id]); board:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'department',null,null,'Board fixture department');dep:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'team',null,dep,'Board fixture team');team:=(v->>'id')::uuid;rev:=rev+1;
+ SET LOCAL ROLE service_role;
+ PERFORM public.local_crm_board_get('published-access-staff',board);
+ BEGIN PERFORM public.local_crm_board_audience_set('published-access-staff',board,rev,team,null);RAISE EXCEPTION 'Nonowner audience';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.local_crm_board_audience_set('fixture-token-3',board,rev,team,null);rev:=rev+1;
+ BEGIN PERFORM public.local_crm_board_get('published-access-staff',board);RAISE EXCEPTION 'Nonmember team access';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.local_crm_org_membership_set('fixture-token-3',rev,'team',team,staff,true);rev:=rev+1;
+ PERFORM public.local_crm_board_get('published-access-staff',board);
+ PERFORM public.local_crm_org_membership_set('fixture-token-3',rev,'team',team,outsider,true);rev:=rev+1;
+ BEGIN PERFORM public.local_crm_board_get('participant-target',board);RAISE EXCEPTION 'Membership bypassed role';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ v:=public.local_crm_board_shared_view_save('fixture-token-3',board,null,null,'Team template','',false,ARRAY['stage_name']);shared_id:=(v->>'id')::uuid;rev:=rev+1;
+ IF public.local_crm_board_shared_views('published-access-staff',board)#>>'{items,0,id}' IS DISTINCT FROM shared_id::text OR public.local_crm_board_shared_views('published-access-staff',board)->>'can_manage' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Shared view visibility';END IF;
+ IF public.local_crm_board_views('published-access-staff',board)->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Shared leaked into personal';END IF;
+ BEGIN PERFORM public.local_crm_board_shared_view_save('published-access-staff',board,shared_id,0,'Stolen','',null,null);RAISE EXCEPTION 'Employee shared mutation';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_board_shared_view_archive('fixture-token-3',other,shared_id,0);RAISE EXCEPTION 'Cross-board archive';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_board_shared_view_archive('fixture-token-3',board,shared_id,1);RAISE EXCEPTION 'Stale archive';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ PERFORM public.local_crm_org_membership_set('fixture-token-3',rev,'team',team,staff,false);rev:=rev+1;
+ BEGIN PERFORM public.local_crm_board_shared_views('published-access-staff',board);RAISE EXCEPTION 'Revoked member read';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.local_crm_board_audience_set('fixture-token-3',board,rev,null,staff);rev:=rev+1;
+ PERFORM public.local_crm_board_get('published-access-staff',board);
+ BEGIN PERFORM public.local_crm_board_audience_set('fixture-token-3',board,rev-1,null,null);RAISE EXCEPTION 'Stale audience';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ PERFORM public.local_crm_board_shared_view_archive('fixture-token-3',board,shared_id,0);rev:=rev+1;
+ IF public.local_crm_board_shared_views('published-access-staff',board)->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Archive still visible';END IF;
+ PERFORM public.local_crm_board_save('fixture-token-3',rev,board,'Team fixture board',true,cols,ARRAY[]::text[]);rev:=rev+1;
+ BEGIN PERFORM public.local_crm_board_get('published-access-staff',board);RAISE EXCEPTION 'Personal audience bypassed role';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ RESET ROLE;
+ IF EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='private' AND c.relname IN ('crm_board_audience','crm_board_shared_views') AND (NOT c.relrowsecurity OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE'))) THEN RAISE EXCEPTION 'Team table ACL';END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('local_crm_board_audience','local_crm_board_audience_set','local_crm_board_shared_views','local_crm_board_shared_view_save','local_crm_board_shared_view_archive') AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR NOT has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'Team RPC ACL';END IF;
+END $test$;
+SELECT 'canonical team board and shared view assertions passed' AS result;
