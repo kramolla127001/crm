@@ -205,3 +205,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify canonical participant assignment and scoped history.
 \ir request-participants-history.spec.sql
+
+-- Idempotent creation retires the unkeyed RPC; run last.
+\ir request-create-once.spec.sql
