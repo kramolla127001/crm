@@ -3,8 +3,8 @@ export type RequestRow={id:string;number:string;title:string;process_id:string;p
 export type RequestPage={items:RequestRow[];next_before:string|null};
 export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null};
 export type CreatePage={items:CreateOption[];next_offset:number|null};
-export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;blocked_reason:"description"|"participant"|null};
-export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;stage_responsible_id?:string|null;can_assign_responsible?:boolean;transitions:TransitionChoice[]};
+export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;terminal?:boolean;blocked_reason:"description"|"participant"|null};
+export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;stage_responsible_id?:string|null;stage_responsible_name?:string|null;can_assign_responsible?:boolean;can_view_wip_audit?:boolean;can_override_wip?:boolean;transitions:TransitionChoice[]};
 export const listRequests=(before:string|null=null)=>gateway<RequestPage>("crm_request_list",{limit:50,before});
 export const listCreationOptions=(offset=0)=>gateway<CreatePage>("crm_request_create_options",{limit:100,offset});
 export const getRequest=(request_id:string)=>gateway<RequestDetail>("crm_request_detail",{request_id});
