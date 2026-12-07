@@ -175,3 +175,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Run protected administration assertions after the extended scope fixture.
 \ir permission-admin.spec.sql
+
+-- Verify separation from legacy grants and the first service-only scoped RPC.
+\ir task-summary.spec.sql
