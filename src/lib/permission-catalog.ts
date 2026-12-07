@@ -1,6 +1,6 @@
 /** Transitional permission registry for E1.1.
  * Sources: production app_permissions metadata (79 keys), and the four
- * catalog keys defined by 20261205100000_catalog_permissions.sql.
+ * catalog keys defined by 20261205100000_catalog_permissions.sql, plus requests.transition.
  * This is a catalog, NOT a role assignment, session, or authorization grant.
  * Legacy permission names are preserved while processes become configurable.
  * Never infer access from role names; use server-validated effective grants.
