@@ -53,6 +53,7 @@ jobs:
           done
           test "$ready" = 1
           docker cp docs/e1 "$name:/tmp/e1"
+          docker cp docs/e3 "$name:/tmp/e3"
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres \
             -d crm_e1_isolated_test -f /tmp/e1/permission-core.spec.sql
       - name: test
