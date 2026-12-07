@@ -13,9 +13,9 @@ const enabled: EffectivePermissionContext = {
 };
 
 describe("Transitional permission registry", () => {
-  it("preserves the 79 existing keys, four catalog capabilities and universal transition without duplicates", () => {
+  it("preserves the 79 existing keys, four catalog capabilities and workflow capabilities without duplicates", () => {
     const keys = PERMISSION_CATALOG.map(item => item.key);
-    expect(keys).toHaveLength(84);
+    expect(keys).toHaveLength(85);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual([...keys].sort());
     for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete"]) {
@@ -26,6 +26,13 @@ describe("Transitional permission registry", () => {
       expect(item.label.trim()).not.toBe("");
       expect(item.group.trim()).not.toBe("");
     }
+  });
+
+  it("does not grant WIP override implicitly", () => {
+    expect(isRegisteredPermission("requests.wip_override")).toBe(true);
+    expect(hasExplicitPermission({ ...enabled, role: "superuser" }, "requests.wip_override")).toBe(false);
+    expect(hasExplicitPermission({ ...enabled, permissions: ["requests.transition"] }, "requests.wip_override")).toBe(false);
+    expect(hasExplicitPermission({ ...enabled, permissions: ["requests.wip_override"] }, "requests.wip_override")).toBe(true);
   });
 
   it("evaluates the same explicit grants independently of the role identifier", () => {
