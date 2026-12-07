@@ -184,3 +184,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Exercise publication and the new request lifecycle.
 \ir workflow-lifecycle.spec.sql
+
+-- Enforce individual transition rules and retire the broad transition RPC.
+\ir workflow-transition-rules.spec.sql
