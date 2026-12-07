@@ -101,7 +101,7 @@ GRANT EXECUTE ON FUNCTION public.local_crm_wip_rule_save(text,bigint,uuid,uuid,t
 CREATE FUNCTION private.crm_wip_check_entry(p_token text,p_request uuid,p_previous_stage uuid,p_reason text)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=''
 AS $f$
-DECLARE q private.crm_requests%ROWTYPE; v_actor uuid; v_rule uuid; r private.crm_wip_rules%ROWTYPE; v_count bigint; v_reason text:=btrim(p_reason);
+DECLARE q private.crm_requests%ROWTYPE; v_actor uuid; v_rule uuid; r private.crm_wip_rules%ROWTYPE; v_count bigint; v_reason text:=regexp_replace(p_reason,'^[[:space:]]+|[[:space:]]+$','','g');
 BEGIN
  v_actor:=private.local_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
