@@ -199,3 +199,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify organizational administration.
 \ir org-admin.spec.sql
+
+-- Verify canonical workspace and employee lifecycle.
+\ir request-workspace.spec.sql
