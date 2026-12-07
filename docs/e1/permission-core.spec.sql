@@ -190,3 +190,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify audited draft rule configuration.
 \ir workflow-rule-editor.spec.sql
+
+-- Exercise the full draft snapshot editor.
+\ir workflow-draft-editor.spec.sql
