@@ -214,3 +214,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Verify onboarding state separately from real authentication.
 \ir employee-onboarding.spec.sql
+
+-- E3: canonical board configuration and card projection.
+\ir ../e3/boards-core.spec.sql
