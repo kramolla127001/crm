@@ -199,6 +199,18 @@ Deno.serve(async (req) => {
       return respond({data:result});
     }
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
+    // E1 read-only route. The SQL RPC checks the actual session and resource
+    // scope in the same statement that reads the summary; never fall back to
+    // local_gateway or accept a caller-provided permission, role or scope.
+    if (op === "e_task_summary") {
+      if (!isUuid(data.task_id)) return respond({error:"Некорректная заявка"},400);
+      const {data:summary,error}=await admin.rpc("local_e1_task_summary",{
+        p_token:token,p_task:data.task_id,
+      });
+      if (error?.code === "PGRST202" || error?.code === "42883")
+        return respond({error:"Новая модель доступа ещё не подключена",code:"E1_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:summary});
+    }
     if (op==="stylist_library_list" || op==="stylist_library_attach" || op==="stylist_storage_list" || op==="stylist_storage_mkdir")
       return handleStylistLibrary(admin,token,op,data,respond);
     if (["board_list","board_create","board_requests","board_publish","board_add_request","board_move"].includes(op)) {
