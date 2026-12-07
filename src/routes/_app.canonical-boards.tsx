@@ -116,6 +116,8 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     void client.invalidateQueries({queryKey:["canonical-requests",userId]});
     void client.invalidateQueries({queryKey:["canonical-request-detail",userId]});
     void client.invalidateQueries({queryKey:["canonical-history",userId]});
+    void client.invalidateQueries({queryKey:["canonical-participants",userId]});
+    void client.invalidateQueries({queryKey:["canonical-wip-audit",userId]});
     void client.invalidateQueries({queryKey:["canonical-board-wip",userId,boardId]});
   }
   const board = useQuery({
