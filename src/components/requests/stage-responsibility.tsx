@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ErrorState,LoadingState } from "@/components/common";
 import { listParticipants } from "@/lib/api/requests";
 
-type Props={userId:string;requestId:string;revision:string;current:string|null;disabled:boolean;canAssign:boolean;onSave:(employee:string|null,reason:string|null)=>void};
-export function StageResponsibility({userId,requestId,revision,current,disabled,canAssign,onSave}:Props){
+type Props={userId:string;requestId:string;revision:string;current:string|null;currentName?:string|null|undefined;canOverride?:boolean|undefined;disabled:boolean;canAssign:boolean;onSave:(employee:string|null,reason:string|null)=>void};
+export function StageResponsibility({userId,requestId,revision,current,currentName,canOverride,disabled,canAssign,onSave}:Props){
  const [open,setOpen]=useState(false);
  const [offset,setOffset]=useState(0);
  const [selected,setSelected]=useState(current??"");
@@ -16,13 +16,14 @@ export function StageResponsibility({userId,requestId,revision,current,disabled,
  const candidates=page?.items.filter(p=>p.assigned)??[];
  const locked=disabled||query.isFetching||query.isError||!page?.editable||page.revision!==revision;
  // No new participant is added by this panel. Eligibility remains server-side.
+ const useOverride=canOverride!==false&&override;
  const valid=selected===""||candidates.some(p=>p.id===selected);
  return <section className="space-y-2 rounded-md border p-3" aria-label="Ответственный за этап">
   <h4 className="font-medium">Ответственный за этап</h4>
-  <p className="text-sm">{current?"Назначен ответственный":"Без ответственного"}</p>
+  <p className="text-sm">{current?(currentName||"Назначен ответственный"):"Без ответственного"}</p>
   {canAssign&&<Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(!open)}>{open?"Закрыть назначение":"Изменить ответственного"}</Button>}
   {open&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending?<LoadingState/>:
-   <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!locked&&valid&&selected!==(current??"")&&(!selected||!override||reason.trim()))onSave(selected||null,selected&&override?reason.trim():null);}}>
+   <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!locked&&valid&&selected!==(current??"")&&(!selected||!useOverride||reason.trim()))onSave(selected||null,selected&&useOverride?reason.trim():null);}}>
     <p className="text-xs text-muted-foreground">Выберите уже назначенного участника. Снятие ответственности не удаляет участника.</p>
     <label className="block text-sm">Ответственный сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected} disabled={locked} onChange={e=>setSelected(e.target.value)}>
      <option value="">Без ответственного</option>
@@ -30,10 +31,10 @@ export function StageResponsibility({userId,requestId,revision,current,disabled,
      {candidates.map(p=><option key={p.id} value={p.id}>{p.name}{p.id===current?" (текущий)":""}</option>)}
     </select></label>
     <div className="flex gap-2"><Button type="button" variant="outline" disabled={disabled||query.isFetching||offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>Предыдущие участники</Button><Button type="button" variant="outline" disabled={disabled||query.isFetching||page?.next_offset==null} onClick={()=>{if(page?.next_offset!=null)setOffset(page.next_offset);}}>Следующие участники</Button></div>
-    {selected&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={locked} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP (требуется отдельное разрешение)</label>}
-    {selected&&override&&<label className="block text-sm">Причина превышения<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={locked} onChange={e=>setReason(e.target.value)}/></label>}
+    {selected&&canOverride!==false&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={locked} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP (требуется отдельное разрешение)</label>}
+    {selected&&useOverride&&<label className="block text-sm">Причина превышения<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={locked} onChange={e=>setReason(e.target.value)}/></label>}
     {page?.revision!==revision&&<p role="alert" className="text-sm">Карточка устарела. Обновите заявку.</p>}
-    <Button type="submit" disabled={locked||!valid||selected===(current??"")||!!selected&&override&&!reason.trim()}>Сохранить ответственного</Button>
+    <Button type="submit" disabled={locked||!valid||selected===(current??"")||!!selected&&useOverride&&!reason.trim()}>Сохранить ответственного</Button>
    </form>)}
  </section>;
 }
