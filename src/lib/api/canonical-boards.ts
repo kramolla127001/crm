@@ -30,8 +30,12 @@ export function moveBoardColumn(columns: BoardColumnConfig[], id: string, delta:
   const index = columns.findIndex(c => c.id === id);
   const target = index + delta;
   if (index < 0 || target < 0 || target >= columns.length) return columns;
+  const current = columns[index];
+  const adjacent = columns[target];
+  if (!current || !adjacent) return columns;
   const result = [...columns];
-  [result[index], result[target]] = [result[target], result[index]];
+  result[index] = adjacent;
+  result[target] = current;
   return result;
 }
 
