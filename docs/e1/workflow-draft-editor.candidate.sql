@@ -173,7 +173,9 @@ BEGIN
  IF jsonb_array_length(v_items)>p_limit THEN
   v_items:=v_items-p_limit; v_next:=p_offset+p_limit;
  END IF;
- RETURN jsonb_build_object('configuration_revision',v_revision::text,'items',v_items,'next_offset',v_next);
+ RETURN jsonb_build_object('configuration_revision',v_revision::text,'items',v_items,'next_offset',v_next,
+ 'eligible_roles',coalesce((SELECT jsonb_agg(jsonb_build_object('slug',r.slug,'name',r.name) ORDER BY r.name,r.slug)
+ FROM public.app_roles r WHERE r.active AND NOT r.is_system),'[]'::jsonb));
 END;
 $f$;
 REVOKE ALL ON FUNCTION public.local_crm_process_editor_list(text,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
