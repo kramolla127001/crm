@@ -88,6 +88,11 @@ describe("Photo gallery upload and clipboard", () => {
     fireEvent.click(zone, { detail: 1 });
     expect(openPicker).not.toHaveBeenCalled();
 
+    // Starting on a nested photo cannot authorize a retargeted free-space click.
+    fireEvent.pointerDown(screen.getByText("Сохранённая фотография"));
+    fireEvent.click(zone, { detail: 1 });
+    expect(openPicker).not.toHaveBeenCalled();
+
     // Ordinary mouse/touch interaction with the zone still opens the picker.
     fireEvent.pointerDown(zone);
     fireEvent.click(zone, { detail: 1 });

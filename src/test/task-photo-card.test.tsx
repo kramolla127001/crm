@@ -342,7 +342,9 @@ describe("Selecting an existing photo version for re-review",()=>{
   const addPicker=vi.spyOn(addInput,"click").mockImplementation(()=>{});
   fireEvent.keyDown(screen.getByRole("button",{name:"Выбрать версию фото latest.png"}),
    {key:"Enter",code:"Enter"});
-  fireEvent.click(await screen.findByRole("menuitem",{name:/Выбрать версию 1/}));
+  const item=await screen.findByRole("menuitem",{name:/Выбрать версию 1/});
+  fireEvent.pointerDown(item);
+  fireEvent.click(item);
   await waitFor(()=>expect(onRestoreVersion).toHaveBeenCalledWith(old));
   // Browser click-through after Radix unmounts its portalled menu must not
   // be interpreted as a fresh click to upload a new image.
@@ -351,6 +353,11 @@ describe("Selecting an existing photo version for re-review",()=>{
   expect(onFiles).not.toHaveBeenCalled();
   expect(actions.onReplace).not.toHaveBeenCalled();
   expect(screen.getByTestId("photo-version-badge")).toHaveTextContent("v1");
+  // A subsequent deliberate gesture on real free space must still work.
+  const zone=screen.getByRole("group",{name:"Зона фотографий: Креатор"});
+  fireEvent.pointerDown(zone);
+  fireEvent.click(zone,{detail:1});
+  expect(addPicker).toHaveBeenCalledTimes(1);
  });
 
  it("lets the eye icon inspect an older version without restoring it",async()=>{
@@ -374,7 +381,7 @@ describe("Selecting an existing photo version for re-review",()=>{
    isCurrentStage={false} canRestoreVersion={false}
    preview={<img src="/photo.png" alt="Превью"/>}
    profiles={new Map()} canReplace={false} canRemove={false} {...callbacks}/>);
-  fireEvent.click(screen.getByRole("button",{name:"Просмотреть версии фото latest.png"}));
+  fireEvent.keyDown(screen.getByRole("button",{name:"Просмотреть версии фото latest.png"}),{key:"Enter",code:"Enter"});
   fireEvent.click(await screen.findByRole("menuitem",{
    name:/Версия 1 файла old.png доступна только для просмотра/,
   }));
@@ -418,15 +425,20 @@ describe("Selecting an existing photo version for re-review",()=>{
    view.unmount();
   }
  });
- it("never selects an approved photo, even during rework",()=>{
+ it("never selects an approved photo, even during rework",async()=>{
   for(const [kind,status] of [["ai","rework"],["design","design_rework"]] as const){
+   const onRestoreVersion=vi.fn(async()=>{}),actions=handlers();
    const view=render(<TaskPhotoCard slot={makeSlot(kind,"approved")}
     taskStatus={status} canRestoreVersion
-    onRestoreVersion={vi.fn(async()=>{})}
+    onRestoreVersion={onRestoreVersion}
     preview={<img src="/photo.png" alt="Превью"/>} profiles={new Map()}
-    canReplace={false} canRemove={false} {...handlers()}/>);
-   expect(screen.getByTestId("photo-version-badge").tagName).toBe("SPAN");
+    canReplace={false} canRemove={false} {...actions}/>);
    expect(screen.queryByRole("button",{name:/Выбрать версию фото/})).not.toBeInTheDocument();
+   fireEvent.keyDown(screen.getByRole("button",{name:"Просмотреть версии фото latest.png"}),{key:"Enter",code:"Enter"});
+   fireEvent.click(await screen.findByRole("menuitem",{name:/Версия 1 файла old.png доступна только для просмотра/}));
+   expect(actions.onViewVersion).toHaveBeenCalledWith(old);
+   expect(onRestoreVersion).not.toHaveBeenCalled();
+   expect(screen.getByTestId("photo-version-badge")).toHaveTextContent("v2");
    view.unmount();
   }
  });
@@ -513,15 +525,20 @@ describe("Review-only compact badges and legacy reference histories",()=>{
    view.unmount();
   }
  });
- it("does not render historical reference versions within the stage",()=>{
+ it("keeps historical reference versions view-only when several versions exist",async()=>{
   const older={...v,id:"ver-old",version_number:1};
   const newer={...v,id:"ver-new",version_number:2,filename:"latest.png"};
+  const restore=vi.fn(async()=>{}),viewVersion=vi.fn();
   render(<TaskPhotoCard slot={{...slot,current:newer,versions:[older,newer],current_version_id:newer.id}}
    taskStatus="stylist" preview={<img src="/photo.png" alt="Превью"/>}
-   profiles={new Map([[editor.id,editor]])} canReplace canRemove={false} {...handlers}/>);
-  expect(screen.queryByTestId("photo-version-badge")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button",{name:"Заменить фотографию"})).not.toBeInTheDocument();
-  expect(screen.queryByText("История (2)")).not.toBeInTheDocument();
+   profiles={new Map([[editor.id,editor]])} canReplace canRemove={false} canRestoreVersion onRestoreVersion={restore} {...handlers} onViewVersion={viewVersion}/>);
+  expect(screen.queryByRole("button",{name:/Заменить фотографию/})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:/Выбрать версию фото/})).not.toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("button",{name:"Просмотреть версии фото latest.png"}),{key:"Enter",code:"Enter"});
+  fireEvent.click(await screen.findByRole("menuitem",{name:/Версия 1 файла photo.png доступна только для просмотра/}));
+  expect(viewVersion).toHaveBeenCalledWith(older);
+  expect(restore).not.toHaveBeenCalled();
+  expect(screen.getByTestId("photo-version-badge")).toHaveTextContent("v2");
  });
 });
 
@@ -561,7 +578,7 @@ describe("Done archive cards reuse live task photo design in read-only mode",()=
   render(<ArchivePhotoCard photo={nowPhoto} versions={[oldPhoto,nowPhoto]}
    taskId="task-archive" slotNumber={1} profiles={new Map()}
    onOpen={onOpen} onDownload={onDownload}/>);
-  fireEvent.click(screen.getByRole("button",{name:"Просмотреть версии фото new.webp"}));
+  fireEvent.keyDown(screen.getByRole("button",{name:"Просмотреть версии фото new.webp"}),{key:"Enter",code:"Enter"});
   const purged=await screen.findByRole("menuitem",{
    name:"Версия 1 удалена по сроку хранения",
   });
@@ -604,7 +621,7 @@ describe("Done archive cards reuse live task photo design in read-only mode",()=
      current_version_id:newer.id,versions:[old,newer]}}
     taskStatus={status} preview={<img alt="Превью" src="/new.png"/>}
     profiles={new Map()} canReplace={false} canRemove={false} {...actions}/>);
-   fireEvent.click(screen.getByRole("button",{name:"Просмотреть версии фото new.png"}));
+   fireEvent.keyDown(screen.getByRole("button",{name:"Просмотреть версии фото new.png"}),{key:"Enter",code:"Enter"});
    const row=await screen.findByRole("menuitem",{name:"Версия 1 удалена по сроку хранения"});
    expect(row).toHaveAttribute("data-disabled");
    expect(within(row).getByRole("note")).toHaveTextContent("Файл удалён по сроку хранения");

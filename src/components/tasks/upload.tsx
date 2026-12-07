@@ -14,6 +14,14 @@ import { selectPhotoUploadBatch } from "@/lib/upload-limits";
 const pasteGalleries: string[] = [];
 let activePasteGalleryId: string | null = null;
 
+/** React portals bubble through the component tree, not the physical DOM.
+ * A gallery gesture must originate on its own non-interactive surface. */
+function isFreeGallerySpace(target: EventTarget | null, zone: HTMLElement): boolean {
+  if (!(target instanceof Element) || !zone.contains(target)) return false;
+  const interactive = target.closest("article, button, a, input, label, summary, details, [role='button'], [role='menuitem']");
+  return !interactive || !zone.contains(interactive);
+}
+
 export function FileDropzone({
   onFiles,
   disabled,
@@ -198,12 +206,14 @@ export function FileDropzone({
             aria-label={"Зона фотографий: " + galleryTitle}
             tabIndex={noUpload ? undefined : 0}
             title={noUpload ? undefined : "Нажмите, перетащите изображения или используйте Ctrl+V"}
-            onPointerDownCapture={() => {
-              pointerStartedInsideGallery.current = true;
-              activate();
+            onPointerDownCapture={e => {
+              pointerStartedInsideGallery.current = isFreeGallerySpace(e.target, e.currentTarget);
+              if (e.target instanceof Node && e.currentTarget.contains(e.target)) activate();
             }}
             onPointerCancelCapture={() => { pointerStartedInsideGallery.current = false; }}
-            onFocusCapture={activate}
+            onFocusCapture={e => {
+              if (e.target instanceof Node && e.currentTarget.contains(e.target)) activate();
+            }}
             onClick={e => {
               const pointerStartedHere = pointerStartedInsideGallery.current;
               pointerStartedInsideGallery.current = false;
@@ -212,13 +222,9 @@ export function FileDropzone({
               // its portal unmounted before the browser dispatched click.
               // detail=0 also allows keyboard/assistive-technology activation.
               if (e.detail > 0 && !pointerStartedHere) return;
-              const target = e.target;
-              // Ignore interactive elements INSIDE this gallery, not the outer
-              // <details> that wraps the whole materials section in a task modal.
-              const interactive = target instanceof Element
-                ? target.closest("article, button, a, input, label, summary, details, [role='button']")
-                : null;
-              if (interactive && e.currentTarget.contains(interactive)) return;
+              // Ignore portalled menus and nested interactive elements.
+              // Outer <details> containing the gallery does not block free space.
+              if (!isFreeGallerySpace(e.target, e.currentTarget)) return;
               pickFile();
             }}
             onKeyDown={e => {
