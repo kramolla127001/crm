@@ -208,3 +208,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 
 -- Idempotent creation retires the unkeyed RPC; run last.
 \ir request-create-once.spec.sql
+
+-- Published workflow grants are mutable, graph conditions are not.
+\ir published-transition-access.spec.sql
