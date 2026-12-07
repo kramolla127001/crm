@@ -83,3 +83,10 @@ export type BoardViewSave=BoardFilters&{view_id:string|null;revision:string|null
 export const listBoardViews=(board_id:string)=>gateway<{items:SavedBoardView[]}>("crm_board_views",{board_id});
 export const saveBoardView=(board_id:string,input:BoardViewSave)=>gateway<SavedBoardView>("crm_board_view_save",{board_id,...input,name:input.name.trim(),search:input.search.trim()});
 export const archiveBoardView=(board_id:string,view_id:string,revision:string)=>gateway<{id:string;archived:boolean}>("crm_board_view_archive",{board_id,view_id,revision});
+
+export type BoardAudience={team_id:string|null;employee_id:string|null;configuration_revision:string};
+export const getBoardAudience=(board_id:string)=>gateway<BoardAudience>("crm_board_audience",{board_id});
+export const setBoardAudience=(board_id:string,input:BoardAudience)=>gateway<BoardAudience>("crm_board_audience_set",{board_id,...input});
+export const listSharedBoardViews=(board_id:string)=>gateway<{items:SavedBoardView[];can_manage:boolean}>("crm_board_shared_views",{board_id});
+export const saveSharedBoardView=(board_id:string,input:BoardViewSave)=>gateway<SavedBoardView>("crm_board_shared_view_save",{board_id,...input,name:input.name.trim(),search:input.search.trim()});
+export const archiveSharedBoardView=(board_id:string,view_id:string,revision:string)=>gateway<{id:string;archived:boolean}>("crm_board_shared_view_archive",{board_id,view_id,revision});

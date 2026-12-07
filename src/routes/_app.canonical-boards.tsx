@@ -7,6 +7,7 @@ import { useMe } from "@/hooks/use-auth";
 import { BoardEditor } from "@/components/boards/canonical-board-editor";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { RequestRow } from "@/lib/api/requests";
+import { BoardAudienceSettings } from "@/components/boards/board-audience-settings";
 import { BoardSavedViews } from "@/components/boards/board-saved-views";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
 import { listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
@@ -123,6 +124,9 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     </form>
     <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} disabled={!!moving}
       onApply={(next,fields)=>{setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+    <BoardSavedViews shared userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} disabled={!!moving}
+      onApply={(next,fields)=>{setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+    {display.data.configuration_revision!==undefined&&<BoardAudienceSettings userId={userId} boardId={boardId} disabled={!!moving} onSaved={()=>{void display.refetch();void client.invalidateQueries({queryKey:["canonical-board-list",userId]});}}/>}
     {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
