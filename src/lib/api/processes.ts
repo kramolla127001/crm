@@ -29,6 +29,12 @@ export const saveProcessDraft = (input: {
 export const publishProcessVersion = (version_id: string, configuration_revision: string) =>
   gateway<{ published: true; reload_required: true }>("crm_process_publish", { version_id, configuration_revision });
 
+export const saveTransitionAccess = (version_id:string, configuration_revision:string,
+ edge:Pick<ProcessTransition,"from_stage_id"|"to_stage_id">, allowed_roles:string[]) =>
+  gateway<{saved:true;reload_required:true}>("crm_transition_access_set",{
+    version_id,configuration_revision,from_stage_id:edge.from_stage_id,to_stage_id:edge.to_stage_id,allowed_roles,
+  });
+
 export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGraph {
   return {
     stages: graph.stages.filter(stage => stage.id !== id),
