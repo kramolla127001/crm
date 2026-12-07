@@ -54,7 +54,7 @@ BEGIN
  SET LOCAL ROLE service_role;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'requests.wip_override',ARRAY['created'],ARRAY[]::uuid[]);rev:=rev+1;
  BEGIN
- PERFORM public.local_crm_request_create_once_override('published-access-staff',k2,pr,NULL,NULL,'WIP second','',' ');RAISE EXCEPTION 'Empty override reason';
+ PERFORM public.local_crm_request_create_once_override('published-access-staff',k2,pr,NULL,NULL,'WIP second','',chr(9)||chr(10));RAISE EXCEPTION 'Empty override reason';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  q2:=(public.local_crm_request_create_once_override('published-access-staff',k2,pr,NULL,NULL,'WIP second','','Approved urgent intake')->>'id')::uuid;
  IF public.local_crm_request_create_once_override('published-access-staff',k2,pr,NULL,NULL,'WIP second','','Approved urgent intake')->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Override replay failed'; END IF;
@@ -110,3 +110,45 @@ BEGIN
  PERFORM public.local_crm_publish_process('fixture-token-3',rev,ver);rev:=rev+1;
  PERFORM public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Race capacity','global',NULL,NULL,1,true,ARRAY[s]);
 END $race$;
+
+-- Fixed department/team buckets overlap without constraining unrelated units.
+DO $scopes$
+DECLARE rev bigint; staff uuid; role_id text; v jsonb; pr uuid; ver uuid;
+ s uuid:=gen_random_uuid(); e uuid:=gen_random_uuid(); dep_a uuid; dep_b uuid; team_a1 uuid; team_a2 uuid; team_b uuid;
+ denied_key uuid:=gen_random_uuid();
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ staff:=private.local_actor('published-access-staff');
+ SELECT role INTO STRICT role_id FROM public.profiles WHERE id=staff;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'department',NULL,NULL,'WIP scope department A');dep_a:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'department',NULL,NULL,'WIP scope department B');dep_b:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'team',NULL,dep_a,'WIP scope team A1');team_a1:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'team',NULL,dep_a,'WIP scope team A2');team_a2:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'team',NULL,dep_b,'WIP scope team B');team_b:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_process_draft_save('fixture-token-3',rev,NULL,NULL,'WIP scoped fixture process',
+ jsonb_build_object('stages',jsonb_build_array(
+ jsonb_build_object('id',s,'name','Start','is_initial',true,'is_terminal',false),
+ jsonb_build_object('id',e,'name','Done','is_initial',false,'is_terminal',true)),
+ 'transitions',jsonb_build_array(jsonb_build_object('from_stage_id',s,'to_stage_id',e,'require_description',false,'require_participant',false,'require_confirmation',false,'allowed_roles',jsonb_build_array(role_id)))));
+ pr:=(v->>'process_id')::uuid;ver:=(v->>'version_id')::uuid;rev:=rev+1;
+ PERFORM public.local_crm_publish_process('fixture-token-3',rev,ver);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'tasks.create',ARRAY['all'],ARRAY[]::uuid[]);rev:=rev+1;
+ PERFORM public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Department A capacity','department',dep_a,NULL,2,true,ARRAY[s]);rev:=rev+1;
+ PERFORM public.local_crm_wip_rule_save('fixture-token-3',rev,NULL,pr,'Team A1 capacity','team',NULL,team_a1,1,true,ARRAY[s]);rev:=rev+1;
+ SET LOCAL ROLE service_role;
+ PERFORM public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,dep_a,team_a1,'A1 first','');
+ BEGIN
+ PERFORM public.local_crm_request_create_once('published-access-staff',denied_key,pr,dep_a,team_a1,'A1 denied','');RAISE EXCEPTION 'Team capacity bypass';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Capacity limit reached' THEN RAISE; END IF; END;
+ PERFORM public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,dep_a,team_a2,'A2 first','');
+ BEGIN
+ PERFORM public.local_crm_request_create_once('published-access-staff',denied_key,pr,dep_a,team_a2,'A2 denied','');RAISE EXCEPTION 'Department capacity bypass';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Capacity limit reached' THEN RAISE; END IF; END;
+ PERFORM public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,dep_b,team_b,'B first','');
+ PERFORM public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Unassigned first','');
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'tasks.create',ARRAY['created'],ARRAY[]::uuid[]);
+ RESET ROLE;
+ IF (SELECT count(*) FROM private.crm_requests WHERE process_id=pr)<>4 OR EXISTS(SELECT 1 FROM private.crm_request_creation_keys WHERE operation_id=denied_key)
+ THEN RAISE EXCEPTION 'Scoped capacity atomicity'; END IF;
+END $scopes$;
+SELECT 'WIP department and team scope assertions passed' AS result;
