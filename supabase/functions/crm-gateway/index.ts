@@ -204,6 +204,26 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    // E3 search and presentation; scoped rows, owner-only audited configuration.
+    if (op === "crm_board_cards_filtered" || op === "crm_board_display" || op === "crm_board_display_set") {
+      const decimal=(v:unknown)=>typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
+      const fields=["number","process_name","stage_name","terminal"];
+      if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
+      if(op==="crm_board_cards_filtered"&&(!isUuid(data.column_id)||!Number.isInteger(data.limit)||data.limit<1||data.limit>100||
+        (data.before!==null&&(!decimal(data.before)||data.before==="0"))||typeof data.search!=="string"||data.search.length>120||
+        (data.terminal!==null&&typeof data.terminal!=="boolean")))return respond({error:"Некорректный фильтр доски."},400);
+      if(op==="crm_board_display_set"&&(!decimal(data.configuration_revision)||!Array.isArray(data.card_fields)||data.card_fields.length>4||
+        !data.card_fields.every((x:unknown)=>typeof x==="string"&&fields.includes(x))||new Set(data.card_fields).size!==data.card_fields.length))
+        return respond({error:"Некорректные поля карточки."},400);
+      const common={p_token:token,p_board:data.board_id};
+      const params=op==="crm_board_cards_filtered"?{...common,p_column:data.column_id,p_limit:data.limit,p_before:data.before,p_search:data.search,p_terminal:data.terminal}:
+        op==="crm_board_display_set"?{...common,p_expected_revision:data.configuration_revision,p_fields:data.card_fields}:common;
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите доску.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте параметры доски."},422);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Фильтры и оформление ещё не подключены.",code:"E3_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E3.4: board-constrained canonical transitions; no legacy fallback.
     if (op === "crm_board_move_options" || op === "crm_board_move") {
       const decimal=(v:unknown)=>typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;

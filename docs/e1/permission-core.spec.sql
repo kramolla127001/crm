@@ -218,3 +218,4 @@ SELECT count(*) AS passed_checks FROM e1_results;
 -- E3: canonical board configuration and card projection.
 \ir ../e3/boards-core.spec.sql
 \ir ../e3/board-move.spec.sql
+\ir ../e3/board-search.spec.sql

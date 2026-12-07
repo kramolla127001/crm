@@ -1,0 +1,43 @@
+\ir board-search.candidate.sql
+DO $test$
+DECLARE board uuid; a uuid; b uuid; rev bigint; v jsonb; n text; first_page jsonb; second_page jsonb;
+BEGIN
+ SELECT id INTO STRICT board FROM private.crm_boards WHERE name='Move board';
+ SELECT id INTO STRICT a FROM private.crm_board_columns WHERE board_id=board AND name='Start';
+ SELECT id INTO STRICT b FROM private.crm_board_columns WHERE board_id=board AND name='Combined';
+ SELECT number::text INTO STRICT n FROM private.crm_requests WHERE title='Second board request';
+ SELECT revision INTO rev FROM private.e1_admin_state WHERE singleton;
+ SET LOCAL ROLE service_role;
+ v:=public.local_crm_board_cards_filtered('published-access-staff',board,b,50,null,'sEcOnD board',null);
+ IF jsonb_array_length(v->'items')<>1 OR v#>>'{items,0,title}' IS DISTINCT FROM 'Second board request' THEN RAISE EXCEPTION 'Case-insensitive search'; END IF;
+ v:=public.local_crm_board_cards_filtered('published-access-staff',board,b,50,null,n,null);
+ IF jsonb_array_length(v->'items')<>1 OR v#>>'{items,0,number}' IS DISTINCT FROM n THEN RAISE EXCEPTION 'Number search'; END IF;
+ IF public.local_crm_board_cards_filtered('published-access-staff',board,b,50,null,'%',null)->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Wildcard search'; END IF;
+ IF public.local_crm_board_cards_filtered('published-access-staff',board,a,50,null,'Hidden move fixture',null)->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Hidden request search'; END IF;
+ IF public.local_crm_board_cards_filtered('fixture-token-3',board,b,50,null,'Second board',null)->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Implicit owner visibility'; END IF;
+ v:=public.local_crm_board_cards_filtered('published-access-staff',board,b,50,null,'Second board',true);
+ IF v->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Terminal filter'; END IF;
+ v:=public.local_crm_board_cards_filtered('published-access-staff',board,b,50,null,'Second board',false);
+ IF jsonb_array_length(v->'items')<>1 THEN RAISE EXCEPTION 'Active filter'; END IF;
+ first_page:=public.local_crm_board_cards_filtered('published-access-staff',board,b,1,null,'',null);
+ second_page:=public.local_crm_board_cards_filtered('published-access-staff',board,b,1,(first_page->>'next_before')::bigint,'',null);
+ IF jsonb_array_length(first_page->'items')<>1 OR first_page->>'next_before' IS NULL OR jsonb_array_length(second_page->'items')<>1 OR first_page#>>'{items,0,id}'=second_page#>>'{items,0,id}' THEN RAISE EXCEPTION 'Filtered cursor'; END IF;
+ BEGIN PERFORM public.local_crm_board_cards_filtered('participant-target',board,b,50,null,'',null); RAISE EXCEPTION 'Unauthorized board'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_cards_filtered('published-access-staff',board,b,50,null,repeat('x',121),null); RAISE EXCEPTION 'Oversized search'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ v:=public.local_crm_board_display('published-access-staff',board);
+ IF v ? 'configuration_revision' OR v->'card_fields' IS DISTINCT FROM '["number","process_name","stage_name","terminal"]'::jsonb THEN RAISE EXCEPTION 'Viewer display'; END IF;
+ BEGIN PERFORM public.local_crm_board_display_set('published-access-staff',board,rev,ARRAY['number']); RAISE EXCEPTION 'Unauthorized display write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_display_set('fixture-token-3',board,rev-1,ARRAY['number']); RAISE EXCEPTION 'Stale display'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_display_set('fixture-token-3',board,rev,ARRAY['description']); RAISE EXCEPTION 'Sensitive display field'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_display_set('fixture-token-3',board,rev,ARRAY['number','number']); RAISE EXCEPTION 'Duplicate display field'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ v:=public.local_crm_board_display_set('fixture-token-3',board,rev,ARRAY['stage_name','number']);
+ IF v->>'configuration_revision' IS DISTINCT FROM (rev+1)::text OR v->'card_fields' IS DISTINCT FROM '["number","stage_name"]'::jsonb THEN RAISE EXCEPTION 'Display save'; END IF;
+ v:=public.local_crm_board_display_set('fixture-token-3',board,rev+1,ARRAY['number','stage_name']);
+ IF v->>'configuration_revision' IS DISTINCT FROM (rev+1)::text THEN RAISE EXCEPTION 'Display no-op'; END IF;
+ v:=public.local_crm_board_display_set('fixture-token-3',board,rev+1,ARRAY[]::text[]);
+ IF v->'card_fields' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Empty presentation'; END IF;
+ IF public.local_crm_board_display('published-access-staff',board)->'card_fields' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Persisted display'; END IF;
+ RESET ROLE;
+ IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('local_crm_board_cards_filtered','local_crm_board_display','local_crm_board_display_set') AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR NOT has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'Display/search ACL'; END IF;
+END $test$;
+SELECT 'canonical board search/display assertions passed' AS result;
