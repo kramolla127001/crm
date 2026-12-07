@@ -204,6 +204,33 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    // E3 board configuration and card reads. No board-based grant of request access.
+    if (op === "crm_board_list" || op === "crm_board_get" || op === "crm_board_save" || op === "crm_board_cards") {
+      const decimal=(v:unknown)=>typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
+      if(op==="crm_board_save"){
+        if(!decimal(data.configuration_revision) || (data.board_id!==null && !isUuid(data.board_id)) ||
+          typeof data.name!=="string" || data.name.trim().length<1 || data.name.trim().length>120 ||
+          typeof data.active!=="boolean" || !Array.isArray(data.columns) || data.columns.length<1 || data.columns.length>24 ||
+          JSON.stringify(data.columns).length>262144 || !Array.isArray(data.allowed_roles) || data.allowed_roles.length>256 ||
+          !data.allowed_roles.every((x:unknown)=>typeof x==="string" && /^[a-z][a-z0-9_]{2,39}$/.test(x)))
+          return respond({error:"Некорректная конфигурация доски."},400);
+      }else if(op!=="crm_board_list" && !isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
+      if(op==="crm_board_list" || op==="crm_board_cards"){
+        if(!Number.isInteger(data.limit)||data.limit<1||data.limit>100 ||
+         (op==="crm_board_list" && (!Number.isInteger(data.offset)||data.offset<0||data.offset>1000000)) ||
+         (op==="crm_board_cards" && (!isUuid(data.column_id)||(data.before!==null&&(!decimal(data.before)||data.before==="0")))))
+          return respond({error:"Некорректная страница доски."},400);
+      }
+      const params=op==="crm_board_save"?{p_token:token,p_expected_revision:data.configuration_revision,p_board:data.board_id,p_name:data.name,p_active:data.active,p_columns:data.columns,p_roles:data.allowed_roles}:
+        op==="crm_board_list"?{p_token:token,p_limit:data.limit,p_offset:data.offset}:
+        op==="crm_board_get"?{p_token:token,p_board:data.board_id}:
+        {p_token:token,p_board:data.board_id,p_column:data.column_id,p_limit:data.limit,p_before:data.before};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите доску.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="23505"||error?.code==="22023"||error?.code==="22P02")return respond({error:"Проверьте колонки, привязки этапов и роли. Этап не может входить в две колонки одной доски.",code:"INVALID_BOARD_CONFIG"},422);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Универсальные доски ещё не подключены.",code:"E3_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_request_participants" || op === "crm_request_participant_set" || op === "crm_request_history") {
       const decimal = (v:unknown) => typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
       if (!isUuid(data.request_id)) return respond({error:"Некорректная заявка."},400);
