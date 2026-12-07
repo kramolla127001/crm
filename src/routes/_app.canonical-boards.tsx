@@ -146,7 +146,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
-      title={moving.card.title} target={moving.target} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
+      title={moving.card.title} target={moving.target} wipEnabled={!!wip.data&&!wip.isError} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
     <div className="flex items-start gap-3 overflow-x-auto pb-3">
       {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
         disabled={!!moving||!board.data.active}
