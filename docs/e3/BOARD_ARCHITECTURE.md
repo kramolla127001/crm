@@ -42,3 +42,12 @@ Preview migration 20261207022051_crm_canonical_board_search_display adds private
 A view records a name, search, terminal filter, optional allowed card-field override, active flag, revision and updated timestamp. NULL override inherits the board configuration dynamically; an empty array shows the mandatory title only. Active names are unique case-insensitively per board and user; 20 active views maximum. The write path serializes quota checks under the board row lock and takes the shared administrative lock to preserve access-revocation semantics. Updates and archives use expected revision; an unchanged save preserves revision. Archive is logical, not physical deletion. The client reloads after writes and blocks repeat writes when the outcome is uncertain.
 
 Preview migration 20261207022606_crm_canonical_board_personal_views and gateway v18 applied after isolated SQL and rollback-only DDL/ACL checks. No request or role changes. Personal views are not shared/team boards or shared templates; automatic default selection and archive restoration are not in this slice. UI is committed to work/e0-stabilization, not verified in deployed browser.
+
+
+## E3.5 — Board audience and shared templates
+
+Board audience narrows existing role-granted access to an active team within an active department (active membership required) or a specific employee. No audience means the existing role-only behavior; membership alone grants nothing. Protected owner retains configuration access, not implicit access to requests. The shared visibility predicate is reused by board listing, cards, moves and saved views. Audience edits use the owner configuration revision and audit.
+
+Shared templates are separate from personal views, scoped to a board, editable only by the protected owner, and readable only while the board is visible. Maximum 20 active templates; names unique case-insensitively per board; optimistic per-template revision, soft archive, allowlisted fields, no automatic promotion of private views. Configuration mutations are serialized and audited.
+
+Preview migration 20261207111909_crm_canonical_board_audience_shared_views applied after isolated SQL and rollback-only DDL/ACL rehearsal; gateway v19 selectively deployed, onboarding excluded. Run 47736582898: build/typecheck/lint/SQL passed, 3 team UI tests passed, 940/981 total Vitest (41 existing failures). Zero new business data/grants. Browser/HTTP acceptance outstanding. Next: WIP transactional semantics, including non-board transitions and overlapping mappings.
