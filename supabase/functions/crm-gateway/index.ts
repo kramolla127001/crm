@@ -204,6 +204,19 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_process_editor_list") {
+      const limit = data.limit;
+      const offset = data.offset;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
+        !Number.isInteger(offset) || offset < 0 || offset > 1000000)
+        return respond({error:"Некорректная страница процессов"},400);
+      const {data:result,error}=await admin.rpc("local_crm_process_editor_list",{
+        p_token:token,p_limit:limit,p_offset:offset,
+      });
+      if (error?.code === "PGRST202" || error?.code === "42883")
+        return respond({error:"Конструктор процессов ещё не подключён",code:"E2_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "crm_process_editor_get" || op === "crm_process_draft_save" || op === "crm_process_publish") {
       const rpcName = op === "crm_process_editor_get" ? "local_crm_process_editor_get" :
         op === "crm_process_draft_save" ? "local_crm_process_draft_save" : "local_crm_publish_process";
