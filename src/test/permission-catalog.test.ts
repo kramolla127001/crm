@@ -13,9 +13,9 @@ const enabled: EffectivePermissionContext = {
 };
 
 describe("Transitional permission registry", () => {
-  it("preserves the 79 existing keys and four catalog capabilities without duplicates", () => {
+  it("preserves the 79 existing keys, four catalog capabilities and universal transition without duplicates", () => {
     const keys = PERMISSION_CATALOG.map(item => item.key);
-    expect(keys).toHaveLength(83);
+    expect(keys).toHaveLength(84);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual([...keys].sort());
     for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete"]) {
