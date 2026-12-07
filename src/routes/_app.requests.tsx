@@ -8,8 +8,9 @@ import { useMe } from "@/hooks/use-auth";
 import { RequestHandoff } from "@/components/requests/request-handoff";
 import { StageResponsibility } from "@/components/requests/stage-responsibility";
 import { RequestActivity } from "@/components/requests/request-activity";
-import { prepareCreateAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
-import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,setParticipant,setStageResponsible,handoffRequest,
+import { LocalApiError } from "@/lib/local-client";
+import { prepareCreateAttempt,prepareCreateOverrideAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
+import { listRequests,listCreationOptions,getRequest,createRequest,createRequestOverride,editRequestDescription,transitionRequest,setParticipant,setStageResponsible,handoffRequest,
  optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
 export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
@@ -73,9 +74,14 @@ function Workspace({userId}:{userId:string}){
     catch(e){setError(e instanceof Error?e.message:"Не удалось сбросить ключ.");}
    }}>Сбросить незавершённую отправку</Button>
    {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
-    <CreateEditor key={offset} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description)=>void mutate(async()=>{
-     const operationId=await prepareCreateAttempt(window.sessionStorage,userId,option,title,description);
-     const created=await createRequest(option,title,description,operationId);
+    <CreateEditor key={offset} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description,reason)=>void mutate(async()=>{
+     const operationId=reason===null?await prepareCreateAttempt(window.sessionStorage,userId,option,title,description):await prepareCreateOverrideAttempt(window.sessionStorage,userId,option,title,description,reason);
+     const created=await (reason===null?createRequest(option,title,description,operationId):createRequestOverride(option,title,description,operationId,reason)).catch(e=>{
+       // Exact server capacity rejection guarantees transaction rollback;
+       // only then may a new payload use a different key without manual discard.
+       if(e instanceof LocalApiError&&e.status===409&&e.code==="CRM_WIP_LIMIT")completeCreateAttempt(window.sessionStorage,userId,operationId);
+       throw e;
+     });
      completeCreateAttempt(window.sessionStorage,userId,operationId);
      setCreating(false);setCursors([null]);setNotice((created.replayed?"Найдена ранее созданная заявка № ":"Создана заявка № ")+created.number+".");setSelected(created.id);
     })}/>
@@ -106,17 +112,21 @@ function Workspace({userId}:{userId:string}){
   </section>}
  </div>;
 }
-function CreateEditor({options,disabled,onCreate}:{options:CreateOption[];disabled:boolean;onCreate:(o:CreateOption,t:string,d:string)=>void}){
+function CreateEditor({options,disabled,onCreate}:{options:CreateOption[];disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,r:string|null)=>void}){
  const [chosen,setChosen]=useState("");
  const [title,setTitle]=useState("");
  const [description,setDescription]=useState("");
+ const [override,setOverride]=useState(false);
+ const [reason,setReason]=useState("");
  const option=options.find(o=>optionKey(o)===chosen);
  if(!options.length)return <p className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужен опубликованный процесс и разрешение на создание заявки в соответствующей области.</p>;
- return <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&option&&title.trim())onCreate(option,title.trim(),description);}}>
+ return <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&option&&title.trim()&&(!override||reason.trim()))onCreate(option,title.trim(),description,override?reason.trim():null);}}>
   <label className="block text-sm">Процесс и организационная область<select className="mt-1 block w-full rounded-md border bg-background p-2" value={chosen} disabled={disabled} onChange={e=>setChosen(e.target.value)}><option value="">Выберите процесс</option>{options.map(o=><option key={optionKey(o)} value={optionKey(o)}>{optionLabel(o)}</option>)}</select></label>
   <label className="block text-sm">Название<Input className="mt-1" value={title} onChange={e=>setTitle(e.target.value)} maxLength={200} disabled={disabled}/></label>
   <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled} onChange={e=>setDescription(e.target.value)}/></label>
-  <Button type="submit" disabled={disabled||!option||!title.trim()}>Создать заявку</Button>
+  <label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={disabled} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP при создании (требуется отдельное разрешение)</label>
+  {override&&<label className="block text-sm">Причина превышения при создании<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={disabled} onChange={e=>setReason(e.target.value)}/></label>}
+  <Button type="submit" disabled={disabled||!option||!title.trim()||(override&&!reason.trim())}>Создать заявку</Button>
  </form>;
 }
 function RequestEditor({value,disabled,onSave,onTransition}:{value:RequestDetail;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void}){
