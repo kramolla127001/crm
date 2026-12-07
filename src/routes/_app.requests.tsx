@@ -1,0 +1,116 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState,useRef } from "react";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader,LoadingState,ErrorState } from "@/components/common";
+import { useMe } from "@/hooks/use-auth";
+import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,
+ optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
+
+export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
+function RequestsPage(){
+ const me=useMe();
+ return <Workspace key={me.id} userId={me.id}/>;
+}
+function Workspace({userId}:{userId:string}){
+ const client=useQueryClient();
+ const [cursors,setCursors]=useState<(string|null)[]>([null]);
+ const before=cursors[cursors.length-1]??null;
+ const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),retry:false,staleTime:0});
+ const [selected,setSelected]=useState<string|null>(null);
+ const [creating,setCreating]=useState(false);
+ const [offset,setOffset]=useState(0);
+ const options=useQuery({queryKey:["canonical-create-options",userId,offset],queryFn:()=>listCreationOptions(offset),enabled:creating,retry:false,staleTime:0});
+ const detail=useQuery({queryKey:["canonical-request-detail",userId,selected],queryFn:()=>getRequest(selected!),enabled:!!selected,retry:false,staleTime:0});
+ const [busy,setBusy]=useState(false);
+ const [reload,setReload]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const running=useRef(false);
+ async function mutate(fn:()=>Promise<void>){
+  if(running.current||reload)return;
+  running.current=true;setBusy(true);setError("");setNotice("");
+  try{await fn();await client.invalidateQueries({queryKey:["canonical-requests",userId]});
+   await client.invalidateQueries({queryKey:["canonical-request-detail",userId]});
+   await client.invalidateQueries({queryKey:["canonical-create-options",userId]});
+  }catch(e){setError(e instanceof Error?e.message:"Не удалось выполнить операцию");setReload(true);}
+  finally{running.current=false;setBusy(false);}
+ }
+ async function refresh(){
+  if(running.current)return;running.current=true;setBusy(true);setNotice("");setError("");
+  try{
+   const results=await Promise.all([list.refetch(),...(selected?[detail.refetch()]:[]),...(creating?[options.refetch()]:[])]);
+   if(results.some(v=>v.isError)){setError("Не удалось обновить данные.");return;}
+   setReload(false);
+  }finally{running.current=false;setBusy(false);}
+ }
+ const disabled=busy||reload;
+ return <div className="space-y-5">
+  <PageHeader title="Универсальные заявки"/>
+  <p className="text-sm text-muted-foreground">Заявки по опубликованным бизнес-процессам. Список и действия определяются серверными разрешениями.</p>
+  {error&&<p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
+  {notice&&<p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
+  {reload&&<div className="space-y-2 rounded-md border p-3 text-sm"><p>Перед повторной записью обновите данные. Если ошибка произошла при создании, проверьте список: заявка могла сохраниться.</p><Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить</Button></div>}
+  <div className="flex flex-wrap gap-2">
+   <Button disabled={disabled||creating} onClick={()=>{setCreating(true);setSelected(null);setOffset(0);setNotice("");}}>Создать заявку</Button>
+   <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить список</Button>
+  </div>
+  {creating&&<section className="space-y-3 rounded-lg border bg-card p-4">
+   <div className="flex items-center justify-between"><h2 className="font-semibold">Новая заявка</h2><Button variant="outline" disabled={busy} onClick={()=>setCreating(false)}>Закрыть</Button></div>
+   {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
+    <CreateEditor key={offset} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description)=>void mutate(async()=>{
+     const created=await createRequest(option,title,description);
+     setCreating(false);setCursors([null]);setNotice("Создана заявка № "+created.number+".");setSelected(created.id);
+    })}/>
+    <div className="flex gap-2"><Button variant="outline" disabled={disabled||offset===0||options.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Назад</Button>
+     <Button variant="outline" disabled={disabled||options.data.next_offset===null||options.isFetching} onClick={()=>{if(options.data?.next_offset!=null)setOffset(options.data.next_offset);}}>Далее</Button></div>
+   </>}
+  </section>}
+  {list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+   <h2 className="font-semibold">Доступные заявки</h2>
+   {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
+    <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
+    <tbody>{list.data.items.map(row=><tr key={row.id} className="border-b last:border-0"><td className="p-2">{row.number}</td><td className="p-2">{row.title}</td><td className="p-2">{row.process_name}</td><td className="p-2">{row.stage_name}</td><td className="p-2"><Button size="sm" variant="outline" disabled={busy} onClick={()=>{setSelected(row.id);setCreating(false);}}>Открыть</Button></td></tr>)}</tbody>
+   </table></div>}
+   <div className="flex gap-2"><Button variant="outline" disabled={busy||cursors.length===1||list.isFetching} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button>
+    <Button variant="outline" disabled={busy||list.data.next_before===null||list.isFetching} onClick={()=>{const next=list.data?.next_before;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div>
+  </section>}
+  {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
+   <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
+   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} disabled={disabled||detail.isFetching}
+    onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
+    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}/>}
+  </section>}
+ </div>;
+}
+function CreateEditor({options,disabled,onCreate}:{options:CreateOption[];disabled:boolean;onCreate:(o:CreateOption,t:string,d:string)=>void}){
+ const [chosen,setChosen]=useState("");
+ const [title,setTitle]=useState("");
+ const [description,setDescription]=useState("");
+ const option=options.find(o=>optionKey(o)===chosen);
+ if(!options.length)return <p className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужен опубликованный процесс и разрешение на создание заявки в соответствующей области.</p>;
+ return <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&option&&title.trim())onCreate(option,title.trim(),description);}}>
+  <label className="block text-sm">Процесс и организационная область<select className="mt-1 block w-full rounded-md border bg-background p-2" value={chosen} disabled={disabled} onChange={e=>setChosen(e.target.value)}><option value="">Выберите процесс</option>{options.map(o=><option key={optionKey(o)} value={optionKey(o)}>{optionLabel(o)}</option>)}</select></label>
+  <label className="block text-sm">Название<Input className="mt-1" value={title} onChange={e=>setTitle(e.target.value)} maxLength={200} disabled={disabled}/></label>
+  <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled} onChange={e=>setDescription(e.target.value)}/></label>
+  <Button type="submit" disabled={disabled||!option||!title.trim()}>Создать заявку</Button>
+ </form>;
+}
+function RequestEditor({value,disabled,onSave,onTransition}:{value:RequestDetail;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void}){
+ const [description,setDescription]=useState(value.description);
+ const dirty=description!==value.description;
+ return <div className="space-y-3">
+  <h3 className="font-semibold">№ {value.number} · {value.title}</h3>
+  <p className="text-sm text-muted-foreground">{value.process_name} / {value.stage_name}{value.terminal?" (завершена)":""}</p>
+  <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled||!value.can_edit_description} onChange={e=>setDescription(e.target.value)}/></label>
+  {value.can_edit_description&&<Button variant="outline" disabled={disabled||!dirty} onClick={()=>onSave(description)}>Сохранить описание</Button>}
+  <h4 className="text-sm font-medium">Доступные переходы</h4>
+  {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните описание.</p>}
+  {!value.transitions.length&&<p className="text-sm text-muted-foreground">Нет разрешённых переходов на текущем этапе.</p>}
+  <div className="flex flex-wrap gap-2">{value.transitions.map(t=><div key={t.to_stage_id} className="space-y-1">
+   <Button variant="outline" disabled={disabled||dirty||!!t.blocked_reason} onClick={()=>{if(t.require_confirmation&&!window.confirm("Выполнить переход: "+t.name+"?"))return;onTransition(t.to_stage_id,t.require_confirmation);}}>{t.name}</Button>
+   {t.blocked_reason&&<p className="text-xs text-muted-foreground">{blockedReason(t.blocked_reason)}</p>}
+  </div>)}</div>
+ </div>;
+}
