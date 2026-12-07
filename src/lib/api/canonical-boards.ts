@@ -58,3 +58,11 @@ export function boardSaveProblems(input: BoardSave, eligibleRoles: readonly stri
   if (input.configuration_revision !== currentRevision) issues.push("Конфигурация изменилась. Откройте редактор заново.");
   return issues;
 }
+
+export type BoardMoveSource = { board_id:string; request_id:string; source_column_id:string; revision:string };
+export type BoardMoveChoice = import("./requests").TransitionChoice & {column_id:string;column_name:string};
+export type BoardMoveOptions = {request_id:string;source_column_id:string;revision:string;choices:BoardMoveChoice[]};
+export type BoardMoveCommand = BoardMoveSource & {target_column_id:string;to_stage_id:string;confirmed:boolean};
+export const getBoardMoveOptions=(input:BoardMoveSource)=>gateway<BoardMoveOptions>("crm_board_move_options",input);
+export const moveBoardCard=(input:BoardMoveCommand)=>gateway<{id:string;revision:string;stage_id:string}>("crm_board_move",input);
+export const boardMoveChoices=(options:BoardMoveOptions,target:string|null)=>options.choices.filter(c=>target===null||c.column_id===target);
