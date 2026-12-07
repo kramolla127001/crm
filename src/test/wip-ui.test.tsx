@@ -80,7 +80,7 @@ describe("WIP user interfaces",()=>{
   expect(mock).not.toHaveBeenCalled();
  });
  it("paginates request-local audit including creation revision zero",async()=>{
-  mock.mockImplementation(async(_op,data)=>data?.before==="1"?{items:[{revision:"0",actor_name:"Manager",reason:"Initial intake",created_at:"2026-12-07T10:00:00Z",action:"request.created"}],next_before:null} as never:{items:[{revision:"1",actor_name:"Manager",reason:"Urgent work",created_at:"2026-12-07T10:00:00Z",action:"request.transitioned"}],next_before:"1"} as never);
+  mock.mockImplementation(async(_op,data)=>data?.["before"]==="1"?{items:[{revision:"0",actor_name:"Manager",reason:"Initial intake",created_at:"2026-12-07T10:00:00Z",action:"request.created"}],next_before:null} as never:{items:[{revision:"1",actor_name:"Manager",reason:"Urgent work",created_at:"2026-12-07T10:00:00Z",action:"request.transitioned"}],next_before:"1"} as never);
   setup(<RequestWipAudit userId="viewer" requestId="q" revision={revision}/>);
   expect(await screen.findByText("Urgent work",{exact:false})).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Далее"}));
