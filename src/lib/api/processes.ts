@@ -1,0 +1,82 @@
+import { gateway } from "../local-client";
+
+export type ProcessStage = { id: string; name: string; is_initial: boolean; is_terminal: boolean };
+export type ProcessTransition = {
+  from_stage_id: string; to_stage_id: string;
+  require_description: boolean; require_participant: boolean; require_confirmation: boolean;
+  allowed_roles: string[];
+};
+export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[] };
+export type ProcessVersion = {
+  process_id: string; version_id: string; version_no: number; name: string; published: boolean;
+};
+export type ProcessSnapshot = ProcessVersion & ProcessGraph & { graph_valid: boolean; configuration_revision: string };
+export type EditorRole = { slug: string; name: string };
+export type ProcessPage = {
+  configuration_revision: string; items: (ProcessVersion & { active: boolean })[];
+  next_offset: number | null; eligible_roles: EditorRole[];
+};
+export const listProcessVersions = (offset = 0) =>
+  gateway<ProcessPage>("crm_process_editor_list", { limit: 50, offset });
+export const getProcessVersion = (version_id: string) =>
+  gateway<ProcessSnapshot>("crm_process_editor_get", { version_id });
+export const saveProcessDraft = (input: {
+  configuration_revision: string; process_id: string | null; version_id: string | null;
+  name: string | null; graph: ProcessGraph;
+}) => gateway<ProcessSnapshot>("crm_process_draft_save", input);
+export const publishProcessVersion = (version_id: string, configuration_revision: string) =>
+  gateway<{ published: true; reload_required: true }>("crm_process_publish", { version_id, configuration_revision });
+
+export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGraph {
+  return {
+    stages: graph.stages.filter(stage => stage.id !== id),
+    transitions: graph.transitions.filter(edge => edge.from_stage_id !== id && edge.to_stage_id !== id),
+  };
+}
+export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () => crypto.randomUUID()): ProcessGraph {
+  const ids = new Map(graph.stages.map(stage => [stage.id, newId()]));
+  return {
+    stages: graph.stages.map(stage => ({ ...stage, id: ids.get(stage.id)! })),
+    transitions: graph.transitions.map(edge => ({
+      ...edge, from_stage_id: ids.get(edge.from_stage_id)!, to_stage_id: ids.get(edge.to_stage_id)!,
+      allowed_roles: [...edge.allowed_roles],
+    })),
+  };
+}
+/** Advisory client validation only. Server always revalidates on publication. */
+export function graphProblems(graph: ProcessGraph): string[] {
+  const { stages, transitions } = graph;
+  const problems: string[] = [];
+  if (stages.length < 2 || stages.length > 32) problems.push("Необходимо от 2 до 32 этапов.");
+  const initial = stages.filter(s => s.is_initial);
+  const terminal = stages.filter(s => s.is_terminal);
+  if (initial.length !== 1) problems.push("Выберите ровно один начальный этап.");
+  if (!terminal.length) problems.push("Добавьте завершающий этап.");
+  const ids = new Set(stages.map(s => s.id));
+  const terminalIds = new Set(terminal.map(s => s.id));
+  const edgeKeys = new Set(transitions.map(e => e.from_stage_id + ":" + e.to_stage_id));
+  if (ids.size !== stages.length || edgeKeys.size !== transitions.length ||
+    stages.some(s => !s.name.trim() || s.name.trim().length > 120 || (s.is_initial && s.is_terminal)) ||
+    transitions.some(e => !ids.has(e.from_stage_id) || !ids.has(e.to_stage_id) ||
+      e.from_stage_id === e.to_stage_id || terminalIds.has(e.from_stage_id))) {
+    problems.push("Проверьте названия этапов и связи: дубликаты, петли и выход из конечного этапа недопустимы.");
+  }
+  function visit(seeds: string[], reverse: boolean) {
+    const seen = new Set(seeds);
+    const queue = [...seeds];
+    for (let i = 0; i < queue.length; i++) {
+      const current = queue[i];
+      for (const edge of transitions) {
+        const from = reverse ? edge.to_stage_id : edge.from_stage_id;
+        const to = reverse ? edge.from_stage_id : edge.to_stage_id;
+        if (from === current && !seen.has(to)) { seen.add(to); queue.push(to); }
+      }
+    }
+    return seen;
+  }
+  const reachable = visit(initial.map(s => s.id), false);
+  const finishable = visit(terminal.map(s => s.id), true);
+  if (stages.some(s => !reachable.has(s.id))) problems.push("Не все этапы достижимы от начала.");
+  if (stages.some(s => !finishable.has(s.id))) problems.push("Не из всех этапов можно завершить процесс.");
+  return problems;
+}
