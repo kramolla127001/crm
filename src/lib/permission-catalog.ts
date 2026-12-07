@@ -47,6 +47,7 @@ export const PERMISSION_CATALOG = [
   {"key":"logs.view","label":"Просматривать логи заявки","group":"Обсуждения и история"},
   {"key":"profile.change_password","label":"Менять свой пароль","group":"Личный кабинет"},
   {"key":"profile.edit_self","label":"Редактировать свои данные: ФИО и Telegram","group":"Личный кабинет"},
+  {"key":"requests.transition","label":"Выполнять переходы заявок","group":"Заявки"},
   {"key":"review.view","label":"Просматривать замечания к материалам","group":"Обсуждения и история"},
   {"key":"security.unlock_accounts","label":"Снимать блокировку входа сотрудника","group":"Безопасность"},
   {"key":"staff.view","label":"Просматривать сотрудников","group":"Управление"},
