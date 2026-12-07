@@ -93,6 +93,9 @@ BEGIN
  v:=public.local_crm_process_editor_list('fixture-token-3',1,0);
  IF jsonb_array_length(v->'items') IS DISTINCT FROM 1 OR v->>'next_offset' IS DISTINCT FROM '1'
  OR v->>'configuration_revision' IS DISTINCT FROM rev::text THEN RAISE EXCEPTION 'list page'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'eligible_roles') x WHERE x->>'slug'='custom_a')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(v->'eligible_roles') x WHERE x->>'slug' IN ('superuser','pending','legacy_role','inactive_role'))
+ THEN RAISE EXCEPTION 'eligible role filter'; END IF;
  next_page:=public.local_crm_process_editor_list('fixture-token-3',1,1);
  IF next_page#>>'{items,0,version_id}' IS NOT DISTINCT FROM v#>>'{items,0,version_id}' THEN RAISE EXCEPTION 'duplicate page'; END IF;
  v:=public.local_crm_process_editor_list('fixture-token-3',1,1000000);
