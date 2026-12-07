@@ -221,3 +221,6 @@ SELECT count(*) AS passed_checks FROM e1_results;
 \ir ../e3/board-search.spec.sql
 \ir ../e3/board-views.spec.sql
 \ir ../e3/board-team.spec.sql
+
+-- Preliminary WIP geometry, without any enforcement or configuration.
+\ir ../e3/board-wip-projection.spec.sql
