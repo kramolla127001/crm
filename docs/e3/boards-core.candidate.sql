@@ -109,7 +109,7 @@ GRANT EXECUTE ON FUNCTION public.local_crm_board_save(text,bigint,uuid,text,bool
 CREATE FUNCTION public.local_crm_board_list(p_token text,p_limit integer,p_offset integer)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
-DECLARE v_items jsonb; v_next integer;
+DECLARE v_items jsonb; v_next integer; v_revision bigint;
 BEGIN
  IF private.local_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 1000000
@@ -117,7 +117,8 @@ BEGIN
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'name',q.name,'active',q.active) ORDER BY q.name,q.id),'[]'::jsonb) INTO v_items
  FROM (SELECT b.id,b.name,b.active FROM private.crm_boards b WHERE private.crm_board_visible(p_token,b.id) ORDER BY b.name,b.id LIMIT p_limit+1 OFFSET p_offset) q;
  IF jsonb_array_length(v_items)>p_limit THEN v_items:=v_items-p_limit;v_next:=p_offset+p_limit; END IF;
- RETURN jsonb_build_object('items',v_items,'next_offset',v_next);
+ SELECT a.revision INTO v_revision FROM private.e1_admin_state a JOIN public.profiles p ON p.id=a.owner_id AND p.role='superuser' WHERE a.singleton AND a.owner_id=private.local_actor(p_token);
+ RETURN jsonb_build_object('items',v_items,'next_offset',v_next)||CASE WHEN FOUND THEN jsonb_build_object('configuration_revision',v_revision::text) ELSE '{}'::jsonb END;
 END;
 $f$;
 REVOKE ALL ON FUNCTION public.local_crm_board_list(text,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
@@ -132,7 +133,7 @@ BEGIN
  v_actor:=private.local_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  IF NOT private.crm_board_visible(p_token,p_board) THEN RAISE EXCEPTION 'Board access denied' USING errcode='42501'; END IF;
- SELECT revision INTO v_revision FROM private.e1_admin_state WHERE singleton AND owner_id=v_actor;
+ SELECT a.revision INTO v_revision FROM private.e1_admin_state a JOIN public.profiles p ON p.id=a.owner_id AND p.role='superuser' WHERE a.singleton AND a.owner_id=v_actor;
  IF FOUND THEN RETURN private.crm_board_config(p_board)||jsonb_build_object('configuration_revision',v_revision::text); END IF;
  SELECT jsonb_build_object('id',b.id,'name',b.name,'active',b.active,'columns',
  coalesce((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name) ORDER BY c.position) FROM private.crm_board_columns c WHERE c.board_id=b.id),'[]'::jsonb))
