@@ -589,11 +589,12 @@ Deno.serve(async (req) => {
       return respond({ data: id });
     }
     if (op === "product_suggest") {
-      if (typeof data.query !== "string" || data.query.length > 100 ||
-          Array.from(data.query).some(char=>{const code=char.charCodeAt(0);return code<=31||code===127;}))
+      const query:unknown=data.query;
+      if (typeof query !== "string" || query.length > 100 ||
+          Array.from(query).some(char=>{const code=char.charCodeAt(0);return code<=31||code===127;}))
         return respond({error:"Некорректный поисковый запрос"},400);
       const {data:products,error:catalogError}=await admin.rpc("local_product_suggestions",{
-        p_token:token,p_query:data.query,
+        p_token:token,p_query:query,
       });
       if(catalogError)return safeRpcResponse(catalogError);
       return respond({data:products??[]});
