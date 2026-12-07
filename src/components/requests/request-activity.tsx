@@ -5,7 +5,7 @@ import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={currentResponsible?:string|null;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+type Props={currentResponsible?:string|null|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
 export function RequestActivity({currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
  const [tab,setTab]=useState<"participants"|"history"|null>(null);
  return <section className="space-y-3 border-t pt-4">
