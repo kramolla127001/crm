@@ -65,3 +65,15 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('local_crm_request_responsible_set','local_crm_request_handoff','local_crm_board_handoff','local_crm_wip_employee_rule_save') AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR NOT has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'Stage responsibility ACL'; END IF;
 END $test$;
 SELECT 'WIP stage responsibility and handoff assertions passed' AS result;
+
+-- Two independent assignment sessions will compete for Worker A's free slot.
+DO $race$
+DECLARE pr uuid; worker uuid; q1 uuid; q2 uuid;
+BEGIN
+ SELECT id INTO STRICT pr FROM private.e1_processes WHERE name='Stage responsibility fixture process';
+ SELECT employee_id INTO STRICT worker FROM private.crm_wip_rules WHERE process_id=pr AND name='Worker A capacity';
+ q1:=(public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Employee race A','')->>'id')::uuid;
+ q2:=(public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Employee race B','')->>'id')::uuid;
+ PERFORM public.local_crm_request_participant_set('published-access-staff',q1,0,worker,true);
+ PERFORM public.local_crm_request_participant_set('published-access-staff',q2,0,worker,true);
+END $race$;
