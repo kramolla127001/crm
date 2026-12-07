@@ -204,6 +204,37 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    if (op === "crm_org_get" || op === "crm_org_unit_save" || op === "crm_org_membership_set" || op === "crm_employee_role_set") {
+      const revision = data.configuration_revision;
+      const isRead = op === "crm_org_get";
+      const kind = data.kind;
+      const nullableUuid = (v: unknown) => v === null || isUuid(v);
+      if (!isRead && (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
+        BigInt(revision)>9223372036854775807n))
+        return respond({error:"Некорректная версия настроек."},400);
+      if (op === "crm_org_unit_save" && ((kind!=="department" && kind!=="team") ||
+        !nullableUuid(data.unit_id) || !nullableUuid(data.department_id) ||
+        typeof data.name!=="string" || data.name.trim().length<2 || data.name.trim().length>120))
+        return respond({error:"Некорректное подразделение или команда."},400);
+      if (op === "crm_org_membership_set" && ((kind!=="department" && kind!=="team") ||
+        !isUuid(data.unit_id) || !isUuid(data.user_id) || typeof data.active!=="boolean"))
+        return respond({error:"Некорректное членство сотрудника."},400);
+      if (op === "crm_employee_role_set" && (!isUuid(data.user_id) ||
+        (data.role!==null && (typeof data.role!=="string" || !/^[a-z][a-z0-9_]{2,39}$/.test(data.role)))))
+        return respond({error:"Некорректная роль сотрудника."},400);
+      const rpcName = isRead ? "local_crm_org_get" : op==="crm_org_unit_save" ? "local_crm_org_unit_save" :
+        op==="crm_org_membership_set" ? "local_crm_org_membership_set" : "local_crm_employee_role_set";
+      const params = isRead ? {p_token:token} : op==="crm_org_unit_save" ?
+        {p_token:token,p_expected_revision:revision,p_kind:kind,p_unit:data.unit_id,p_department:data.department_id,p_name:data.name} :
+        op==="crm_org_membership_set" ?
+        {p_token:token,p_expected_revision:revision,p_kind:kind,p_unit:data.unit_id,p_user:data.user_id,p_active:data.active} :
+        {p_token:token,p_expected_revision:revision,p_user:data.user_id,p_role:data.role};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if (error?.code==="40001") return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if (error?.code==="23505") return respond({error:"Такое название уже существует.",code:"DUPLICATE_UNIT"},422);
+      if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Организационная структура ещё не подключена.",code:"E5_NOT_AVAILABLE"},503);
+      return error ? safeRpcResponse(error) : respond({data:result});
+    }
     if (op === "crm_role_admin_get" || op === "crm_role_grant_set" || op === "crm_role_rename") {
       const revision = data.configuration_revision;
       const isRead = op === "crm_role_admin_get";
