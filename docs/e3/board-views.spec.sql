@@ -1,0 +1,43 @@
+\ir board-views.candidate.sql
+DO $test$
+DECLARE b uuid; other uuid; rev bigint; v jsonb; own uuid; owner_view uuid; role_id text; cols jsonb; staff uuid; i integer;
+BEGIN
+ SELECT id INTO STRICT b FROM private.crm_boards WHERE name='Move board';
+ SELECT id INTO STRICT other FROM private.crm_boards WHERE name='Other board';
+ SELECT revision INTO rev FROM private.e1_admin_state WHERE singleton;
+ staff:=private.local_actor('published-access-staff');
+ SELECT role INTO role_id FROM public.profiles WHERE id=staff;
+ SET LOCAL ROLE service_role;
+ v:=public.local_crm_board_view_save('published-access-staff',b,null,null,' Active ','  second ',false,null);
+ own:=(v->>'id')::uuid;
+ IF v->>'name' IS DISTINCT FROM 'Active' OR v->>'search' IS DISTINCT FROM 'second' OR v->'card_fields' IS DISTINCT FROM 'null'::jsonb OR v->>'revision' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'View normalization'; END IF;
+ v:=public.local_crm_board_view_save('fixture-token-3',b,null,null,'Active','owner',true,ARRAY[]::text[]);
+ owner_view:=(v->>'id')::uuid;
+ IF v->'card_fields' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Empty override'; END IF;
+ IF jsonb_array_length(public.local_crm_board_views('published-access-staff',b)->'items')<>1 OR public.local_crm_board_views('published-access-staff',b)#>>'{items,0,id}' IS DISTINCT FROM own::text THEN RAISE EXCEPTION 'Personal listing'; END IF;
+ IF public.local_crm_board_views('fixture-token-3',b)#>>'{items,0,id}' IS DISTINCT FROM owner_view::text THEN RAISE EXCEPTION 'Owner view isolation'; END IF;
+ IF public.local_crm_board_views('published-access-staff',other)->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Board isolation'; END IF;
+ BEGIN PERFORM public.local_crm_board_view_save('fixture-token-3',b,own,0,'Stolen','',null,null); RAISE EXCEPTION 'Cross-user mutation'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_view_archive('fixture-token-3',b,own,0); RAISE EXCEPTION 'Cross-user archive'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_view_save('published-access-staff',other,own,0,'Stolen','',null,null); RAISE EXCEPTION 'Cross-board mutation'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_views('participant-target',b); RAISE EXCEPTION 'Ungrant board views'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_view_save('published-access-staff',b,null,null,'active','',null,null); RAISE EXCEPTION 'Duplicate name'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_view_save('published-access-staff',b,own,0,'Active','',null,ARRAY['description']); RAISE EXCEPTION 'Invalid field'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ v:=public.local_crm_board_view_save('published-access-staff',b,own,0,'Updated','',null,ARRAY['stage_name','number']);
+ IF v->>'revision' IS DISTINCT FROM '1' OR v->'card_fields' IS DISTINCT FROM '["number","stage_name"]'::jsonb THEN RAISE EXCEPTION 'View update'; END IF;
+ BEGIN PERFORM public.local_crm_board_view_archive('published-access-staff',b,own,0); RAISE EXCEPTION 'Stale archive'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ BEGIN PERFORM public.local_crm_board_view_save('published-access-staff',b,own,0,'Stale','',null,null); RAISE EXCEPTION 'Stale save'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ FOR i IN 1..19 LOOP PERFORM public.local_crm_board_view_save('published-access-staff',b,null,null,'View '||i,'',null,null); END LOOP;
+ BEGIN PERFORM public.local_crm_board_view_save('published-access-staff',b,null,null,'Over limit','',null,null); RAISE EXCEPTION 'Quota'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM public.local_crm_board_view_archive('published-access-staff',b,own,1);
+ IF jsonb_array_length(public.local_crm_board_views('published-access-staff',b)->'items')<>19 THEN RAISE EXCEPTION 'Archive listing'; END IF;
+ PERFORM public.local_crm_board_view_save('published-access-staff',b,null,null,'Updated','',null,null);
+ cols:=public.local_crm_board_get('fixture-token-3',b)->'columns';
+ PERFORM public.local_crm_board_save('fixture-token-3',rev,b,'Move board',true,cols,ARRAY[]::text[]);
+ BEGIN PERFORM public.local_crm_board_views('published-access-staff',b); RAISE EXCEPTION 'Revoked board access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ IF (SELECT active FROM private.crm_board_views WHERE id=own) IS DISTINCT FROM false THEN RAISE EXCEPTION 'Physical deletion'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='private' AND c.relname='crm_board_views' AND (NOT c.relrowsecurity OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE'))) THEN RAISE EXCEPTION 'Views table ACL'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('local_crm_board_views','local_crm_board_view_save','local_crm_board_view_archive') AND (has_function_privilege('anon',p.oid,'EXECUTE') OR has_function_privilege('authenticated',p.oid,'EXECUTE') OR NOT has_function_privilege('service_role',p.oid,'EXECUTE'))) THEN RAISE EXCEPTION 'Views RPC ACL'; END IF;
+END $test$;
+SELECT 'canonical personal views assertions passed' AS result;

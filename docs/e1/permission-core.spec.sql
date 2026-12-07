@@ -219,3 +219,4 @@ SELECT count(*) AS passed_checks FROM e1_results;
 \ir ../e3/boards-core.spec.sql
 \ir ../e3/board-move.spec.sql
 \ir ../e3/board-search.spec.sql
+\ir ../e3/board-views.spec.sql

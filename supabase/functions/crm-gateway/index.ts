@@ -204,6 +204,27 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    // E3.5 personal saved views; owner derived from verified session.
+    if (op === "crm_board_views" || op === "crm_board_view_save" || op === "crm_board_view_archive") {
+      const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
+      const fields=["number","process_name","stage_name","terminal"];
+      if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
+      if(op==="crm_board_view_archive"&&(!isUuid(data.view_id)||!decimal(data.revision)))return respond({error:"Некорректное представление."},400);
+      if(op==="crm_board_view_save"&&(!((data.view_id===null&&data.revision===null)||(isUuid(data.view_id)&&decimal(data.revision)))||
+        typeof data.name!=="string"||!data.name.trim()||data.name.length>120||typeof data.search!=="string"||data.search.length>120||
+        (data.terminal!==null&&typeof data.terminal!=="boolean")||(data.card_fields!==null&&(!Array.isArray(data.card_fields)||data.card_fields.length>4||
+        !data.card_fields.every((x:unknown)=>typeof x==="string"&&fields.includes(x))||new Set(data.card_fields).size!==data.card_fields.length))))
+        return respond({error:"Некорректные настройки представления."},400);
+      const common={p_token:token,p_board:data.board_id};
+      const params=op==="crm_board_view_save"?{...common,p_view:data.view_id,p_revision:data.revision,p_name:data.name,p_search:data.search,p_terminal:data.terminal,p_fields:data.card_fields}:
+        op==="crm_board_view_archive"?{...common,p_view:data.view_id,p_revision:data.revision}:common;
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"VIEW_CONFLICT"},409);
+      if(error?.code==="23505")return respond({error:"Представление с таким названием уже существует.",code:"VIEW_NAME_CONFLICT"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте параметры. Допустимо до 20 активных представлений.",code:"INVALID_VIEW"},422);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Представления ещё не подключены.",code:"E3_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E3 search and presentation; scoped rows, owner-only audited configuration.
     if (op === "crm_board_cards_filtered" || op === "crm_board_display" || op === "crm_board_display_set") {
       const decimal=(v:unknown)=>typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
