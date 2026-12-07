@@ -16,6 +16,7 @@ BEGIN
  BEGIN PERFORM public.local_crm_request_wip_audit('fixture-token-3',v_request,20,NULL);RAISE EXCEPTION 'Owner audit bypass';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  v_result:=public.local_crm_request_detail('published-access-staff',v_other);
  IF v_result->>'stage_responsible_name' IS NULL OR v_result->>'stage_responsible_id' IS DISTINCT FROM v_worker::text OR v_result->>'can_view_wip_audit' IS DISTINCT FROM 'false' OR v_result->>'can_override_wip' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Responsibility detail metadata'; END IF;
+ IF v_result->>'stage_responsible_needs_review' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Eligible responsible flagged'; END IF;
  IF v_result#>>'{transitions,0,terminal}' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Terminal metadata missing'; END IF;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_override',ARRAY['created'],ARRAY[]::uuid[]);v_revision:=v_revision+1;
  BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Override implies audit access';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -43,6 +44,16 @@ BEGIN
  PERFORM public.local_crm_role_grant_set('fixture-token-3',v_revision,v_role,'requests.wip_audit_view',ARRAY[]::text[],ARRAY[]::uuid[]);
  BEGIN PERFORM public.local_crm_request_wip_audit('published-access-staff',v_request,20,NULL);RAISE EXCEPTION 'Revoked audit access';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RESET ROLE;
+ -- Simulate employee deactivation in disposable fixtures only. Do not silently
+ -- clear responsibility, alter revision or free the employee capacity bucket.
+ UPDATE public.profiles SET active=false WHERE id=v_worker;
+ SET LOCAL ROLE service_role;
+ v_result:=public.local_crm_request_detail('published-access-staff',v_other);
+ IF v_result->>'stage_responsible_needs_review' IS DISTINCT FROM 'true' OR v_result->>'stage_responsible_id' IS DISTINCT FROM v_worker::text OR v_result->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Inactive responsibility must remain visible for reassignment'; END IF;
+ BEGIN PERFORM public.local_crm_request_responsible_set('published-access-staff',v_other,2,v_worker,NULL);RAISE EXCEPTION 'Inactive employee assigned';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ UPDATE public.profiles SET active=true WHERE id=v_worker;
+ IF public.local_crm_request_detail('published-access-staff',v_other)->>'stage_responsible_needs_review' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Reactivated employee still flagged'; END IF;
  IF has_function_privilege('anon','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') OR NOT has_function_privilege('service_role','public.local_crm_request_wip_audit(text,uuid,integer,bigint)','EXECUTE') THEN RAISE EXCEPTION 'Audit ACL'; END IF;
 END $audit$;
 SELECT 'WIP scoped audit and detail metadata assertions passed' AS result;
