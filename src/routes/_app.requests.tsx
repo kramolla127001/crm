@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader,LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { RequestActivity } from "@/components/requests/request-activity";
+import { prepareCreateAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
 import { listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,setParticipant,
  optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
@@ -54,17 +55,25 @@ function Workspace({userId}:{userId:string}){
   <p className="text-sm text-muted-foreground">Заявки по опубликованным бизнес-процессам. Список и действия определяются серверными разрешениями.</p>
   {error&&<p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
   {notice&&<p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
-  {reload&&<div className="space-y-2 rounded-md border p-3 text-sm"><p>Перед повторной записью обновите данные. Если ошибка произошла при создании, проверьте список: заявка могла сохраниться.</p><Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить</Button></div>}
+  {reload&&<div className="space-y-2 rounded-md border p-3 text-sm"><p>Перед повторной записью обновите данные. Если создание прервалось, повторите отправку с теми же данными: ключ сохранён в этой вкладке.</p><Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить</Button></div>}
   <div className="flex flex-wrap gap-2">
    <Button disabled={disabled||creating} onClick={()=>{setCreating(true);setSelected(null);setOffset(0);setNotice("");}}>Создать заявку</Button>
    <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить список</Button>
   </div>
   {creating&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Новая заявка</h2><Button variant="outline" disabled={busy} onClick={()=>setCreating(false)}>Закрыть</Button></div>
+   <p className="text-sm text-muted-foreground">Повторная отправка с теми же данными не создаст дубль, пока операция не подтверждена. Ключ сохраняется в этой вкладке.</p>
+   <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{
+    if(!window.confirm("Сбросить ключ предыдущей отправки? Заявка могла уже сохраниться. Сначала проверьте список; новая отправка может создать дубль."))return;
+    try{discardCreateAttempt(window.sessionStorage,userId);setNotice("Ключ предыдущей отправки сброшен.");}
+    catch(e){setError(e instanceof Error?e.message:"Не удалось сбросить ключ.");}
+   }}>Сбросить незавершённую отправку</Button>
    {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
     <CreateEditor key={offset} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description)=>void mutate(async()=>{
-     const created=await createRequest(option,title,description);
-     setCreating(false);setCursors([null]);setNotice("Создана заявка № "+created.number+".");setSelected(created.id);
+     const operationId=await prepareCreateAttempt(window.sessionStorage,userId,option,title,description);
+     const created=await createRequest(option,title,description,operationId);
+     completeCreateAttempt(window.sessionStorage,userId,operationId);
+     setCreating(false);setCursors([null]);setNotice((created.replayed?"Найдена ранее созданная заявка № ":"Создана заявка № ")+created.number+".");setSelected(created.id);
     })}/>
     <div className="flex gap-2"><Button variant="outline" disabled={disabled||offset===0||options.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Назад</Button>
      <Button variant="outline" disabled={disabled||options.data.next_offset===null||options.isFetching} onClick={()=>{if(options.data?.next_offset!=null)setOffset(options.data.next_offset);}}>Далее</Button></div>
