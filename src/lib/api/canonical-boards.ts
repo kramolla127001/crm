@@ -24,3 +24,33 @@ export function boardProblems(columns:BoardColumnConfig[]):string[]{
  if(new Set(stages).size!==stages.length)issues.push("Один этап может находиться только в одной колонке доски.");
  return issues;
 }
+
+/** Reorder presentation columns, without changing stage membership or IDs. */
+export function moveBoardColumn(columns: BoardColumnConfig[], id: string, delta: -1 | 1): BoardColumnConfig[] {
+  const index = columns.findIndex(c => c.id === id);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= columns.length) return columns;
+  const result = [...columns];
+  [result[index], result[target]] = [result[target], result[index]];
+  return result;
+}
+
+/** Selecting a stage explicitly moves it from any other column on this board. */
+export function setBoardStage(columns: BoardColumnConfig[], columnId: string, stageId: string, selected: boolean): BoardColumnConfig[] {
+  if (!columns.some(c => c.id === columnId)) return columns;
+  return columns.map(c => {
+    if (c.id === columnId) {
+      return {...c, stage_ids: selected ? [...new Set([...c.stage_ids, stageId])] : c.stage_ids.filter(id => id !== stageId)};
+    }
+    return selected ? {...c, stage_ids: c.stage_ids.filter(id => id !== stageId)} : c;
+  });
+}
+
+export function boardSaveProblems(input: BoardSave, eligibleRoles: readonly string[], currentRevision: string): string[] {
+  const issues = boardProblems(input.columns);
+  if (!input.name.trim() || input.name.trim().length > 120) issues.push("Укажите название доски до 120 символов.");
+  if (input.allowed_roles.length > 256 || new Set(input.allowed_roles).size !== input.allowed_roles.length ||
+      input.allowed_roles.some(role => !eligibleRoles.includes(role))) issues.push("Проверьте доступные роли (не более 256).");
+  if (input.configuration_revision !== currentRevision) issues.push("Конфигурация изменилась. Откройте редактор заново.");
+  return issues;
+}

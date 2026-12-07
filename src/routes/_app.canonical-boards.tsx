@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import { BoardEditor } from "@/components/boards/canonical-board-editor";
 import { listBoards, getBoard, listBoardCards, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export const Route = createFileRoute("/_app/canonical-boards")({ component: CanonicalBoardsPage });
@@ -17,6 +18,7 @@ function Workspace({ userId }: { userId: string }) {
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [editing, setEditing] = useState<{id: string | null; revision: string} | null>(null);
   const list = useQuery({
     queryKey: ["canonical-board-list", userId, offset, refresh],
     queryFn: () => listBoards(offset),
@@ -27,6 +29,10 @@ function Workspace({ userId }: { userId: string }) {
     setSelected(null);
     setOffset(next);
   }
+
+  if (editing) return <div className="space-y-5"><PageHeader title="Универсальные доски"/><BoardEditor key={editing.id ?? "new"} userId={userId} boardId={editing.id} revision={editing.revision}
+    onClose={()=>{setEditing(null);setRefresh(v=>v+1);}}
+    onSaved={board=>{setEditing(null);setSelected(board.id);setOffset(0);setRefresh(v=>v+1);}}/></div>;
 
   return <div className="space-y-5">
     <PageHeader title="Универсальные доски"/>
@@ -50,6 +56,10 @@ function Workspace({ userId }: { userId: string }) {
             </option>)}
           </select>
         </label>
+        {list.data.configuration_revision !== undefined && <div className="flex flex-wrap gap-2">
+          <Button onClick={()=>setEditing({id:null,revision:list.data.configuration_revision!})}>Создать доску</Button>
+          {selected && list.data.items.some(b=>b.id===selected) && <Button variant="outline" onClick={()=>setEditing({id:selected,revision:list.data.configuration_revision!})}>Настройки доски</Button>}
+        </div>}
         {!list.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных досок.</p>}
         <div className="flex gap-2">
           <Button variant="outline" disabled={offset === 0} onClick={() => changePage(Math.max(0, offset - 50))}>Предыдущие доски</Button>
