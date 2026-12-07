@@ -1,18 +1,21 @@
 import { useState } from "react";
+import { RequestWipAudit } from "./request-wip-audit";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={currentResponsible?:string|null|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
-export function RequestActivity({currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
- const [tab,setTab]=useState<"participants"|"history"|null>(null);
+type Props={canViewWipAudit?:boolean|undefined;currentResponsible?:string|null|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+export function RequestActivity({canViewWipAudit,currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
+ const [tab,setTab]=useState<"participants"|"history"|"wip-audit"|null>(null);
  return <section className="space-y-3 border-t pt-4">
   <div className="flex flex-wrap gap-2">
    <Button type="button" variant={tab==="participants"?"default":"outline"} onClick={()=>setTab(tab==="participants"?null:"participants")}>Участники</Button>
    <Button type="button" variant={tab==="history"?"default":"outline"} onClick={()=>setTab(tab==="history"?null:"history")}>История</Button>
+   {canViewWipAudit===true&&<Button type="button" variant={tab==="wip-audit"?"default":"outline"} onClick={()=>setTab(tab==="wip-audit"?null:"wip-audit")}>Превышения WIP</Button>}
   </div>
+  {canViewWipAudit===true&&tab==="wip-audit"&&<RequestWipAudit key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
   {tab==="participants"&&<Participants currentResponsible={currentResponsible} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
   {tab==="history"&&<History key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
  </section>;
