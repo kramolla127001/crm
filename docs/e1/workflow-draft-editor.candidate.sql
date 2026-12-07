@@ -151,4 +151,31 @@ END;
 $f$;
 REVOKE ALL ON FUNCTION public.local_crm_process_draft_save(text,bigint,uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.local_crm_process_draft_save(text,bigint,uuid,uuid,text,jsonb) TO service_role;
+-- Owner list also exposes the revision when the process catalog is empty,
+-- so the first process can be created without guessing a revision.
+CREATE FUNCTION public.local_crm_process_editor_list(p_token text,p_limit integer,p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_revision bigint; v_items jsonb; v_next integer;
+BEGIN
+ SELECT revision INTO v_revision FROM private.e1_admin_state WHERE singleton;
+ PERFORM private.e1_admin_guard(p_token,v_revision);
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 1000000
+ THEN RAISE EXCEPTION 'Invalid process page' USING errcode='22023'; END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('process_id',q.process_id,'version_id',q.version_id,
+  'name',q.name,'version_no',q.version_no,'published',q.published,'active',q.active)
+  ORDER BY q.name,q.process_id,q.version_no DESC),'[]'::jsonb) INTO v_items
+ FROM (
+  SELECT p.id AS process_id,v.id AS version_id,p.name,v.version_no,v.published_at IS NOT NULL AS published,p.active
+  FROM private.e1_processes p JOIN private.crm_process_versions v ON v.process_id=p.id
+  ORDER BY p.name,p.id,v.version_no DESC LIMIT p_limit+1 OFFSET p_offset
+ ) q;
+ IF jsonb_array_length(v_items)>p_limit THEN
+  v_items:=v_items-p_limit; v_next:=p_offset+p_limit;
+ END IF;
+ RETURN jsonb_build_object('configuration_revision',v_revision::text,'items',v_items,'next_offset',v_next);
+END;
+$f$;
+REVOKE ALL ON FUNCTION public.local_crm_process_editor_list(text,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_process_editor_list(text,integer,integer) TO service_role;
 COMMIT;
