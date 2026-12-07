@@ -19,7 +19,7 @@ AS $f$
  (a.employee_id=p.id OR EXISTS(SELECT 1 FROM private.e1_team_members m
  JOIN private.e1_teams t ON t.id=m.team_id AND t.active
  JOIN private.e1_departments d ON d.id=t.department_id AND d.active
- WHERE m.team_id=a.team_id AND m.user_id=p.id AND m.active))))))));
+ WHERE m.team_id=a.team_id AND m.user_id=p.id AND m.active)))))));
 $f$;
 REVOKE ALL ON FUNCTION private.crm_board_visible(text,uuid) FROM PUBLIC,anon,authenticated,service_role;
 
