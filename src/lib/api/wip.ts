@@ -24,3 +24,7 @@ export const setBoardWipWarning=(board_id:string,column_id:string,configuration_
  gateway<{column_id:string;warning_limit:number|null;configuration_revision:string}>("crm_board_wip_warning_set",{board_id,column_id,configuration_revision,warning_limit});
 export const handoffBoardCard=(input:BoardMoveCommand,next_responsible_id:string|null,wip_reason:string|null=null)=>
  gateway<HandoffResult>("crm_board_handoff",{...input,next_responsible_id,wip_reason});
+
+export type WipAuditEvent={revision:string;actor_name:string;reason:string;created_at:string;action:string};
+export type WipAuditPage={items:WipAuditEvent[];next_before:string|null};
+export const listRequestWipAudit=(request_id:string,before:string|null=null)=>gateway<WipAuditPage>("crm_request_wip_audit",{request_id,limit:50,before});
