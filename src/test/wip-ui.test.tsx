@@ -3,6 +3,8 @@ import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import type {ReactNode} from "react";
+import {RequestWipAudit} from "@/components/requests/request-wip-audit";
+import {RequestActivity} from "@/components/requests/request-activity";
 import {StageResponsibility} from "@/components/requests/stage-responsibility";
 import {RequestHandoff} from "@/components/requests/request-handoff";
 import {BoardWipSettings,BoardWipStatus} from "@/components/boards/board-wip-settings";
@@ -49,6 +51,41 @@ describe("WIP user interfaces",()=>{
   const button=screen.getByRole("button",{name:"Подтвердить передачу"});expect(button).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox",{name:"Подтверждаю переход"}));fireEvent.click(button);
   expect(save).toHaveBeenCalledTimes(1);expect(save).toHaveBeenCalledWith("next",true,"u",null);
+ });
+ it("shows the responsible name and hides override without scoped permission",async()=>{
+  mock.mockResolvedValue(page as never);const save=vi.fn();
+  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current="u" currentName="Assigned employee" canOverride={false} disabled={false} canAssign onSave={save}/>);
+  expect(screen.getByText("Assigned employee")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Изменить ответственного"}));
+  await screen.findByLabelText("Ответственный сотрудник");
+  expect(screen.queryByRole("checkbox",{name:/Запросить превышение/})).not.toBeInTheDocument();
+ });
+ it("clears the next employee when selecting a terminal stage",async()=>{
+  mock.mockResolvedValue(page as never);const save=vi.fn();
+  const value:RequestDetail={id:"q",number:"1",title:"Fixture",process_id:"p",process_name:"P",stage_id:"s",stage_name:"S",revision,terminal:false,description:"",priority:"normal",version_id:"v",can_edit_description:false,can_assign_responsible:true,can_override_wip:false,stage_responsible_id:null,transitions:[{to_stage_id:"next",name:"Review",terminal:false,require_confirmation:false,blocked_reason:null},{to_stage_id:"done",name:"Done",terminal:true,require_confirmation:false,blocked_reason:null}]};
+  setup(<RequestHandoff userId="viewer" value={value} disabled={false} onHandoff={save}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Передать на следующий этап"}));
+  fireEvent.change(screen.getByLabelText("Целевой этап"),{target:{value:"next"}});
+  fireEvent.change(await screen.findByLabelText("Следующий ответственный"),{target:{value:"u"}});
+  fireEvent.change(screen.getByLabelText("Целевой этап"),{target:{value:"done"}});
+  expect(screen.queryByLabelText("Следующий ответственный")).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox",{name:/Запросить превышение/})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Подтвердить передачу"}));
+  expect(save).toHaveBeenCalledWith("done",false,null,null);
+ });
+ it("does not fetch audit for a viewer lacking the audit capability",()=>{
+  setup(<RequestActivity userId="viewer" requestId="q" revision={revision} disabled={false} canViewWipAudit={false} onParticipant={vi.fn()}/>);
+  expect(screen.queryByRole("button",{name:"Превышения WIP"})).not.toBeInTheDocument();
+  expect(mock).not.toHaveBeenCalled();
+ });
+ it("paginates request-local audit including creation revision zero",async()=>{
+  mock.mockImplementation(async(_op,data)=>data?.before==="1"?{items:[{revision:"0",actor_name:"Manager",reason:"Initial intake",created_at:"2026-12-07T10:00:00Z",action:"request.created"}],next_before:null} as never:{items:[{revision:"1",actor_name:"Manager",reason:"Urgent work",created_at:"2026-12-07T10:00:00Z",action:"request.transitioned"}],next_before:"1"} as never);
+  setup(<RequestWipAudit userId="viewer" requestId="q" revision={revision}/>);
+  expect(await screen.findByText("Urgent work",{exact:false})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Далее"}));
+  expect(await screen.findByText("Initial intake",{exact:false})).toBeInTheDocument();
+  expect(mock).toHaveBeenLastCalledWith("crm_request_wip_audit",{request_id:"q",limit:50,before:"1"});
+  expect(screen.getByRole("button",{name:"Далее"})).toBeDisabled();
  });
  it("shows informational visible count and preserves revision on warning save",async()=>{
   const refresh=vi.fn(async()=>{});mock.mockResolvedValue({column_id:"c",warning_limit:5,configuration_revision:"2"} as never);
