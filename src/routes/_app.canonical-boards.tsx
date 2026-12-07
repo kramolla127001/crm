@@ -159,7 +159,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   </section>;
 }
 
-function Column({ userId, boardId, column, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; warning?:BoardWipWarning; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
