@@ -30,10 +30,22 @@ BEGIN
  IF (SELECT active FROM public.profiles WHERE id=employee_id) THEN RAISE EXCEPTION 'role activates employee'; END IF;
  PERFORM public.local_crm_employee_active_set('fixture-token-3',rev,employee_id,true);rev:=rev+1;
  IF NOT (SELECT active FROM public.profiles WHERE id=employee_id) THEN RAISE EXCEPTION 'activation failed'; END IF;
+ -- Synthetic session metadata only, not a real authentication test.
+ INSERT INTO private.app_sessions(token_digest,user_id,expires_at)
+ VALUES(encode(extensions.digest('onboarding-fixture-session','sha256'),'hex'),employee_id,now()+interval '1 hour');
+ IF private.local_actor('onboarding-fixture-session') IS DISTINCT FROM employee_id THEN RAISE EXCEPTION 'fixture session not active'; END IF;
+ BEGIN
+ PERFORM public.local_crm_employee_active_set('onboarding-fixture-session',rev,employee_id,false); RAISE EXCEPTION 'nonowner mutation'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ v:=public.local_crm_employee_active_set('fixture-token-3',rev,employee_id,true);
+ IF v->>'changed' IS DISTINCT FROM 'false' OR v->>'configuration_revision' IS DISTINCT FROM rev::text THEN RAISE EXCEPTION 'no-op revision'; END IF;
+
  BEGIN
  PERFORM public.local_crm_employee_active_set('fixture-token-3',rev,owner_id,false); RAISE EXCEPTION 'owner deactivated'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM public.local_crm_employee_active_set('fixture-token-3',rev,employee_id,false);rev:=rev+1;
  IF (SELECT active FROM public.profiles WHERE id=employee_id) THEN RAISE EXCEPTION 'deactivation failed'; END IF;
+ IF private.local_actor('onboarding-fixture-session') IS NOT NULL OR EXISTS(SELECT 1 FROM private.app_sessions WHERE user_id=employee_id AND revoked_at IS NULL)
+ THEN RAISE EXCEPTION 'deactivation did not revoke session'; END IF;
+
  UPDATE public.app_users SET locked_permanently=true WHERE id=employee_id;
  BEGIN
  PERFORM public.local_crm_employee_active_set('fixture-token-3',rev,employee_id,true); RAISE EXCEPTION 'locked activation'; EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
