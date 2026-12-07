@@ -54,8 +54,9 @@ describe("WIP user interfaces",()=>{
  });
  it("shows the responsible name and hides override without scoped permission",async()=>{
   mock.mockResolvedValue(page as never);const save=vi.fn();
-  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current="u" currentName="Assigned employee" canOverride={false} disabled={false} canAssign onSave={save}/>);
+  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current="u" currentName="Assigned employee" needsReview={true} canOverride={false} disabled={false} canAssign onSave={save}/>);
   expect(screen.getByText("Assigned employee")).toBeInTheDocument();
+  expect(screen.getByText("Требуется переназначение ответственного.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Изменить ответственного"}));
   await screen.findByLabelText("Ответственный сотрудник");
   expect(screen.queryByRole("checkbox",{name:/Запросить превышение/})).not.toBeInTheDocument();
