@@ -15,14 +15,17 @@ const options:BoardMoveOptions={request_id:"request",source_column_id:"source",r
 const mock=vi.mocked(gateway);
 const refresh=vi.fn();
 const close=vi.fn();
-function setup({target="target",stale=false,fail=false}:{target?:string|null;stale?:boolean;fail?:boolean}={}){
+function setup({target="target",stale=false,fail=false,wipEnabled=false}:{target?:string|null;stale?:boolean;fail?:boolean;wipEnabled?:boolean}={}){
  mock.mockImplementation(async op=>{
   if(op==="crm_board_move_options")return {...options,revision:stale?"9007199254740994":source.revision} as never;
+  if(op==="crm_request_detail")return {id:"request",revision:source.revision,can_assign_responsible:true} as never;
+  if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false}]} as never;
+  if(op==="crm_board_handoff")return {id:"request",revision:"9007199254740994",stage_id:"a",stage_responsible_id:"employee-b"} as never;
   if(op==="crm_board_move"){if(fail)throw new Error("Uncertain mutation");return {id:"request",revision:"9007199254740994",stage_id:"a"} as never;}
   throw new Error("Unexpected operation "+op);
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
- render(<QueryClientProvider client={client}><BoardCardMove userId="employee" source={source} title="Fixture" target={target} onClose={close} onRefresh={refresh}/></QueryClientProvider>);
+ render(<QueryClientProvider client={client}><BoardCardMove userId="employee" source={source} title="Fixture" target={target} wipEnabled={wipEnabled} onClose={close} onRefresh={refresh}/></QueryClientProvider>);
 }
 beforeEach(()=>{mock.mockReset();refresh.mockClear();close.mockClear();});
 afterEach(cleanup);
@@ -41,6 +44,21 @@ describe("board card move UI",()=>{
   fireEvent.click(button);
   await waitFor(()=>expect(refresh).toHaveBeenCalledWith("Этап заявки изменён."));
   expect(mock).toHaveBeenCalledWith("crm_board_move",{...source,target_column_id:"target",to_stage_id:"a",confirmed:true});
+ });
+ it("hands off the stage and responsible employee in one board command",async()=>{
+  setup({wipEnabled:true});
+  fireEvent.click(await screen.findByRole("radio",{name:"Review / Approve"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:/Подтверждаю переход/}));
+  fireEvent.click(screen.getByRole("checkbox",{name:/Передать ответственность или/}));
+  fireEvent.change(await screen.findByLabelText("Ответственный на следующем этапе"),{target:{value:"employee-b"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/Запросить превышение/}));
+  expect(screen.getByRole("button",{name:"Переместить"})).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Причина превышения"),{target:{value:"Urgent"}});
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Переместить"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Переместить"}));
+  await waitFor(()=>expect(refresh).toHaveBeenCalledWith("Этап заявки изменён."));
+  expect(mock).toHaveBeenCalledWith("crm_board_handoff",{...source,target_column_id:"target",to_stage_id:"a",confirmed:true,next_responsible_id:"employee-b",wip_reason:"Urgent"});
+  expect(mock.mock.calls.filter(([op])=>op==="crm_board_move"||op==="crm_request_responsible_set")).toHaveLength(0);
  });
  it("shows all permitted columns via the keyboard action",async()=>{
   setup({target:null});
