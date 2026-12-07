@@ -66,3 +66,14 @@ export type BoardMoveCommand = BoardMoveSource & {target_column_id:string;to_sta
 export const getBoardMoveOptions=(input:BoardMoveSource)=>gateway<BoardMoveOptions>("crm_board_move_options",input);
 export const moveBoardCard=(input:BoardMoveCommand)=>gateway<{id:string;revision:string;stage_id:string}>("crm_board_move",input);
 export const boardMoveChoices=(options:BoardMoveOptions,target:string|null)=>options.choices.filter(c=>target===null||c.column_id===target);
+
+export type BoardFilters={search:string;terminal:boolean|null};
+export const defaultBoardFilters:BoardFilters={search:"",terminal:null};
+export const cardFieldKeys=["number","process_name","stage_name","terminal"] as const;
+export type CardField=typeof cardFieldKeys[number];
+export type BoardDisplay={card_fields:CardField[];configuration_revision?:string};
+export const listFilteredBoardCards=(board_id:string,column_id:string,before:string|null,filters:BoardFilters)=>
+ gateway<RequestPage>("crm_board_cards_filtered",{board_id,column_id,before,limit:50,search:filters.search.trim(),terminal:filters.terminal});
+export const getBoardDisplay=(board_id:string)=>gateway<BoardDisplay>("crm_board_display",{board_id});
+export const saveBoardDisplay=(board_id:string,configuration_revision:string,card_fields:CardField[])=>
+ gateway<BoardDisplay>("crm_board_display_set",{board_id,configuration_revision,card_fields});

@@ -7,7 +7,8 @@ import { useMe } from "@/hooks/use-auth";
 import { BoardEditor } from "@/components/boards/canonical-board-editor";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { RequestRow } from "@/lib/api/requests";
-import { listBoards, getBoard, listBoardCards, type BoardColumn } from "@/lib/api/canonical-boards";
+import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
+import { listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export const Route = createFileRoute("/_app/canonical-boards")({ component: CanonicalBoardsPage });
 
@@ -82,6 +83,12 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [moving,setMoving]=useState<MoveSelection|null>(null);
   const [epoch,setEpoch]=useState(0);
   const [notice,setNotice]=useState("");
+  const [filters,setFilters]=useState<BoardFilters>(defaultBoardFilters);
+  const [search,setSearch]=useState("");
+  const [terminal,setTerminal]=useState("all");
+  const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
+  function applyFilters(next:BoardFilters){dragged.current=null;setFilters(next);setEpoch(v=>v+1);}
+
   const dragged=useRef<{card:RequestRow;source:string}|null>(null);
   function openMove(card:RequestRow,source:string,target:string|null){
     if(moving||card.terminal)return;
@@ -101,16 +108,24 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     retry: false, staleTime: 0, gcTime: 0,
   });
   if (board.isError) return <ErrorState error={board.error} onRetry={() => board.refetch()}/>;
-  if (board.isPending || board.isFetching) return <LoadingState/>;
+  if (display.isError) return <ErrorState error={display.error} onRetry={() => display.refetch()}/>;
+  if (board.isPending || board.isFetching || display.isPending || display.isFetching) return <LoadingState/>;
   return <section className="space-y-3">
     <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
     <p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
+      <label className="block text-sm">Поиск по названию или номеру<input aria-label="Поиск заявок на доске" className="mt-1 block rounded-md border bg-background p-2" maxLength={120} value={search} disabled={!!moving} onChange={e=>setSearch(e.target.value)}/></label>
+      <label className="block text-sm">Состояние<select aria-label="Состояние заявок" className="mt-1 block rounded-md border bg-background p-2" value={terminal} disabled={!!moving} onChange={e=>setTerminal(e.target.value)}><option value="all">Все</option><option value="active">В работе</option><option value="done">Завершены</option></select></label>
+      <Button type="submit" disabled={!!moving}>Применить</Button>
+      <Button type="button" variant="outline" disabled={!!moving} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
+    </form>
+    {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
     <div className="flex items-start gap-3 overflow-x-auto pb-3">
-      {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column}
+      {board.data.columns.map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} filters={filters} fields={display.data.card_fields}
         disabled={!!moving||!board.data.active}
         onMove={card=>openMove(card,column.id,null)}
         onDragStart={card=>{dragged.current={card,source:column.id};}}
@@ -121,12 +136,12 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   </section>;
 }
 
-function Column({ userId, boardId, column, disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
-    queryKey: ["canonical-board-cards", userId, boardId, column.id, before],
-    queryFn: () => listBoardCards(boardId, column.id, before),
+    queryKey: ["canonical-board-cards", userId, boardId, column.id, before,filters],
+    queryFn: () => listFilteredBoardCards(boardId, column.id, before,filters),
     retry: false, staleTime: 0, gcTime: 0,
   });
   return <section aria-label={column.name} className="w-72 shrink-0 space-y-3 rounded-lg border bg-muted/30 p-3"
@@ -138,10 +153,11 @@ function Column({ userId, boardId, column, disabled,onMove,onDragStart,onDragEnd
         {!page.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных заявок.</p>}
         {page.data.items.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-3 text-sm" draggable={!disabled&&!card.terminal}
           onDragStart={e=>{if(disabled||card.terminal){e.preventDefault();return;}e.dataTransfer.setData("application/x-crm-board-card","move");e.dataTransfer.effectAllowed="move";onDragStart(card);}} onDragEnd={onDragEnd}>
-          <p className="text-xs text-muted-foreground">№ {card.number}</p>
+          {fields.includes("number")&&<p className="text-xs text-muted-foreground">№ {card.number}</p>}
           <h4 className="break-words font-medium">{card.title}</h4>
-          <p className="break-words text-muted-foreground">{card.process_name} / {card.stage_name}</p>
-          {card.terminal ? <p className="text-xs text-muted-foreground">Завершающий этап</p>:<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}
+          {fields.includes("process_name")&&<p className="break-words text-muted-foreground">{card.process_name}</p>}
+          {fields.includes("stage_name")&&<p className="break-words text-muted-foreground">{card.stage_name}</p>}
+          {card.terminal ? (fields.includes("terminal")&&<p className="text-xs text-muted-foreground">Завершающий этап</p>):<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}
         </article>)}
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={cursors.length === 1} onClick={() => setCursors(v => v.slice(0, -1))}>Назад</Button>
