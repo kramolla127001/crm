@@ -1,0 +1,21 @@
+import { gateway } from "../local-client";
+export type UnitKind="department"|"team";
+export type Department={id:string;name:string;active:boolean};
+export type Team=Department&{department_id:string};
+export type Membership={kind:UnitKind;unit_id:string;user_id:string;active:boolean};
+export type Employee={id:string;name:string;role:string;active:boolean;protected:boolean;locked:boolean};
+export type OrgRole={slug:string;name:string;active:boolean};
+export type OrgSnapshot={
+  configuration_revision:string;departments:Department[];teams:Team[];memberships:Membership[];
+  employees:Employee[];roles:OrgRole[];
+};
+export const getOrganization=()=>gateway<OrgSnapshot>("crm_org_get",{});
+export const saveUnit=(input:{configuration_revision:string;kind:UnitKind;unit_id:string|null;department_id:string|null;name:string})=>
+  gateway<{id:string;configuration_revision:string}>("crm_org_unit_save",input);
+export const setMembership=(input:{configuration_revision:string;kind:UnitKind;unit_id:string;user_id:string;active:boolean})=>
+  gateway<{configuration_revision:string}>("crm_org_membership_set",input);
+export const assignEmployeeRole=(user_id:string,role:string|null,configuration_revision:string)=>
+  gateway<{configuration_revision:string}>("crm_employee_role_set",{user_id,role,configuration_revision});
+export function membershipActive(snapshot:OrgSnapshot,kind:UnitKind,unitId:string,userId:string):boolean {
+  return snapshot.memberships.some(m=>m.kind===kind&&m.unit_id===unitId&&m.user_id===userId&&m.active);
+}
