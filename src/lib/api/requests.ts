@@ -16,7 +16,7 @@ export const optionKey=(o:CreateOption)=>[o.process_id,o.department_id??"",o.tea
 export const optionLabel=(o:CreateOption)=>[o.process_name,o.department_name,o.team_name].filter(Boolean).join(" / ");
 export const blockedReason=(reason:TransitionChoice["blocked_reason"])=>reason==="description"?"Заполните описание заявки.":reason==="participant"?"Назначьте активного участника.":null;
 
-export type Participant={id:string;name:string;assigned:boolean;can_add:boolean};
+export type Participant={id:string;name:string;assigned:boolean;can_add:boolean;can_be_responsible?:boolean};
 export type ParticipantPage={items:Participant[];next_offset:number|null;revision:string;editable:boolean};
 export type RequestEvent={revision:string;action:string;actor_name:string;created_at:string;details:Record<string,unknown>};
 export type HistoryPage={items:RequestEvent[];next_before:string|null};

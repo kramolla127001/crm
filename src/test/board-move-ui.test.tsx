@@ -19,7 +19,7 @@ function setup({target="target",stale=false,fail=false,wipEnabled=false}:{target
  mock.mockImplementation(async op=>{
   if(op==="crm_board_move_options")return {...options,revision:stale?"9007199254740994":source.revision} as never;
   if(op==="crm_request_detail")return {id:"request",revision:source.revision,can_assign_responsible:true} as never;
-  if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false}]} as never;
+  if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false}]} as never;
   if(op==="crm_board_handoff")return {id:"request",revision:"9007199254740994",stage_id:"a",stage_responsible_id:"employee-b"} as never;
   if(op==="crm_board_move"){if(fail)throw new Error("Uncertain mutation");return {id:"request",revision:"9007199254740994",stage_id:"a"} as never;}
   throw new Error("Unexpected operation "+op);
@@ -51,6 +51,7 @@ describe("board card move UI",()=>{
   fireEvent.click(screen.getByRole("checkbox",{name:/Подтверждаю переход/}));
   fireEvent.click(screen.getByRole("checkbox",{name:/Передать ответственность или/}));
   fireEvent.change(await screen.findByLabelText("Ответственный на следующем этапе"),{target:{value:"employee-b"}});
+  expect(screen.queryByRole("option",{name:"Unavailable employee"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("checkbox",{name:/Запросить превышение/}));
   expect(screen.getByRole("button",{name:"Переместить"})).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Причина превышения"),{target:{value:"Urgent"}});

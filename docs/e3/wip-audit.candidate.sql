@@ -137,3 +137,35 @@ $f$;
 REVOKE ALL ON FUNCTION public.local_crm_request_detail(text,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.local_crm_request_detail(text,uuid) TO service_role;
 
+
+-- Existing assignment permissions and pagination stay unchanged. Expose a
+-- generic eligibility hint only, without disclosing why an employee is unavailable.
+CREATE OR REPLACE FUNCTION public.local_crm_request_participants(p_token text,p_request uuid,p_limit integer,p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_actor uuid; v_items jsonb; v_next integer; v_edit boolean; v_revision bigint;
+BEGIN
+ v_actor:=private.local_actor(p_token);
+ IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
+ IF NOT private.crm_has_request_permission(p_token,'tasks.view_details',p_request)
+ OR NOT private.crm_has_request_permission(p_token,'tasks.assign',p_request)
+ THEN RAISE EXCEPTION 'Request access denied' USING errcode='42501'; END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 1000000
+ THEN RAISE EXCEPTION 'Invalid participant page' USING errcode='22023'; END IF;
+ SELECT q.revision,v.published_at IS NOT NULL AND NOT s.is_terminal INTO v_revision,v_edit
+ FROM private.crm_requests q JOIN private.crm_process_versions v ON v.id=q.version_id
+ JOIN private.crm_process_stages s ON s.id=q.stage_id AND s.version_id=q.version_id WHERE q.id=p_request;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',x.full_name,'assigned',x.assigned,'can_add',x.can_add,'can_be_responsible',x.assigned AND x.eligible)
+ ORDER BY x.assigned DESC,x.full_name,x.id),'[]'::jsonb) INTO v_items
+ FROM (SELECT p.id,p.full_name, EXISTS(SELECT 1 FROM private.crm_request_participants m WHERE m.request_id=p_request AND m.user_id=p.id) assigned,
+ v_edit AND p.id<>v_actor AND private.crm_participant_eligible(p_request,p.id) can_add,
+ v_edit AND private.crm_participant_eligible(p_request,p.id) eligible
+ FROM public.profiles p WHERE EXISTS(SELECT 1 FROM private.crm_request_participants m WHERE m.request_id=p_request AND m.user_id=p.id)
+ OR (v_edit AND p.id<>v_actor AND private.crm_participant_eligible(p_request,p.id))
+ ORDER BY assigned DESC,p.full_name,p.id LIMIT p_limit+1 OFFSET p_offset) x;
+ IF jsonb_array_length(v_items)>p_limit THEN v_items:=v_items-p_limit;v_next:=p_offset+p_limit; END IF;
+ RETURN jsonb_build_object('items',v_items,'next_offset',v_next,'revision',v_revision::text,'editable',v_edit);
+END;
+$f$;
+REVOKE ALL ON FUNCTION public.local_crm_request_participants(text,uuid,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_request_participants(text,uuid,integer,integer) TO service_role;

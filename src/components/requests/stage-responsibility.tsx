@@ -13,7 +13,7 @@ export function StageResponsibility({userId,requestId,revision,current,currentNa
  const [reason,setReason]=useState("");
  const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset],queryFn:()=>listParticipants(requestId,offset),enabled:open&&canAssign,retry:false,staleTime:0,gcTime:0});
  const page=query.data;
- const candidates=page?.items.filter(p=>p.assigned)??[];
+ const candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible!==false)??[];
  const locked=disabled||query.isFetching||query.isError||!page?.editable||page.revision!==revision;
  // No new participant is added by this panel. Eligibility remains server-side.
  const useOverride=canOverride!==false&&override;
@@ -28,7 +28,7 @@ export function StageResponsibility({userId,requestId,revision,current,currentNa
     <p className="text-xs text-muted-foreground">Выберите уже назначенного участника. Снятие ответственности не удаляет участника.</p>
     <label className="block text-sm">Ответственный сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected} disabled={locked} onChange={e=>setSelected(e.target.value)}>
      <option value="">Без ответственного</option>
-     {selected&&!candidates.some(p=>p.id===selected)&&<option value={selected} disabled>Текущий выбор вне страницы</option>}
+     {selected&&!candidates.some(p=>p.id===selected)&&<option value={selected} disabled>Текущий выбор недоступен или вне страницы</option>}
      {candidates.map(p=><option key={p.id} value={p.id}>{p.name}{p.id===current?" (текущий)":""}</option>)}
     </select></label>
     <div className="flex gap-2"><Button type="button" variant="outline" disabled={disabled||query.isFetching||offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>Предыдущие участники</Button><Button type="button" variant="outline" disabled={disabled||query.isFetching||page?.next_offset==null} onClick={()=>{if(page?.next_offset!=null)setOffset(page.next_offset);}}>Следующие участники</Button></div>

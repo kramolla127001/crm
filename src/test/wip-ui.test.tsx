@@ -14,7 +14,7 @@ import type {RequestDetail} from "@/lib/api/requests";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const mock=vi.mocked(gateway);
 const revision="9007199254740993";
-const page={revision,editable:true,next_offset:null,items:[{id:"u",name:"Assigned employee",assigned:true,can_add:false},{id:"x",name:"Unassigned employee",assigned:false,can_add:true}]};
+const page={revision,editable:true,next_offset:null,items:[{id:"u",name:"Assigned employee",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false},{id:"x",name:"Unassigned employee",assigned:false,can_add:true,can_be_responsible:false}]};
 function setup(node:ReactNode){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);}
 beforeEach(()=>{mock.mockReset();});
 afterEach(cleanup);
@@ -25,6 +25,7 @@ describe("WIP user interfaces",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Изменить ответственного"}));
   const select=await screen.findByLabelText("Ответственный сотрудник");
   expect(screen.queryByRole("option",{name:"Unassigned employee"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("option",{name:"Unavailable employee"})).not.toBeInTheDocument();
   fireEvent.change(select,{target:{value:"u"}});
   fireEvent.click(screen.getByRole("checkbox",{name:/Запросить превышение/}));
   const button=screen.getByRole("button",{name:"Сохранить ответственного"});
@@ -48,6 +49,7 @@ describe("WIP user interfaces",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Передать на следующий этап"}));
   fireEvent.change(screen.getByLabelText("Целевой этап"),{target:{value:"next"}});
   fireEvent.change(await screen.findByLabelText("Следующий ответственный"),{target:{value:"u"}});
+  expect(screen.queryByRole("option",{name:"Unavailable employee"})).not.toBeInTheDocument();
   const button=screen.getByRole("button",{name:"Подтвердить передачу"});expect(button).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox",{name:"Подтверждаю переход"}));fireEvent.click(button);
   expect(save).toHaveBeenCalledTimes(1);expect(save).toHaveBeenCalledWith("next",true,"u",null);

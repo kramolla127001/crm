@@ -123,3 +123,47 @@ BEGIN
  PERFORM public.local_crm_wip_employee_rule_save('fixture-token-3',rev,r.id,r.process_id,r.name,r.employee_id,r.capacity,true,ids);
 END $lifecycle$;
 SELECT 'WIP unavailable target deactivation assertions passed' AS result;
+
+-- Exercise actual organizational membership and business-role mutations in
+-- isolated fixtures; no real authentication, employee or deployment involved.
+DO $org_lifecycle$
+DECLARE rev bigint; staff uuid; worker uuid; role_id text; pr uuid; d uuid; t uuid; q uuid; v jsonb; page jsonb;
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ staff:=private.local_actor('published-access-staff');
+ SELECT role INTO STRICT role_id FROM public.profiles WHERE id=staff;
+ SELECT process_id,employee_id INTO STRICT pr,worker FROM private.crm_wip_rules WHERE name='Worker B capacity';
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'department',NULL,NULL,'Responsibility lifecycle department');d:=(v->>'id')::uuid;rev:=rev+1;
+ v:=public.local_crm_org_unit_save('fixture-token-3',rev,'team',NULL,d,'Responsibility lifecycle team');t:=(v->>'id')::uuid;rev:=rev+1;
+ PERFORM public.local_crm_org_membership_set('fixture-token-3',rev,'team',t,worker,true);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'tasks.create',ARRAY['all'],ARRAY[]::uuid[]);rev:=rev+1;
+ SET LOCAL ROLE service_role;
+ q:=(public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,d,t,'Responsibility lifecycle request','')->>'id')::uuid;
+ PERFORM public.local_crm_request_participant_set('published-access-staff',q,0,worker,true);
+ PERFORM public.local_crm_request_responsible_set('published-access-staff',q,1,worker,NULL);
+ page:=public.local_crm_request_participants('published-access-staff',q,100,0);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(page->'items') x WHERE x->>'id'=worker::text AND x->>'assigned'='true' AND x->>'can_be_responsible'='true') THEN RAISE EXCEPTION 'Eligible participant hint missing'; END IF;
+ PERFORM public.local_crm_org_membership_set('fixture-token-3',rev,'team',t,worker,false);rev:=rev+1;
+ v:=public.local_crm_request_detail('published-access-staff',q);
+ page:=public.local_crm_request_participants('published-access-staff',q,100,0);
+ IF v->>'stage_responsible_needs_review' IS DISTINCT FROM 'true' OR v->>'stage_responsible_id' IS DISTINCT FROM worker::text OR v->>'revision' IS DISTINCT FROM '2'
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(page->'items') x WHERE x->>'id'=worker::text AND x->>'assigned'='true' AND x->>'can_be_responsible'='false') THEN RAISE EXCEPTION 'Membership revocation lost responsibility or eligibility hint'; END IF;
+ BEGIN PERFORM public.local_crm_request_responsible_set('published-access-staff',q,2,worker,NULL);RAISE EXCEPTION 'Revoked member reassigned';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM public.local_crm_org_membership_set('fixture-token-3',rev,'team',t,worker,true);rev:=rev+1;
+ IF public.local_crm_request_detail('published-access-staff',q)->>'stage_responsible_needs_review' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Restored membership still flagged'; END IF;
+ PERFORM public.local_crm_employee_role_set('fixture-token-3',rev,worker,NULL);rev:=rev+1;
+ IF public.local_crm_request_detail('published-access-staff',q)->>'stage_responsible_needs_review' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Pending role not flagged'; END IF;
+ PERFORM public.local_crm_employee_role_set('fixture-token-3',rev,worker,role_id);rev:=rev+1;
+ IF public.local_crm_request_detail('published-access-staff',q)->>'stage_responsible_needs_review' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Restored role still flagged'; END IF;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'tasks.create',ARRAY['created'],ARRAY[]::uuid[]);
+ RESET ROLE;
+ UPDATE public.app_users SET locked_permanently=true WHERE id=worker;
+ SET LOCAL ROLE service_role;
+ IF public.local_crm_request_detail('published-access-staff',q)->>'stage_responsible_needs_review' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Locked employee not flagged'; END IF;
+ BEGIN PERFORM public.local_crm_request_responsible_set('published-access-staff',q,2,worker,NULL);RAISE EXCEPTION 'Locked employee reassigned';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ UPDATE public.app_users SET locked_permanently=false WHERE id=worker;
+ IF public.local_crm_request_detail('published-access-staff',q)->>'stage_responsible_needs_review' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Unlocked employee still flagged'; END IF;
+ IF (SELECT count(*) FROM private.crm_request_events WHERE request_id=q)<>3 OR NOT EXISTS(SELECT 1 FROM private.crm_requests WHERE id=q AND stage_responsible_id=worker AND revision=2) THEN RAISE EXCEPTION 'Lifecycle altered canonical request or its history'; END IF;
+END $org_lifecycle$;
+SELECT 'WIP membership role and account eligibility lifecycle assertions passed' AS result;

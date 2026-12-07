@@ -15,7 +15,7 @@ export function RequestHandoff({userId,value,disabled,onHandoff}:Props){
  const [reason,setReason]=useState("");
  const query=useQuery({queryKey:["canonical-participants",userId,value.id,value.revision,offset],queryFn:()=>listParticipants(value.id,offset),enabled:open&&value.can_assign_responsible===true,retry:false,staleTime:0,gcTime:0});
  const page=query.data;
- const candidates=page?.items.filter(p=>p.assigned)??[];
+ const candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible!==false)??[];
  const choice=value.transitions.find(t=>t.to_stage_id===stage);
  const useOverride=value.can_override_wip!==false&&override;
  const nextEmployee=choice?.terminal===true?"":employee;
@@ -33,7 +33,7 @@ export function RequestHandoff({userId,value,disabled,onHandoff}:Props){
    {choice?.terminal!==true&&value.can_assign_responsible===true&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending?<LoadingState/>:<>
     <label className="block text-sm">Следующий ответственный<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={locked} onChange={e=>setEmployee(e.target.value)}>
      <option value="">Без ответственного</option>
-     {employee&&!candidates.some(p=>p.id===employee)&&<option value={employee} disabled>Выбор вне страницы</option>}
+     {employee&&!candidates.some(p=>p.id===employee)&&<option value={employee} disabled>Выбор недоступен или вне страницы</option>}
      {candidates.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
     </select></label>
     <div className="flex gap-2"><Button type="button" variant="outline" disabled={disabled||query.isFetching||offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>Предыдущие участники</Button><Button type="button" variant="outline" disabled={disabled||query.isFetching||page?.next_offset==null} onClick={()=>{if(page?.next_offset!=null)setOffset(page.next_offset);}}>Следующие участники</Button></div>

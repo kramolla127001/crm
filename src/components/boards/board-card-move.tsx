@@ -22,7 +22,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const detail=useQuery({queryKey:["canonical-request-detail",userId,source.request_id],queryFn:()=>getRequest(source.request_id),enabled:wipEnabled&&handoff,retry:false,staleTime:0,gcTime:0});
   const canAssign=detail.data?.can_assign_responsible===true&&detail.data.revision===source.revision;
   const participants=useQuery({queryKey:["canonical-participants",userId,source.request_id,source.revision,offset],queryFn:()=>listParticipants(source.request_id,offset),enabled:wipEnabled&&handoff&&canAssign,retry:false,staleTime:0,gcTime:0});
-  const candidates=participants.data?.items.filter(p=>p.assigned)??[];
+  const candidates=participants.data?.items.filter(p=>p.assigned&&p.can_be_responsible!==false)??[];
   const options=useQuery({
     queryKey:["canonical-board-move-options",userId,source.board_id,source.request_id,source.source_column_id,source.revision],
     queryFn:()=>getBoardMoveOptions(source),retry:false,staleTime:0,gcTime:0,
@@ -77,7 +77,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
         {!terminal&&canAssign&&(participants.isError?<ErrorState error={participants.error} onRetry={()=>participants.refetch()}/>:participants.isPending||participants.isFetching?<LoadingState/>:<>
           <label className="block text-sm">Ответственный на следующем этапе<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={busy||uncertain||participants.data?.revision!==source.revision} onChange={e=>setEmployee(e.target.value)}>
             <option value="">Без ответственного</option>
-            {employee&&!candidates.some(p=>p.id===employee)&&<option value={employee} disabled>Выбор вне страницы</option>}
+            {employee&&!candidates.some(p=>p.id===employee)&&<option value={employee} disabled>Выбор недоступен или вне страницы</option>}
             {candidates.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>
           <div className="flex gap-2"><Button type="button" variant="outline" disabled={busy||uncertain||offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>Предыдущие участники</Button><Button type="button" variant="outline" disabled={busy||uncertain||participants.data?.next_offset==null} onClick={()=>{if(participants.data?.next_offset!=null)setOffset(participants.data.next_offset);}}>Следующие участники</Button></div>
