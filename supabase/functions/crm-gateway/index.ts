@@ -204,6 +204,80 @@ Deno.serve(async (req) => {
     // local_gateway or accept a caller-provided permission, role or scope.
     // E2 editor operations are explicit and fail closed. The custom session
     // and owner binding are checked in SQL; no legacy routing or client actor.
+    // E3.6 explicit WIP configuration, assignment, handoff and override.
+    // The existing custom session and all scope checks remain authoritative in SQL.
+    if (op === "crm_wip_rules" || op === "crm_wip_rule_save" || op === "crm_wip_employee_rule_save" ||
+        op === "crm_board_wip_warnings" || op === "crm_board_wip_warning_set" ||
+        op === "crm_request_responsible_set" || op === "crm_request_handoff" || op === "crm_board_handoff" ||
+        op === "crm_request_create_override" || op === "crm_request_transition_override" || op === "crm_board_move_override") {
+      const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
+      const nullableUuid=(v:unknown)=>v===null||isUuid(v);
+      const capacity=(v:unknown)=>typeof v==="number"&&Number.isInteger(v)&&v>=1&&v<=1000000;
+      const reason=(v:unknown)=>typeof v==="string"&&v.trim().length>=1&&v.trim().length<=1000&&v.length<=4000;
+      const invalid=()=>respond({error:"Проверьте параметры WIP и назначения."},400);
+      let rpcName="local_"+op;
+      let params:Record<string,unknown>={p_token:token};
+      if(op==="crm_wip_rules"){
+        if(!nullableUuid(data.process_id)||!Number.isInteger(data.limit)||data.limit<1||data.limit>100||!Number.isInteger(data.offset)||data.offset<0||data.offset>1000000)return invalid();
+        params={...params,p_process:data.process_id,p_limit:data.limit,p_offset:data.offset};
+      }else if(op==="crm_wip_rule_save"||op==="crm_wip_employee_rule_save"){
+        if(!decimal(data.configuration_revision)||!nullableUuid(data.rule_id)||!isUuid(data.process_id)||
+          typeof data.name!=="string"||!data.name.trim()||data.name.length>120||!capacity(data.capacity)||typeof data.active!=="boolean"||
+          !Array.isArray(data.stage_ids)||data.stage_ids.length<1||data.stage_ids.length>512||!data.stage_ids.every(isUuid)||new Set(data.stage_ids).size!==data.stage_ids.length)return invalid();
+        params={...params,p_expected_revision:data.configuration_revision,p_rule:data.rule_id,p_process:data.process_id,p_name:data.name,p_capacity:data.capacity,p_active:data.active,p_stages:data.stage_ids};
+        if(op==="crm_wip_employee_rule_save"){
+          if(!isUuid(data.employee_id))return invalid();
+          params={...params,p_employee:data.employee_id};
+        }else{
+          if(!["global","department","team"].includes(data.scope)||!nullableUuid(data.department_id)||!nullableUuid(data.team_id)||
+            (data.scope==="global"&&(data.department_id!==null||data.team_id!==null))||
+            (data.scope==="department"&&(!isUuid(data.department_id)||data.team_id!==null))||
+            (data.scope==="team"&&(!isUuid(data.team_id)||data.department_id!==null)))return invalid();
+          params={...params,p_scope:data.scope,p_department:data.department_id,p_team:data.team_id};
+        }
+      }else if(op==="crm_board_wip_warnings"||op==="crm_board_wip_warning_set"){
+        if(!isUuid(data.board_id))return invalid();
+        params={...params,p_board:data.board_id};
+        if(op==="crm_board_wip_warning_set"){
+          if(!decimal(data.configuration_revision)||!isUuid(data.column_id)||(data.warning_limit!==null&&!capacity(data.warning_limit)))return invalid();
+          params={...params,p_expected_revision:data.configuration_revision,p_column:data.column_id,p_limit:data.warning_limit};
+        }
+      }else if(op==="crm_request_create_override"){
+        if(!isUuid(data.operation_id)||!isUuid(data.process_id)||!nullableUuid(data.department_id)||!nullableUuid(data.team_id)||
+          typeof data.title!=="string"||!data.title.trim()||data.title.trim().length>200||
+          typeof data.description!=="string"||data.description.length>20000||!reason(data.wip_reason))return invalid();
+        rpcName="local_crm_request_create_once_override";
+        params={...params,p_operation_id:data.operation_id,p_process:data.process_id,p_department:data.department_id,p_team:data.team_id,p_title:data.title,p_description:data.description,p_wip_reason:data.wip_reason.trim()};
+      }else{
+        if(!isUuid(data.request_id)||!decimal(data.revision))return invalid();
+        params={...params,p_request:data.request_id,p_expected_revision:data.revision};
+        if(op==="crm_request_responsible_set"){
+          if(!nullableUuid(data.employee_id)||(data.wip_reason!==null&&!reason(data.wip_reason)))return invalid();
+          params={...params,p_employee:data.employee_id,p_wip_reason:data.wip_reason===null?null:data.wip_reason.trim()};
+        }else{
+          if(!isUuid(data.to_stage_id)||typeof data.confirmed!=="boolean")return invalid();
+          params={...params,p_to_stage:data.to_stage_id,p_confirmed:data.confirmed};
+          if(op==="crm_request_handoff"||op==="crm_board_handoff"){
+            if(!nullableUuid(data.next_responsible_id)||(data.wip_reason!==null&&!reason(data.wip_reason)))return invalid();
+            params={...params,p_next_responsible:data.next_responsible_id,p_wip_reason:data.wip_reason===null?null:data.wip_reason.trim()};
+          }else{
+            if(!reason(data.wip_reason))return invalid();
+            params={...params,p_wip_reason:data.wip_reason.trim()};
+            if(op==="crm_request_transition_override")rpcName="local_crm_request_transition_checked_override";
+          }
+          if(op==="crm_board_handoff"||op==="crm_board_move_override"){
+            if(!isUuid(data.board_id)||!isUuid(data.source_column_id)||!isUuid(data.target_column_id))return invalid();
+            params={...params,p_board:data.board_id,p_source:data.source_column_id,p_target:data.target_column_id};
+          }
+        }
+      }
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if(error?.code==="40001")return respond({error:"Данные изменились. Обновите карточку или настройки.",code:"WIP_CONFLICT"},409);
+      if(error?.code==="22023"&&error.message==="Creation operation payload mismatch")return respond({error:"Ключ отправки уже связан с другими данными. Проверьте предыдущую заявку.",code:"CREATE_PAYLOAD_CONFLICT"},409);
+      if(error?.code==="22023"||error?.code==="55000")return respond({error:"Операция недоступна или параметры не соответствуют правилам.",code:"WIP_INVALID"},422);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Функциональность WIP ещё не подключена.",code:"WIP_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E3.5 team and personal board audience; restrictive scope.
     if (op === "crm_board_audience" || op === "crm_board_audience_set") {
       const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
