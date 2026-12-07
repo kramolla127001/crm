@@ -163,3 +163,20 @@ jobs:
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
+
+  gateway-wip:
+    # Separate runtime gate, no live database or secret access.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2.0.5
+        with:
+          deno-version: '2.9.8'
+      - name: WIP Gateway Deno typecheck
+        run: deno check --no-config supabase/functions/crm-gateway/wip-routes.ts docs/e3/wip-gateway.deno.test.ts
+      - name: WIP Gateway isolated HTTP response contracts
+        run: deno test --no-config docs/e3/wip-gateway.deno.test.ts
