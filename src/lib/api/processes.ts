@@ -1,10 +1,12 @@
 import { gateway } from "../local-client";
 
 export type ProcessStage = { id: string; name: string; is_initial: boolean; is_terminal: boolean; responsible_required?: boolean };
+export type CompletionMode="none"|"one"|"all"|"count";
 export type ProcessTransition = {
   from_stage_id: string; to_stage_id: string;
   require_description: boolean; require_participant: boolean; require_confirmation: boolean;
   allowed_roles: string[];
+  completion_mode?: CompletionMode; completion_count?: number|null;
 };
 export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[] };
 export type ProcessVersion = {
@@ -69,6 +71,7 @@ export function graphProblems(graph: ProcessGraph): string[] {
       e.from_stage_id === e.to_stage_id || terminalIds.has(e.from_stage_id))) {
     problems.push("Проверьте названия этапов и связи: дубликаты, петли и выход из конечного этапа недопустимы.");
   }
+  if(transitions.some(e=>{const mode=e.completion_mode??"none";return !["none","one","all","count"].includes(mode)||(mode==="count"? !Number.isInteger(e.completion_count)||Number(e.completion_count)<1||Number(e.completion_count)>100:e.completion_count!=null);})) problems.push("Проверьте количество подтверждений ответственных: от 1 до 100 для количественного условия.");
   function visit(seeds: string[], reverse: boolean) {
     const seen = new Set(seeds);
     const queue = [...seeds];

@@ -1,6 +1,6 @@
 /** Transitional permission registry for E1.1.
  * Sources: production app_permissions metadata (79 keys), and the four
- * catalog keys defined by 20261205100000_catalog_permissions.sql, plus requests.transition requests.wip_audit_view and requests.wip_override.
+ * catalog keys defined by 20261205100000_catalog_permissions.sql, plus canonical request transition, completion and WIP permissions.
  * This is a catalog, NOT a role assignment, session, or authorization grant.
  * Legacy permission names are preserved while processes become configurable.
  * Never infer access from role names; use server-validated effective grants.
@@ -47,6 +47,7 @@ export const PERMISSION_CATALOG = [
   {"key":"logs.view","label":"Просматривать логи заявки","group":"Обсуждения и история"},
   {"key":"profile.change_password","label":"Менять свой пароль","group":"Личный кабинет"},
   {"key":"profile.edit_self","label":"Редактировать свои данные: ФИО и Telegram","group":"Личный кабинет"},
+  {"key":"requests.approve_transition","label":"Подтверждать выполнение перехода как ответственный","group":"Заявки"},
   {"key":"requests.transition","label":"Выполнять переходы заявок","group":"Заявки"},
   {"key":"requests.wip_audit_view","label":"Просматривать журнал превышений WIP","group":"Заявки"},
   {"key":"requests.wip_override","label":"Превышать WIP-лимиты с указанием причины","group":"Заявки"},

@@ -77,7 +77,7 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
           </select>
         </label>
         <Button type="button" variant="outline" disabled={!canAdd} onClick={() => onChange({ ...graph, transitions: [...graph.transitions, {
-          from_stage_id: from, to_stage_id: to, require_description: false, require_participant: false, require_confirmation: false, allowed_roles: [],
+          from_stage_id: from, to_stage_id: to, require_description: false, require_participant: false, require_confirmation: false, allowed_roles: [], completion_mode: "none", completion_count: null,
         }] })}>Добавить переход</Button>
       </div>}
       {!graph.transitions.length && <p className="text-sm text-muted-foreground">Переходы ещё не настроены.</p>}
@@ -90,6 +90,13 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={edge.require_participant} onChange={e => edgePatch(edge, {require_participant:e.target.checked})}/>Активный участник</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={edge.require_confirmation} onChange={e => edgePatch(edge, {require_confirmation:e.target.checked})}/>Подтверждение</label>
           </div>
+          <label className="block text-sm">Условие завершения ответственными
+            <select className="mt-1 block w-full rounded-md border bg-background p-2" value={edge.completion_mode??"none"} onChange={e=>{const mode=e.target.value as NonNullable<ProcessTransition["completion_mode"]>;edgePatch(edge,{completion_mode:mode,completion_count:mode==="count"?1:null});}}>
+              <option value="none">Без подтверждений ответственных</option><option value="one">Один ответственный</option><option value="all">Все ответственные</option><option value="count">Заданное количество</option>
+            </select>
+          </label>
+          {edge.completion_mode==="count"&&<label className="block text-sm">Необходимое количество подтверждений<Input type="number" min={1} max={100} step={1} value={edge.completion_count??""} onChange={e=>edgePatch(edge,{completion_count:e.target.value===""?null:Number(e.target.value)})}/></label>}
+          {edge.completion_mode&&edge.completion_mode!=="none"&&<p className="text-xs text-muted-foreground">Подтверждения и право выполнять переход независимы. Изменение состава ответственных или содержания заявки сбрасывает текущие подтверждения.</p>}
           <div className="space-y-1">
             <p className="text-sm font-medium">Разрешённые роли</p>
             <div className="flex flex-wrap gap-3 text-sm">{choices.map(role => <label key={role.slug} className="flex items-center gap-1.5">

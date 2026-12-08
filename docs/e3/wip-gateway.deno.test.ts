@@ -25,8 +25,9 @@ const rule={rule_id:null,process_id:id,name:"Capacity",capacity:3,active:false,s
 const transition={request_id:id,revision:rev,to_stage_id:stage,confirmed:true};
 const board={board_id:id,source_column_id:id,target_column_id:stage};
 const create={operation_id:id,process_id:id,department_id:null,team_id:null,title:"Fixture",description:""};
-Deno.test("all fourteen WIP routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
+Deno.test("all fifteen workflow routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
  const cases=[
+ ["crm_request_transition_approval_set",{request_id:id,revision:rev,to_stage_id:stage,approved:true},"local_crm_request_transition_approval_set",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_approved:true}],
  ["crm_request_create_responsible_options",{process_id:id,department_id:null,team_id:null,limit:50,offset:0},"local_crm_request_create_responsible_options",{p_process:id,p_department:null,p_team:null,p_limit:50,p_offset:0}],
  ["crm_request_create_with_responsibles",{...create,employee_ids:[employee,stage],wip_reason:null},"local_crm_request_create_with_responsibles",{p_operation_id:id,p_process:id,p_department:null,p_team:null,p_title:"Fixture",p_description:"",p_employees:[employee,stage],p_wip_reason:null}],
  ["crm_request_wip_audit",{request_id:id,limit:50,before:null},"local_crm_request_wip_audit",{p_request:id,p_limit:50,p_before:null}],
@@ -52,6 +53,7 @@ Deno.test("all fourteen WIP routes dispatch exactly one allowlisted RPC and pres
 Deno.test("malformed inputs and missing session fail before RPC; unrelated ops return null",async()=>{
  const f=fixture();
  const cases:[string,unknown][]=[
+ ["crm_request_transition_approval_set",{request_id:id,revision:rev,to_stage_id:stage,approved:"true"}],
  ["crm_request_responsibles_set",{request_id:id,revision:rev,employee_ids:[employee,employee],wip_reason:null}],
  ["crm_request_create_with_responsibles",{...create,employee_ids:[employee,employee],wip_reason:null}],
  ["crm_request_handoff_many",{...transition,next_responsible_ids:[employee,null],wip_reason:null}],
@@ -79,6 +81,7 @@ Deno.test("malformed inputs and missing session fail before RPC; unrelated ops r
 Deno.test("SQL errors yield stable safe HTTP contracts without leaking private diagnostics",async()=>{
  const payload={request_id:id,revision:rev,employee_ids:[employee],wip_reason:null};
  const cases=[
+ [{code:"P0001",details:"CRM_COMPLETION_REQUIRED",message:"private diagnostics"},409,"CRM_COMPLETION_REQUIRED"],
  [{code:"42501",message:"private bucket capacity"},403,undefined],
  [{code:"28000",message:"private bucket capacity"},401,undefined],
  [{code:"40001",message:"private bucket capacity"} ,409,"WIP_CONFLICT"],

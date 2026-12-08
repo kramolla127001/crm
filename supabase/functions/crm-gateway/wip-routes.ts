@@ -3,7 +3,7 @@ import { isUuid } from "./uuid-validation.ts";
 import { safeRpcResponse } from "./rpc-errors.ts";
 
 const operations=new Set([
- "crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
+ "crm_request_transition_approval_set","crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
  "crm_board_wip_warnings","crm_board_wip_warning_set","crm_request_create_override",
  "crm_request_transition_override","crm_board_move_override",
  "crm_request_responsibles_set","crm_request_handoff_many","crm_board_handoff_many","crm_request_create_with_responsibles","crm_request_create_responsible_options",
@@ -31,10 +31,13 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
   column_id,warning_limit,operation_id,title,description,wip_reason,
   revision,to_stage_id,confirmed,source_column_id,target_column_id,employee_ids,next_responsible_ids,
  }=payload as Record<string,unknown>;
- const {capacity:cap}=payload as Record<string,unknown>;
+ const {capacity:cap,approved}=payload as Record<string,unknown>;
  let rpcName="local_"+op;
  let params:Record<string,unknown>={p_token:token};
- if(op==="crm_request_wip_audit"){
+ if(op==="crm_request_transition_approval_set"){
+  if(!isUuid(request_id)||!decimal(revision)||!isUuid(to_stage_id)||typeof approved!=="boolean")return invalid();
+  params={...params,p_request:request_id,p_expected_revision:revision,p_to_stage:to_stage_id,p_approved:approved};
+ }else if(op==="crm_request_wip_audit"){
   if(!isUuid(request_id)||!boundedInt(limit,1,100)||(before!==null&&(!decimal(before)||before==="0")))return invalid();
   params={...params,p_request:request_id,p_limit:limit,p_before:before};
  }else if(op==="crm_request_create_responsible_options"){
@@ -100,6 +103,7 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
   }
  }
  const {data:result,error}=await rpc(rpcName,params);
+ if(error?.code==="P0001"&&error.details==="CRM_COMPLETION_REQUIRED")return respond({error:"Не набрано необходимое количество подтверждений ответственных.",code:"CRM_COMPLETION_REQUIRED"},409);
  if(error?.code==="40001")return respond({error:"Данные изменились. Обновите карточку или настройки.",code:"WIP_CONFLICT"},409);
  if(error?.code==="22023"&&error.message==="Creation operation payload mismatch")return respond({error:"Ключ отправки уже связан с другими данными. Проверьте предыдущую заявку.",code:"CREATE_PAYLOAD_CONFLICT"},409);
  if(error?.code==="22023"||error?.code==="55000")return respond({error:"Операция недоступна или параметры не соответствуют правилам.",code:"WIP_INVALID"},422);

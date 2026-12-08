@@ -6,12 +6,13 @@ import { Input } from "@/components/ui/input";
 import { PageHeader,LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { RequestHandoff } from "@/components/requests/request-handoff";
+import { TransitionCompletion } from "@/components/requests/transition-completion";
 import { StageResponsibility } from "@/components/requests/stage-responsibility";
 import { ResponsiblePicker,type ResponsibleChoice } from "@/components/requests/responsible-picker";
 import { RequestActivity } from "@/components/requests/request-activity";
 import { LocalApiError } from "@/lib/local-client";
 import { prepareCreateMultiAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
-import { listRequests,listCreationOptions,getRequest,createRequestWithResponsibles,listInitialResponsibles,editRequestDescription,transitionRequest,setParticipant,setStageResponsibles,handoffRequestMany,
+import { listRequests,listCreationOptions,getRequest,createRequestWithResponsibles,listInitialResponsibles,editRequestDescription,transitionRequest,setParticipant,setStageResponsibles,handoffRequestMany,setTransitionApproval,
  optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
 export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
@@ -107,6 +108,7 @@ function Workspace({userId}:{userId:string}){
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
     onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}
     onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsibles(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственные за этап изменены.");})}
+    onApproval={(stage,approved)=>void mutate(async()=>{await setTransitionApproval(detail.data.id,detail.data.revision,stage,approved);setNotice(approved?"Подтверждение сохранено.":"Подтверждение отозвано.");})}
     onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
@@ -139,7 +141,7 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
   <Button type="submit" disabled={disabled||!ready||!title.trim()}>Создать заявку</Button>
  </form>;
 }
-function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,onHandoff,onParticipant}:{value:RequestDetail;userId:string;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string[],reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string[],reason:string|null)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
+function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,onHandoff,onApproval,onParticipant}:{value:RequestDetail;userId:string;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string[],reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string[],reason:string|null)=>void;onApproval:(stage:string,approved:boolean)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
  const [description,setDescription]=useState(value.description);
  const dirty=description!==value.description;
  return <div className="space-y-3">
@@ -147,6 +149,7 @@ function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,
   <p className="text-sm text-muted-foreground">{value.process_name} / {value.stage_name}{value.terminal?" (завершена)":""}</p>
   <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled||!value.can_edit_description} onChange={e=>setDescription(e.target.value)}/></label>
   {value.can_edit_description&&<Button variant="outline" disabled={disabled||!dirty} onClick={()=>onSave(description)}>Сохранить описание</Button>}
+  <TransitionCompletion value={value} disabled={disabled||dirty} onApproval={onApproval}/>
   <h4 className="text-sm font-medium">Доступные переходы</h4>
   {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните описание.</p>}
   {!value.transitions.length&&<p className="text-sm text-muted-foreground">Нет разрешённых переходов на текущем этапе.</p>}
