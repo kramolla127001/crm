@@ -34,6 +34,7 @@ jobs:
       # Test the candidate against a disposable local PostgreSQL 17 container.
       # No Supabase connection or live project credentials are used.
       - name: E1 permission core SQL (isolated)
+        id: isolated_sql
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
@@ -261,8 +262,21 @@ jobs:
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$approval_q' AND revision=2 AND stage_id<>'$approval_target'")" = 1
           rm -f "$a_log" "$b_log"
           echo "Concurrent approval revision and non-automatic transition assertions passed"
-          docker exec "$name" psql "${psql_args[@]}" -f /tmp/e4/typed-fields.spec.sql
-          docker exec "$name" psql "${psql_args[@]}" -f /tmp/e4/required-fields.spec.sql
+          # E4 failures must be independently retrievable even while Vitest
+          # is still running. These logs contain disposable synthetic fixtures only.
+          mkdir -p "$RUNNER_TEMP/crm-e4-sql"
+          docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+            -f /tmp/e4/typed-fields.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/typed-fields.log"
+          docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+            -f /tmp/e4/required-fields.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/required-fields.log"
+      - name: Upload isolated E4 SQL failure diagnostics
+        if: ${{ !cancelled() && steps.isolated_sql.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-e4-sql-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/crm-e4-sql/*.log
+          if-no-files-found: ignore
+          retention-days: 7
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
