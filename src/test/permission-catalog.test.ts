@@ -17,7 +17,7 @@ describe("Transitional permission registry", () => {
     const keys = PERMISSION_CATALOG.map(item => item.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual([...keys].sort());
-    for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete", "tasks.create", "tasks.view_details", "tasks.edit_description", "requests.transition", "requests.edit_fields", "requests.approve_transition", "requests.wip_override", "requests.wip_audit_view"]) {
+    for (const key of ["analytics.canonical_view", "catalog.view", "catalog.create", "catalog.edit", "catalog.delete", "tasks.create", "tasks.view_details", "tasks.edit_description", "requests.transition", "requests.edit_fields", "requests.approve_transition", "requests.wip_override", "requests.wip_audit_view"]) {
       expect(isRegisteredPermission(key)).toBe(true);
     }
     for (const item of PERMISSION_CATALOG) {
@@ -39,6 +39,13 @@ describe("Transitional permission registry", () => {
     expect(hasExplicitPermission({ ...enabled, permissions: ["requests.wip_audit_view"] }, "requests.wip_audit_view")).toBe(true);
   });
 
+  it("keeps aggregate analytics independent from card and history grants",()=>{
+    expect(hasExplicitPermission({...enabled,permissions:["tasks.view_details","history.view"]},"analytics.canonical_view")).toBe(false);
+    const reporting={...enabled,permissions:["analytics.canonical_view"]};
+    expect(hasExplicitPermission(reporting,"analytics.canonical_view")).toBe(true);
+    expect(hasExplicitPermission(reporting,"tasks.view_details")).toBe(false);
+    expect(hasExplicitPermission(reporting,"history.view")).toBe(false);
+  });
   it("does not grant WIP override implicitly", () => {
     expect(isRegisteredPermission("requests.wip_override")).toBe(true);
     const owner = { ...enabled, role: "superuser" };
