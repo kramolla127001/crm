@@ -6,7 +6,7 @@ import {settingsSections,type SettingsSection,type SettingsSectionId} from "@/li
 
 export const Route=createFileRoute("/_app/settings")({component:SettingsPage});
 const icons:Record<SettingsSectionId,typeof Workflow>={processes:Workflow,roles:ShieldCheck,organization:Network,boards:PanelsTopLeft,"legacy-boards":PanelsTopLeft,"legacy-administration":Settings2};
-function SettingsPage(){
+export function SettingsPage(){
  const me=useMe();
  const sections=settingsSections(me);
  if(!sections.length)return <div className="space-y-3"><PageHeader title="Настройки"/><p role="status">Недостаточно прав для администрирования.</p></div>;
@@ -18,7 +18,7 @@ function SettingsPage(){
    if(!items.length)return null;
    return <section key={group} className="space-y-3" aria-label={group==="canonical"?"Универсальная CRM":"Прежние разделы"}>
     <h2 className="text-base font-semibold">{group==="canonical"?"Универсальная CRM":"Прежние разделы"}</h2>
-    {group==="legacy"&&<p className="text-sm text-muted-foreground">Оставлены на период перехода к универсальной модели. Настройки этих разделов не изменяют правила новых заявок.</p>}
+    {group==="legacy"&&<p className="text-sm text-muted-foreground">Оставлены на период перехода. Не используйте прежние воронки для настройки универсальных заявок. Операции этих разделов проверяются отдельно.</p>}
     <div className="grid gap-3 md:grid-cols-2">{items.map(s=><SectionLink key={s.id} section={s}/>)}</div>
    </section>;
   })}
