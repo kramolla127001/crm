@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "policy": "Inventory classification only; no test exclusions. Legacy tests protect still-exposed legacy routes until a reviewed removal/replacement. Shared/mixed suites may contain historical assertions. Classification by feature and sampled source review, not exhaustive assertion certification.",
+  "policy": "Inventory classification only; no test exclusions. Legacy tests protect still-exposed legacy routes until a reviewed removal/replacement. Shared/mixed suites may contain historical assertions. Classification by feature and sampled source review, not exhaustive assertion certification. Source review additionally sampled legacy file and storage permission, protected-role, task assignment, UI and version contracts. Other suites (Deno and Node) are tracked separately.",
   "frontend": [
     {
       "path": "src/test/account-access.test.ts",
@@ -54,7 +54,7 @@
     },
     {
       "path": "src/test/asset-storage-location.test.ts",
-      "group": "legacy-transition",
+      "group": "shared-or-mixed",
       "status": "retain"
     },
     {
@@ -224,7 +224,7 @@
     },
     {
       "path": "src/test/kanban-scroll-mode.test.tsx",
-      "group": "legacy-transition",
+      "group": "shared-or-mixed",
       "status": "retain"
     },
     {
@@ -384,7 +384,7 @@
     },
     {
       "path": "src/test/role-groups.test.ts",
-      "group": "legacy-transition",
+      "group": "shared-or-mixed",
       "status": "retain"
     },
     {
@@ -424,7 +424,7 @@
     },
     {
       "path": "src/test/storage-browser.test.tsx",
-      "group": "legacy-transition",
+      "group": "shared-or-mixed",
       "status": "retain"
     },
     {
@@ -434,7 +434,7 @@
     },
     {
       "path": "src/test/storage-write.test.tsx",
-      "group": "legacy-transition",
+      "group": "shared-or-mixed",
       "status": "retain"
     },
     {
@@ -479,7 +479,7 @@
     },
     {
       "path": "src/test/system-role-reassignment.test.ts",
-      "group": "shared-or-mixed",
+      "group": "legacy-transition",
       "status": "retain"
     },
     {
@@ -679,7 +679,7 @@
     },
     {
       "path": "src/test/technician-permissions.test.ts",
-      "group": "legacy-transition",
+      "group": "shared-or-mixed",
       "status": "retain"
     },
     {
@@ -912,6 +912,18 @@
     {
       "path": "docs/e5/admin-audit.spec.sql",
       "group": "staged-canonical",
+      "status": "retain"
+    }
+  ],
+  "other": [
+    {
+      "path": "docs/e3/wip-gateway.deno.test.ts",
+      "group": "canonical-gateway",
+      "status": "retain"
+    },
+    {
+      "path": "scripts/compare-preview-baseline.test.mjs",
+      "group": "release-tooling",
       "status": "retain"
     }
   ]
