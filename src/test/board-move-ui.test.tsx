@@ -15,9 +15,9 @@ const options:BoardMoveOptions={request_id:"request",source_column_id:"source",r
 const mock=vi.mocked(gateway);
 const refresh=vi.fn();
 const close=vi.fn();
-function setup({target="target",stale=false,fail=false,wipEnabled=false}:{target?:string|null;stale?:boolean;fail?:boolean;wipEnabled?:boolean}={}){
+function setup({target="target",stale=false,fail=false,wipEnabled=false,required=false}:{target?:string|null;stale?:boolean;fail?:boolean;wipEnabled?:boolean;required?:boolean}={}){
  mock.mockImplementation(async op=>{
-  if(op==="crm_board_move_options")return {...options,revision:stale?"9007199254740994":source.revision} as never;
+  if(op==="crm_board_move_options")return {...options,choices:options.choices.map(c=>c.to_stage_id==="a"?{...c,responsible_required:required}:c),revision:stale?"9007199254740994":source.revision} as never;
   if(op==="crm_request_detail")return {id:"request",revision:source.revision,can_assign_responsible:true,can_override_wip:true,stage_responsibles:[],stage_responsible_ids:[]} as never;
   if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false,can_be_responsible:true},{id:"employee-c",name:"Employee C",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false}]} as never;
   if(op==="crm_board_handoff_many")return {id:"request",revision:"9007199254740994",stage_id:"a",stage_responsible_ids:["employee-b","employee-c"]} as never;
@@ -61,6 +61,21 @@ describe("board card move UI",()=>{
   await waitFor(()=>expect(refresh).toHaveBeenCalledWith("Этап заявки изменён."));
   expect(mock).toHaveBeenCalledWith("crm_board_handoff_many",{...source,target_column_id:"target",to_stage_id:"a",confirmed:true,next_responsible_ids:["employee-b","employee-c"],wip_reason:"Urgent"});
   expect(mock.mock.calls.filter(([op])=>op==="crm_board_move"||op==="crm_request_responsibles_set")).toHaveLength(0);
+ });
+ it("does not allow a required target through an ordinary board move",async()=>{
+  setup({wipEnabled:true,required:true});
+  fireEvent.click(await screen.findByRole("radio",{name:"Review / Approve"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:/Подтверждаю переход/}));
+  const button=screen.getByRole("button",{name:"Переместить"});
+  expect(button).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox",{name:/Передать ответственность или/}));
+  await screen.findByRole("checkbox",{name:"Employee B"});
+  expect(button).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Employee B"}));
+  await waitFor(()=>expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await waitFor(()=>expect(mock).toHaveBeenCalledWith("crm_board_handoff_many",{...source,target_column_id:"target",to_stage_id:"a",confirmed:true,next_responsible_ids:["employee-b"],wip_reason:null}));
+  expect(mock.mock.calls.filter(([op])=>op==="crm_board_move")).toHaveLength(0);
  });
  it("shows all permitted columns via the keyboard action",async()=>{
   setup({target:null});

@@ -52,3 +52,50 @@ BEGIN
  IF has_table_privilege('service_role','private.crm_request_responsibles','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('authenticated','private.crm_request_responsibles','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('anon','private.crm_request_responsibles','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Direct responsibility ACL'; END IF;
 END $test$;
 SELECT 'Multi responsibility and mandatory stage assertions passed' AS result;
+
+DO $extra$
+DECLARE rev bigint; staff uuid; role_id text; worker_a uuid; worker_b uuid; pr uuid; ver uuid; s uuid; a uuid; e uuid; q uuid; board uuid; c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();c3 uuid:=gen_random_uuid(); v jsonb; ids uuid[];
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ staff:=private.local_actor('published-access-staff'); SELECT role INTO STRICT role_id FROM public.profiles WHERE id=staff;
+ SELECT id INTO STRICT pr FROM private.e1_processes WHERE name='Multiple responsibility fixture';
+ SELECT id INTO STRICT ver FROM private.crm_process_versions WHERE process_id=pr;
+ SELECT id INTO STRICT s FROM private.crm_process_stages WHERE version_id=ver AND is_initial;
+ SELECT id INTO STRICT a FROM private.crm_process_stages WHERE version_id=ver AND name='Work';
+ SELECT id INTO STRICT e FROM private.crm_process_stages WHERE version_id=ver AND is_terminal;
+ SELECT employee_id INTO STRICT worker_a FROM private.crm_wip_rules WHERE name='Multi A';
+ SELECT employee_id INTO STRICT worker_b FROM private.crm_wip_rules WHERE name='Multi B';
+ ids:=ARRAY(SELECT x FROM unnest(ARRAY[worker_a,worker_b]) x ORDER BY x);
+ SELECT id INTO STRICT q FROM private.crm_requests WHERE title='Multi second';
+ v:=public.local_crm_board_save('fixture-token-3',rev,NULL,'Multi responsibility board',true,
+ jsonb_build_array(jsonb_build_object('id',c1,'name','Start','stage_ids',jsonb_build_array(s)),jsonb_build_object('id',c2,'name','Work','stage_ids',jsonb_build_array(a)),jsonb_build_object('id',c3,'name','Done','stage_ids',jsonb_build_array(e))),ARRAY[role_id]); board:=(v->>'id')::uuid;rev:=rev+1;
+ -- A database invariant is also enforced if a privileged maintenance write
+ -- accidentally clears the entire required set without a workflow command.
+ BEGIN
+  DELETE FROM private.crm_request_responsibles WHERE request_id=q;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  RAISE EXCEPTION 'Deferred required-stage invariant bypass';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ SET CONSTRAINTS ALL DEFERRED;
+ SET LOCAL ROLE service_role;
+ v:=public.local_crm_request_create_responsible_options('published-access-staff',pr,NULL,NULL,100,0);
+ IF v->>'responsible_required' IS DISTINCT FROM 'true' OR v->>'can_assign' IS DISTINCT FROM 'true'
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'items') x WHERE x->>'id'=worker_a::text)
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'items') x WHERE x->>'id'=worker_b::text)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(v->'items') x WHERE x->>'id'=staff::text) THEN RAISE EXCEPTION 'Initial assignment options scope'; END IF;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'tasks.assign',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
+ v:=public.local_crm_request_create_responsible_options('published-access-staff',pr,NULL,NULL,100,0);
+ IF v->>'can_assign' IS DISTINCT FROM 'false' OR v->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Initial directory disclosed without assign'; END IF;
+ BEGIN PERFORM public.local_crm_request_create_with_responsibles('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Unauthorized multi create','',ids,NULL);RAISE EXCEPTION 'Initial assignment without grant';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'tasks.assign',ARRAY['created'],ARRAY[]::uuid[]);rev:=rev+1;
+ v:=public.local_crm_board_move_options('published-access-staff',board,q,c1,0);
+ IF v#>>'{choices,0,responsible_required}' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Board missing mandatory target'; END IF;
+ BEGIN PERFORM public.local_crm_board_move('published-access-staff',board,q,c1,c2,0,a,false);RAISE EXCEPTION 'Ordinary board move bypassed mandatory assignment';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ v:=public.local_crm_board_handoff_many('published-access-staff',board,q,c1,c2,0,a,false,ids,NULL);
+ IF v->'stage_responsible_ids' IS DISTINCT FROM to_jsonb(ids) THEN RAISE EXCEPTION 'Board multiple handoff'; END IF;
+ PERFORM public.local_crm_request_responsibles_set('published-access-staff',q,1,ARRAY[worker_b],NULL);
+ PERFORM public.local_crm_board_move('published-access-staff',board,q,c2,c3,2,e,false);
+ RESET ROLE;
+ IF EXISTS(SELECT 1 FROM private.crm_request_responsibles WHERE request_id=q) OR EXISTS(SELECT 1 FROM private.crm_requests WHERE title='Unauthorized multi create') THEN RAISE EXCEPTION 'Board completion or denied creation atomicity';END IF;
+END $extra$;
+SELECT 'Multi responsibility directory, deferred invariant and board assertions passed' AS result;
