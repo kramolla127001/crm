@@ -6,7 +6,7 @@ export type ProcessTransition = {
   from_stage_id: string; to_stage_id: string;
   require_description: boolean; require_participant: boolean; require_confirmation: boolean;
   allowed_roles: string[];
-  completion_mode?: CompletionMode; completion_count?: number|null; required_field_keys?:string[];field_conditions?:FieldCondition[];
+  completion_mode?: CompletionMode; completion_count?: number|null; required_field_keys?:string[];field_conditions?:FieldCondition[];field_condition_groups?:FieldCondition[][];
 };
 export const fieldKinds=["text","multiline","integer","decimal","boolean","date","select"] as const;
 export type FieldKind=(typeof fieldKinds)[number];
@@ -64,6 +64,92 @@ export function fieldConditionProblems(conditions:FieldCondition[],fields:FieldD
   }else if(c.upper!==undefined)return ["Верхняя граница применима только к диапазону."];
  }
  return [];
+}
+export function transitionFieldConditions(edge:ProcessTransition):FieldCondition[]{
+ return [...(edge.field_conditions??[]),...(edge.field_condition_groups??[]).flat()];
+}
+export function transitionConditionProblems(edge:ProcessTransition,fields:FieldDefinition[]):string[]{
+ const common=edge.field_conditions??[],groups=edge.field_condition_groups??[];
+ if(groups.length>10||common.length+groups.reduce((n,g)=>n+g.length,0)>50)return ["Не более 10 групп и 50 условий на переход."];
+ if(groups.some(g=>g.length===0))return ["Группа альтернативных условий не может быть пустой."];
+ return [...new Set([common,...groups].flatMap(g=>fieldConditionProblems(g,fields)))];
+}
+/** Conservative contradiction detection: only provably impossible conjunctions. */
+export function conditionContradictions(conditions:FieldCondition[],fields:FieldDefinition[],requiredKeys:string[]=[]):string[]{
+ if(fieldConditionProblems(conditions,fields).length)return [];
+ const issues:string[]=[];
+ for(const f of fields){
+  const rules=conditions.filter(c=>c.field_key===f.key);
+  if(!rules.length)continue;
+  const absent=rules.some(c=>c.op==="absent");
+  if(absent&&(requiredKeys.includes(f.key)||rules.some(c=>c.op!=="absent"))){issues.push(f.label+": одновременно требуется отсутствие и наличие значения.");continue;}
+  if(absent)continue;
+  if(f.kind==="boolean"||f.kind==="select"){
+   let values:(boolean|string)[]=f.kind==="boolean"?[true,false]:f.options.map(o=>o.id);
+   for(const c of rules){
+    if(c.op==="eq")values=values.filter(v=>v===c.value);
+    else if(c.op==="neq")values=values.filter(v=>v!==c.value);
+    else if(c.op==="in"&&Array.isArray(c.value)){const allowed=c.value;values=values.filter(v=>typeof v==="string"&&allowed.includes(v));}
+   }
+   if(!values.length)issues.push(f.label+": нет значения, удовлетворяющего всем условиям.");
+   continue;
+  }
+  if(f.kind==="integer"||f.kind==="decimal"||f.kind==="date"){
+   const convert=(v:string)=>f.kind==="date"?BigInt(Date.parse(v+"T00:00:00Z")/86400000):scaledDecimal(v);
+   const step=f.kind==="integer"?1000000n:1n;
+   let lo:bigint|undefined,hi:bigint|undefined;
+   const lower=(v:bigint)=>{if(lo===undefined||v>lo)lo=v;};
+   const upper=(v:bigint)=>{if(hi===undefined||v<hi)hi=v;};
+   const excluded=new Set<bigint>();
+   for(const c of rules){
+    if(typeof c.value!=="string")continue;
+    const v=convert(c.value);
+    if(c.op==="eq"){lower(v);upper(v);}
+    else if(c.op==="neq")excluded.add(v);
+    else if(c.op==="gt")lower(v+step);
+    else if(c.op==="gte")lower(v);
+    else if(c.op==="lt")upper(v-step);
+    else if(c.op==="lte")upper(v);
+    else if(c.op==="between"&&typeof c.upper==="string"){lower(v);upper(convert(c.upper));}
+   }
+   if(lo!==undefined&&hi!==undefined){
+    const l:bigint=lo,h:bigint=hi;
+    const removed=BigInt([...excluded].filter(v=>v>=l&&v<=h).length);
+    if(l>h||(h-l)/step+1n<=removed)issues.push(f.label+": несовместимые числовые или календарные границы.");
+   }
+   continue;
+  }
+  const eq=rules.find(c=>c.op==="eq");
+  if(eq&&typeof eq.value==="string"){
+   const value=eq.value;
+   if(rules.some(c=>(c.op==="eq"&&c.value!==value)||(c.op==="neq"&&c.value===value)||(c.op==="contains"&&typeof c.value==="string"&&!value.includes(c.value))))issues.push(f.label+": несовместимые текстовые условия.");
+  }
+ }
+ return issues;
+}
+export function transitionFeasibility(edge:ProcessTransition,fields:FieldDefinition[]){
+ const common=edge.field_conditions??[],groups=edge.field_condition_groups??[];
+ const shared=conditionContradictions(common,fields,edge.required_field_keys??[]);
+ const alternatives=groups.map(g=>conditionContradictions([...common,...g],fields,edge.required_field_keys??[]));
+ return {shared,alternatives,impossible:shared.length>0||(alternatives.length>0&&alternatives.every(a=>a.length>0))};
+}
+/** Advisory graph check, not a proof that a process is executable for a particular user. */
+export function workflowFeasibilityWarnings(graph:ProcessGraph):string[]{
+ const fields=graph.fields??[];
+ const usable=graph.transitions.filter(e=>e.allowed_roles.length>0&&!transitionFeasibility(e,fields).impossible);
+ const terminal=new Set(graph.stages.filter(s=>s.is_terminal).map(s=>s.id));
+ const initial=graph.stages.filter(s=>s.is_initial).map(s=>s.id);
+ const reachable=new Set(initial);
+ const finishable=new Set(terminal);
+ for(let i=0;i<graph.stages.length;i++){
+  for(const e of usable){if(reachable.has(e.from_stage_id))reachable.add(e.to_stage_id);if(finishable.has(e.to_stage_id))finishable.add(e.from_stage_id);}
+ }
+ const warnings:string[]=[];
+ for(const s of graph.stages){
+  if(!reachable.has(s.id))warnings.push("Этап «"+s.name+"» недостижим через переходы с назначенными ролями и без выявленных противоречий.");
+  if(!finishable.has(s.id))warnings.push("Из этапа «"+s.name+"» не найден путь к завершению через такие переходы.");
+ }
+ return warnings;
 }
 export type FormContext="detail"|"create";
 export type FormSection={id:string;label:string;field_keys:string[]};
@@ -171,6 +257,7 @@ export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () 
       allowed_roles: [...edge.allowed_roles],
       ...(edge.required_field_keys!==undefined?{required_field_keys:[...edge.required_field_keys]}:{}),
       ...(edge.field_conditions!==undefined?{field_conditions:edge.field_conditions.map(c=>({...c,...(Array.isArray(c.value)?{value:[...c.value]}:{})}))}:{}),
+      ...(edge.field_condition_groups!==undefined?{field_condition_groups:edge.field_condition_groups.map(g=>g.map(c=>({...c,...(Array.isArray(c.value)?{value:[...c.value]}:{})})))}:{}),
     })),
   };
 }
@@ -180,7 +267,7 @@ export function graphProblems(graph: ProcessGraph): string[] {
   const problems: string[] = [...fieldProblems(graph.fields??[],stages),...formLayoutProblems(graph.form_layout,graph.fields??[])];
   const fieldKeys=new Set((graph.fields??[]).map(f=>f.key));
   if(transitions.some(e=>{const keys=e.required_field_keys??[];return keys.length>100||new Set(keys).size!==keys.length||keys.some(k=>!fieldKeys.has(k));})) problems.push("Условия переходов ссылаются на отсутствующие или повторяющиеся поля.");
-  for(const e of transitions)for(const issue of fieldConditionProblems(e.field_conditions??[],graph.fields??[]))if(!problems.includes(issue))problems.push(issue);
+  for(const e of transitions)for(const issue of transitionConditionProblems(e,graph.fields??[]))if(!problems.includes(issue))problems.push(issue);
   if (stages.length < 2 || stages.length > 32) problems.push("Необходимо от 2 до 32 этапов.");
   const initial = stages.filter(s => s.is_initial);
   const terminal = stages.filter(s => s.is_terminal);
