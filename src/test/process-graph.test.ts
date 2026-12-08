@@ -137,10 +137,11 @@ describe("Process graph editor model",()=>{
     expect(transitionConditionProblems({...edge,field_condition_groups:[[]]},fields)).not.toEqual([]);
     const g:ProcessGraph={...graph,fields,transitions:graph.transitions.map((e,i)=>i===0?impossible:{...e,allowed_roles:["operator"]})};
     expect(workflowFeasibilityWarnings(g).length).toBeGreaterThan(0);
-    const copy=cloneProcessGraph({...g,transitions:[{...edge,field_condition_groups:[[{field_key:"category",op:"in",value:["a"]}]]}]});
+    const source:ProcessGraph={...g,transitions:[{...edge,field_condition_groups:[[{field_key:"category",op:"in",value:["a"]}]]}]};
+    const copy=cloneProcessGraph(source);
     (copy.transitions[0]!.field_condition_groups![0]![0]!.value as string[]).push("b");
     expect(copy.transitions[0]!.field_condition_groups![0]![0]!.value).toEqual(["a","b"]);
-    expect(edge.field_condition_groups![0]![0]!.value).toBe("9007199254740993.125");
+    expect(source.transitions[0]!.field_condition_groups![0]![0]!.value).toEqual(["a"]);
   });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
