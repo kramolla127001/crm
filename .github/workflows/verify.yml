@@ -193,6 +193,9 @@ jobs:
           docker exec "$name" psql "${psql_args[@]}" -c "SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$target_request',2,NULL,NULL);"
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$target_request' AND revision=3 AND stage_responsible_id IS NULL")" = 1
           echo "Canonical mutation actor concurrent-write assertions passed"
+          # Replace the earlier single-responsibility candidate only after its
+          # existing contention fixtures; validate the new canonical model.
+          docker exec "$name" psql "${psql_args[@]}" -f /tmp/e3/multi-responsibility.spec.sql
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
