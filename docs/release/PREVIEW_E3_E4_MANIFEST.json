@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "preview_project": "viyntuqohngjqdtdlnhg",
+  "preview_branch": "b97fd3fc01aedddc432de13987d82bf861fa0b05",
+  "production_branch": "314889060b4e466fe58e89cfc3ebf76b94185091",
+  "baseline_migration": "20261207111909",
+  "gateway_baseline": {
+    "version": 19,
+    "bundle_sha256": "38f9b0936eae19d68367c7522eb0b5d3d681eacd987ac1e492cf09f86a272767",
+    "verify_jwt": false,
+    "files": {
+      "index.ts": "730793248153c1e198a19c61075c13004056a131",
+      "image-processing.ts": "bf1c5a83a5025575833462f2510f0af93d5dd159",
+      "image-validation.ts": "0d6b635819721232f31b65e326410999885d8b39",
+      "login-security.ts": "70575d25b8cfc1d577646d10c7f83a25224b5724",
+      "uuid-validation.ts": "f7b834683ade5e21972c86b617883a183bc5e669",
+      "stylist-library.ts": "7dd5368c2ce30c8305ad7caa30c2df3cdff8e6ac",
+      "stylist-library-category.ts": "32011a582fbec0522b096d98caa4a4afd2c21710",
+      "stylist-library-paths.ts": "a2ec3c3d58167e8bbe275d4229db0feac0fe8adc",
+      "asset-storage-location.ts": "8e96e92a45f75b1e9a38f894ea27f75a74e22791",
+      "http.ts": "ec2f53ddfb51e9782949f7cc7bb3de4034092136",
+      "rpc-errors.ts": "521e05066660532696536f33d267f7a4875e6b55"
+    }
+  },
+  "e3": {
+    "source": "80ecd4f45e520e77e4893e6e1cf39ebaccf17129",
+    "sql": [
+      {
+        "path": "docs/e3/workflow-wip.candidate.sql",
+        "blob": "745a957f47aa99a0bb97784b278a7bdd6402f927"
+      },
+      {
+        "path": "docs/e3/workflow-wip-integration.candidate.sql",
+        "blob": "f2d17e090c6a241df91ba77d1bcdeda80e5d5d18"
+      },
+      {
+        "path": "docs/e3/board-wip-warning.candidate.sql",
+        "blob": "0d2ef3752358c636135be919c0b094d2c65ed1f4"
+      },
+      {
+        "path": "docs/e3/stage-responsibility.candidate.sql",
+        "blob": "1b8507470c320563f6a53b91618648b817fbea96"
+      },
+      {
+        "path": "docs/e3/wip-audit.candidate.sql",
+        "blob": "37720187b3612b7fcd2a46445cbe7e3e5772c74a"
+      },
+      {
+        "path": "docs/e3/multi-responsibility.candidate.sql",
+        "blob": "f7f8c5bfcdc1c9a0f539ea9ab194451537526f4f"
+      },
+      {
+        "path": "docs/e3/transition-completion.candidate.sql",
+        "blob": "dc8fd63bed04c7b8c8efb04779ef55660b5ec246"
+      }
+    ],
+    "gateway": {
+      "source_blobs": {
+        "index.ts": "d84a289f87957ab204f43fd33fd03be650303471",
+        "image-processing.ts": "bf1c5a83a5025575833462f2510f0af93d5dd159",
+        "image-validation.ts": "0d6b635819721232f31b65e326410999885d8b39",
+        "login-security.ts": "70575d25b8cfc1d577646d10c7f83a25224b5724",
+        "uuid-validation.ts": "f7b834683ade5e21972c86b617883a183bc5e669",
+        "stylist-library.ts": "7dd5368c2ce30c8305ad7caa30c2df3cdff8e6ac",
+        "stylist-library-category.ts": "32011a582fbec0522b096d98caa4a4afd2c21710",
+        "stylist-library-paths.ts": "a2ec3c3d58167e8bbe275d4229db0feac0fe8adc",
+        "asset-storage-location.ts": "8e96e92a45f75b1e9a38f894ea27f75a74e22791",
+        "http.ts": "ec2f53ddfb51e9782949f7cc7bb3de4034092136",
+        "rpc-errors.ts": "ca284123a395b80be2cc0aad83300389f12eb631",
+        "wip-routes.ts": "4a75948c245a67fb9c91e687a94c7152c31f8498"
+      },
+      "selected_index_blob": "e8c04db733d084f743c607ed4c00880ef3b84783",
+      "route_count": 15,
+      "ci_run": 47956778289
+    }
+  },
+  "e4": {
+    "source": "726b4e41dc7d565aecd9f0bd42632980ccb88885",
+    "sql": [
+      {
+        "path": "docs/e4/typed-fields.candidate.sql",
+        "blob": "6aa21b40d40e54b2aa50b35c6580e2b66c404f10"
+      },
+      {
+        "path": "docs/e4/required-fields.candidate.sql",
+        "blob": "d1e64bf1dba01b83c152812bd7be3ce0346f7549"
+      },
+      {
+        "path": "docs/e4/stage-field-access.candidate.sql",
+        "blob": "760ab846aeab876851e01593051c85ba3c5d284f"
+      },
+      {
+        "path": "docs/e4/form-layout.candidate.sql",
+        "blob": "956f7699f1742048e53178cf082c476c6f6b42c2"
+      },
+      {
+        "path": "docs/e4/form-tabs.candidate.sql",
+        "blob": "ae5c58368a667019a9a02b53524ec1872a4dda32"
+      },
+      {
+        "path": "docs/e4/field-conditions.candidate.sql",
+        "blob": "dd0700bf0e4a09a6bfd8d1065878de7cd6d54597"
+      },
+      {
+        "path": "docs/e4/condition-groups.candidate.sql",
+        "blob": "241c4f6aa2dc28873dcdea233d5498da9ec07ae0"
+      }
+    ],
+    "gateway": {
+      "source_blobs": {
+        "index.ts": "d84a289f87957ab204f43fd33fd03be650303471",
+        "image-processing.ts": "bf1c5a83a5025575833462f2510f0af93d5dd159",
+        "image-validation.ts": "0d6b635819721232f31b65e326410999885d8b39",
+        "login-security.ts": "70575d25b8cfc1d577646d10c7f83a25224b5724",
+        "uuid-validation.ts": "f7b834683ade5e21972c86b617883a183bc5e669",
+        "stylist-library.ts": "7dd5368c2ce30c8305ad7caa30c2df3cdff8e6ac",
+        "stylist-library-category.ts": "32011a582fbec0522b096d98caa4a4afd2c21710",
+        "stylist-library-paths.ts": "a2ec3c3d58167e8bbe275d4229db0feac0fe8adc",
+        "asset-storage-location.ts": "8e96e92a45f75b1e9a38f894ea27f75a74e22791",
+        "http.ts": "ec2f53ddfb51e9782949f7cc7bb3de4034092136",
+        "rpc-errors.ts": "4dfb66576bf67d2645df09892aec0cfa8bf2f6a0",
+        "wip-routes.ts": "e19c97345867ef3e356588669e0dd22a60898150"
+      },
+      "selected_index_blob": "e8c04db733d084f743c607ed4c00880ef3b84783",
+      "route_count": 19,
+      "ci_run": 47966940504
+    }
+  }
+}
