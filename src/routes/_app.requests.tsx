@@ -9,7 +9,7 @@ import { RequestHandoff } from "@/components/requests/request-handoff";
 import { TransitionCompletion } from "@/components/requests/transition-completion";
 import { StageResponsibility } from "@/components/requests/stage-responsibility";
 import { ResponsiblePicker,type ResponsibleChoice } from "@/components/requests/responsible-picker";
-import { RequestFields,FieldControl,validFieldValue } from "@/components/requests/request-fields";
+import { RequestFields,FieldControl,FieldSections,validFieldValue } from "@/components/requests/request-fields";
 import { RequestActivity } from "@/components/requests/request-activity";
 import { LocalApiError } from "@/lib/local-client";
 import { prepareConfiguredCreateAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
@@ -150,7 +150,7 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
   </>)}
   {option&&(form.isError?<ErrorState error={form.error} onRetry={()=>form.refetch()}/>:form.isPending||form.isFetching?<LoadingState/>:schema&&<section className="space-y-2 rounded-md border p-3" aria-label="Поля новой заявки">
    {schema.blocked&&<p role="alert" className="text-sm">Не выполнены условия доступа к обязательным полям. Обратитесь к администратору.</p>}
-   {stale?<><p role="alert">Версия или доступ к полям изменились. Проверьте новые условия.</p><Button type="button" disabled={disabled} onClick={()=>setFieldDraft(null)}>Сбросить значения полей</Button></>:schema.items.map(f=><FieldControl key={f.key} f={f} required={f.required} value={Object.hasOwn(values,f.key)?values[f.key]??null:null} disabled={disabled||schema.blocked} onChange={v=>{const next={...values};if(v===null)delete next[f.key];else next[f.key]=v;setFieldDraft({version:schema.version_id,values:next});}}/>)}
+   {stale?<><p role="alert">Версия или доступ к полям изменились. Проверьте новые условия.</p><Button type="button" disabled={disabled} onClick={()=>setFieldDraft(null)}>Сбросить значения полей</Button></>:<FieldSections items={schema.items} renderField={f=><FieldControl key={f.key} f={f} required={f.required} value={Object.hasOwn(values,f.key)?values[f.key]??null:null} disabled={disabled||schema.blocked} onChange={v=>{const next={...values};if(v===null)delete next[f.key];else next[f.key]=v;setFieldDraft({version:schema.version_id,values:next});}}/>}/>}
   </section>)}
   {page?.can_override_wip===true&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={disabled} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP при создании</label>}
   {useOverride&&<label className="block text-sm">Причина превышения при создании<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={disabled} onChange={e=>setReason(e.target.value)}/></label>}
