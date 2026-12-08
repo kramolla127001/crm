@@ -8,9 +8,9 @@ BEGIN
  IF baseline IS DISTINCT FROM '{"app_name":"CRM","timezone":"UTC","navigation":{"legacy_tasks":true,"catalog":true,"storage":true,"analytics":true}}'::jsonb THEN RAISE EXCEPTION 'Defaults'; END IF;
  s:='{"app_name":"  Synthetic CRM  ","timezone":"Europe/Amsterdam","navigation":{"legacy_tasks":false,"catalog":true,"storage":false,"analytics":true}}';
  SET LOCAL ROLE service_role;
- IF public.local_crm_system_settings_get('fixture-token-1') IS DISTINCT FROM baseline THEN RAISE EXCEPTION 'Public authenticated projection';END IF;
- BEGIN PERFORM public.local_crm_system_settings_admin_get('fixture-token-1');RAISE EXCEPTION 'Nonowner settings read';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- BEGIN PERFORM public.local_crm_system_settings_save('fixture-token-1',rev,s);RAISE EXCEPTION 'Nonowner save';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF public.local_crm_system_settings_get('published-access-staff') IS DISTINCT FROM baseline THEN RAISE EXCEPTION 'Public authenticated projection';END IF;
+ BEGIN PERFORM public.local_crm_system_settings_admin_get('published-access-staff');RAISE EXCEPTION 'Nonowner settings read';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_system_settings_save('published-access-staff',rev,s);RAISE EXCEPTION 'Nonowner save';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.local_crm_system_settings_get('invalid');RAISE EXCEPTION 'Anonymous settings';EXCEPTION WHEN invalid_authorization_specification THEN NULL;END;
  BEGIN PERFORM public.local_crm_system_settings_save('fixture-token-3',rev-1,s);RAISE EXCEPTION 'Stale settings';EXCEPTION WHEN serialization_failure THEN NULL;END;
  BEGIN PERFORM public.local_crm_system_settings_save('fixture-token-3',rev,jsonb_set(s,'{timezone}','"Mars/Olympus"'));RAISE EXCEPTION 'Invalid timezone';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
@@ -20,7 +20,7 @@ BEGIN
  BEGIN PERFORM public.local_crm_system_settings_save('fixture-token-3',rev,jsonb_set(s,'{app_name}','"  "'));RAISE EXCEPTION 'Blank name';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  v:=public.local_crm_system_settings_save('fixture-token-3',rev,s);rev:=rev+1;
  IF v->>'app_name' IS DISTINCT FROM 'Synthetic CRM' OR v->>'timezone' IS DISTINCT FROM 'Europe/Amsterdam' OR v->>'configuration_revision' IS DISTINCT FROM rev::text OR v#>'{navigation,storage}' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'Settings roundtrip';END IF;
- IF public.local_crm_system_settings_get('fixture-token-1') IS DISTINCT FROM (v-'configuration_revision') THEN RAISE EXCEPTION 'Authenticated presentation projection';END IF;
+ IF public.local_crm_system_settings_get('published-access-staff') IS DISTINCT FROM (v-'configuration_revision') THEN RAISE EXCEPTION 'Authenticated presentation projection';END IF;
  IF public.local_crm_system_settings_admin_get('fixture-token-3') IS DISTINCT FROM v THEN RAISE EXCEPTION 'Owner readback';END IF;
  IF public.local_crm_system_settings_save('fixture-token-3',rev,v-'configuration_revision') IS DISTINCT FROM v THEN RAISE EXCEPTION 'No-op revision';END IF;
  v:=public.local_crm_admin_audit_list('fixture-token-3',NULL,1);
