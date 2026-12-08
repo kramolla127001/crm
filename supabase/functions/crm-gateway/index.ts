@@ -435,6 +435,16 @@ Deno.serve(async (req) => {
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Организационная структура ещё не подключена.",code:"E5_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
+    // E5 read-only administrative audit. Bound owner is checked in SQL.
+    if (op === "crm_admin_audit_list") {
+      const cursor=data.before_revision;
+      if (cursor!==null && (typeof cursor!=="string" || !/^[1-9][0-9]{0,18}$/.test(cursor) || BigInt(cursor)>9223372036854775807n))
+        return respond({error:"Некорректная страница журнала."},400);
+      const {data:result,error}=await admin.rpc("local_crm_admin_audit_list",{p_token:token,p_before_revision:cursor,p_limit:50});
+      if(error?.code==="PGRST202"||error?.code==="42883")
+        return respond({error:"Журнал настроек ещё не подключён.",code:"E5_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_role_admin_get" || op === "crm_role_grant_set" || op === "crm_role_rename") {
       const revision = data.configuration_revision;
       const isRead = op === "crm_role_admin_get";
