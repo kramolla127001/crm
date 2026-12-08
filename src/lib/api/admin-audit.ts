@@ -7,5 +7,13 @@ const labels:Readonly<Record<string,string>>={
  "org.unit.save":"Изменение подразделения или команды","employee.role.set":"Назначение роли",
  "employee.create":"Создание сотрудника","employee.active.set":"Изменение активности сотрудника",
  "process.draft.save":"Сохранение процесса","process.publish":"Публикация процесса","transition.access.set":"Изменение доступа к переходу",
+ "e1.membership.set":"Изменение членства",
+ "transition.rules.set":"Изменение правил перехода",
+ "board.save":"Сохранение доски",
+ "board.display.set":"Изменение отображения доски",
+ "board.audience.set":"Изменение аудитории доски",
+ "board.shared_view.save":"Сохранение общего представления",
+ "board.shared_view.archive":"Архивирование общего представления",
+ "wip.rule.save":"Сохранение правила WIP",
 };
 export function adminAuditLabel(action:string):string{return Object.hasOwn(labels,action)?labels[action]!:"Другое изменение конфигурации";}
