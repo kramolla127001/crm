@@ -14,6 +14,7 @@ const labels:Readonly<Record<string,string>>={
  "board.audience.set":"Изменение аудитории доски",
  "board.shared_view.save":"Сохранение общего представления",
  "board.shared_view.archive":"Архивирование общего представления",
+ "system.module.set":"Изменение доступности модуля",
  "system.settings.save":"Изменение системных настроек",
  "wip.rule.save":"Сохранение правила WIP",
 };
