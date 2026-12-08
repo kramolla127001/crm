@@ -15,6 +15,9 @@ export function rpcErrorStatus(error: { code?: string; message?: string }): numb
 // Preserve actionable, explicitly known business failures. All other database
 // diagnostics stay in server logs instead of reaching browsers.
 export function safeRpcResponse(error: {code?:string;message?:string;details?:string}) {
+  if(error.code==="P0001" && error.details==="CRM_COMPLETION_REQUIRED") {
+    return respond({error:"Не набрано необходимое количество подтверждений ответственных.",code:"CRM_COMPLETION_REQUIRED"},409);
+  }
   if(error.code==="P0001" && error.details==="CRM_WIP_LIMIT") {
     return respond({error:"Достигнут лимит нагрузки. Освободите место или выберите другое назначение.",code:"CRM_WIP_LIMIT"},409);
   }

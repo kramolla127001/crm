@@ -227,6 +227,7 @@ jobs:
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_request_responsibles z JOIN private.crm_requests q ON q.id=z.request_id WHERE q.title='Multi race A'")" = 2
           rm -f "$a_log" "$b_log"
           echo "Multi-responsible atomic last-slot concurrency assertions passed"
+          docker exec "$name" psql "${psql_args[@]}" -f /tmp/e3/transition-completion.spec.sql
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test

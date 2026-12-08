@@ -103,7 +103,6 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
   }
  }
  const {data:result,error}=await rpc(rpcName,params);
- if(error?.code==="P0001"&&error.details==="CRM_COMPLETION_REQUIRED")return respond({error:"Не набрано необходимое количество подтверждений ответственных.",code:"CRM_COMPLETION_REQUIRED"},409);
  if(error?.code==="40001")return respond({error:"Данные изменились. Обновите карточку или настройки.",code:"WIP_CONFLICT"},409);
  if(error?.code==="22023"&&error.message==="Creation operation payload mismatch")return respond({error:"Ключ отправки уже связан с другими данными. Проверьте предыдущую заявку.",code:"CREATE_PAYLOAD_CONFLICT"},409);
  if(error?.code==="22023"||error?.code==="55000")return respond({error:"Операция недоступна или параметры не соответствуют правилам.",code:"WIP_INVALID"},422);
