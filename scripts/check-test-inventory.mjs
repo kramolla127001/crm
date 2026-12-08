@@ -19,4 +19,19 @@ for(const kind of ["frontend","sql","other"]){
  for(const row of rows)groups[row.group]=(groups[row.group]??0)+1;
  console.log(kind,groups);
 }
-if(!process.exitCode)console.log("All listed suites accounted for; no exclusions applied.");
+// Check the explicit psql entrypoints and recursively follow spec includes.
+// This verifies wiring, not whether the SQL or assertions pass.
+const workflow=readFileSync(resolve(root,".github/workflows/verify.yml"),"utf8");
+const reached=new Set();
+function visitSpec(path){
+ if(reached.has(path))return;
+ reached.add(path);
+ const text=readFileSync(resolve(root,path),"utf8");
+ for(const match of text.matchAll(/^\\ir\s+([^\s]+\.spec\.sql)\s*$/gm)){
+  visitSpec(relative(root,resolve(root,path,"..",match[1])).replaceAll("\\","/"));
+ }
+}
+for(const match of workflow.matchAll(/-f \/tmp\/(e\d+\/[a-z0-9-]+\.spec\.sql)/g))visitSpec("docs/"+match[1]);
+const unwired=actual.sql.filter(path=>!reached.has(path));
+if(unwired.length){console.error("SQL suites not reached by CI:",unwired);process.exitCode=1;}
+if(!process.exitCode)console.log("All listed suites accounted for; SQL suites wired; no exclusions applied.");
