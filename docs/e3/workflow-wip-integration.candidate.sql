@@ -1,3 +1,88 @@
+-- Canonical mutation authorization. The caller must first acquire the
+-- E1 configuration lock (shared for requests, exclusive for configuration).
+-- Existing read-only projections intentionally retain snapshot authorization.
+CREATE FUNCTION private.crm_lock_mutation_actor(p_token text)
+RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=''
+AS $f$
+DECLARE v_actor uuid; v_role text; v_session_actor uuid;
+BEGIN
+ v_actor:=private.local_actor(p_token);
+ IF v_actor IS NULL THEN RETURN NULL; END IF;
+ BEGIN
+  SELECT user_id INTO v_session_actor FROM private.app_sessions
+   WHERE token_digest=encode(extensions.digest(p_token,'sha256'),'hex') AND user_id=v_actor FOR SHARE NOWAIT;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  PERFORM 1 FROM public.app_users WHERE id=v_actor FOR SHARE NOWAIT;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT role INTO v_role FROM public.profiles WHERE id=v_actor FOR SHARE NOWAIT;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  PERFORM 1 FROM public.app_roles WHERE slug=v_role FOR SHARE NOWAIT;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+ EXCEPTION WHEN lock_not_available THEN
+  RAISE EXCEPTION 'Authorization changed; refresh and retry' USING errcode='40001';
+ END;
+ -- Resolve session, account and role again after the locks; E1 grants and
+ -- membership changes are serialized by the caller's configuration lock.
+ IF private.local_actor(p_token) IS DISTINCT FROM v_session_actor THEN RETURN NULL; END IF;
+ RETURN v_actor;
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.crm_lock_mutation_actor(text) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.e1_admin_guard(p_token text,p_expected_revision bigint)
+RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=''
+AS $e1$
+DECLARE
+ v_state private.e1_admin_state%ROWTYPE;
+ v_actor uuid;
+BEGIN
+ SELECT * INTO v_state FROM private.e1_admin_state WHERE singleton FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'E1 owner not configured' USING errcode='42501'; END IF;
+ v_actor:=private.crm_lock_mutation_actor(p_token);
+ IF v_actor IS NULL OR v_actor<>v_state.owner_id OR NOT EXISTS (
+   SELECT 1 FROM public.profiles p JOIN public.app_roles r ON r.slug=p.role
+   WHERE p.id=v_actor AND p.active AND r.active AND r.slug='superuser'
+ ) THEN RAISE EXCEPTION 'Owner authorization required' USING errcode='42501'; END IF;
+ IF p_expected_revision IS DISTINCT FROM v_state.revision THEN
+   RAISE EXCEPTION 'Configuration revision conflict' USING errcode='40001';
+ END IF;
+ RETURN v_actor;
+END;
+$e1$;
+REVOKE ALL ON FUNCTION private.e1_admin_guard(text,bigint) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION public.local_crm_request_edit_description(
+ p_token text,p_request uuid,p_expected_revision bigint,p_description text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_actor uuid; v_request private.crm_requests%ROWTYPE; v_revision bigint;
+BEGIN
+ PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
+ v_actor:=private.crm_lock_mutation_actor(p_token);
+ IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
+ SELECT * INTO v_request FROM private.crm_requests WHERE id=p_request FOR UPDATE;
+ IF NOT FOUND OR NOT private.crm_has_request_permission(p_token,'tasks.edit_description',p_request)
+ THEN RAISE EXCEPTION 'Request access denied' USING errcode='42501'; END IF;
+ IF p_expected_revision IS DISTINCT FROM v_request.revision THEN RAISE EXCEPTION 'Revision conflict' USING errcode='40001'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.crm_process_stages s JOIN private.crm_process_versions v ON v.id=s.version_id
+  WHERE s.id=v_request.stage_id AND v.id=v_request.version_id AND NOT s.is_terminal AND v.published_at IS NOT NULL)
+ THEN RAISE EXCEPTION 'Request is not editable' USING errcode='55000'; END IF;
+ IF p_description IS NULL OR length(p_description)>20000 THEN RAISE EXCEPTION 'Invalid description' USING errcode='22023'; END IF;
+ IF p_description IS NOT DISTINCT FROM v_request.description THEN
+  RETURN jsonb_build_object('id',p_request,'revision',v_request.revision::text,'changed',false);
+ END IF;
+ UPDATE private.crm_requests SET description=p_description,revision=revision+1,updated_at=clock_timestamp()
+ WHERE id=p_request RETURNING revision INTO v_revision;
+ -- Audit which field changed, without duplicating possibly sensitive content.
+ INSERT INTO private.crm_request_events(request_id,actor_id,revision,action,changed_fields)
+ VALUES(p_request,v_actor,v_revision,'request.description.updated',jsonb_build_array('description'));
+ RETURN jsonb_build_object('id',p_request,'revision',v_revision::text,'changed',true);
+END;
+$f$;
+REVOKE ALL ON FUNCTION public.local_crm_request_edit_description(text,uuid,bigint,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_request_edit_description(text,uuid,bigint,text) TO service_role;
+
 -- E3.6 integration candidate: preserve existing RPCs, add explicit override RPCs.
 -- Definitions derived from the verified Preview functions; no cloud writes.
 CREATE OR REPLACE FUNCTION private.e1_admin_set_task_grant(p_token text, p_expected_revision bigint, p_role text, p_key text, p_scopes text[], p_processes uuid[])
@@ -73,7 +158,7 @@ DECLARE v_actor uuid; v_version uuid; v_stage uuid; v_request private.crm_reques
 BEGIN
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- v_actor:=private.local_actor(p_token);
+ v_actor:=private.crm_lock_mutation_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  IF NOT private.crm_may_create_request(p_token,p_process,p_department,p_team)
  THEN RAISE EXCEPTION 'Request creation denied' USING errcode='42501'; END IF;
@@ -106,7 +191,7 @@ DECLARE v_actor uuid; v_digest bytea; v_existing private.crm_request_creation_ke
 BEGIN
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- v_actor:=private.local_actor(p_token);
+ v_actor:=private.crm_lock_mutation_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  IF p_operation_id IS NULL OR p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 1 AND 200
  OR p_description IS NULL OR length(p_description)>20000 THEN
@@ -147,7 +232,7 @@ DECLARE v_actor uuid; v_request private.crm_requests%ROWTYPE;
 BEGIN
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- v_actor:=private.local_actor(p_token);
+ v_actor:=private.crm_lock_mutation_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  SELECT * INTO v_request FROM private.crm_requests WHERE id=p_request FOR UPDATE;
  IF NOT FOUND OR NOT private.crm_has_request_permission(p_token,'requests.transition',p_request)
@@ -196,7 +281,7 @@ BEGIN
  -- Same lock order as canonical transition and admin configuration.
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- IF private.local_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
+ IF private.crm_lock_mutation_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  IF NOT private.crm_board_visible(p_token,p_board)
  OR NOT EXISTS(SELECT 1 FROM private.crm_boards WHERE id=p_board AND active)
  THEN RAISE EXCEPTION 'Board access denied' USING errcode='42501'; END IF;

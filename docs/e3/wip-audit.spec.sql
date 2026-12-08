@@ -176,3 +176,22 @@ BEGIN
  q:=(public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Eligibility race request','')->>'id')::uuid;
  PERFORM public.local_crm_request_participant_set('published-access-staff',q,0,worker,true);
 END $race$;
+
+-- Pure disposable fixture: verify that a revoked session cannot mutate an
+-- existing request, including a no-op assignment; no live auth flow.
+DO $actor$
+DECLARE q uuid; d text:=encode(extensions.digest('published-access-staff','sha256'),'hex');
+BEGIN
+ SELECT id INTO STRICT q FROM private.crm_requests WHERE title='Eligibility race request';
+ UPDATE private.app_sessions SET revoked_at=now() WHERE token_digest=d;
+ SET LOCAL ROLE service_role;
+ BEGIN
+  PERFORM public.local_crm_request_responsible_set('published-access-staff',q,1,NULL,NULL);
+  RAISE EXCEPTION 'Revoked session accepted';
+ EXCEPTION WHEN invalid_authorization_specification THEN NULL; END;
+ RESET ROLE;
+ UPDATE private.app_sessions SET revoked_at=NULL WHERE token_digest=d;
+ IF NOT EXISTS(SELECT 1 FROM private.crm_requests WHERE id=q AND revision=1 AND stage_responsible_id IS NULL) THEN RAISE EXCEPTION 'Revoked session modified request'; END IF;
+ IF has_function_privilege('anon','private.crm_lock_mutation_actor(text)','EXECUTE') OR has_function_privilege('authenticated','private.crm_lock_mutation_actor(text)','EXECUTE') OR has_function_privilege('service_role','private.crm_lock_mutation_actor(text)','EXECUTE') THEN RAISE EXCEPTION 'Mutation actor helper exposed'; END IF;
+END $actor$;
+SELECT 'Canonical mutation actor revocation and ACL assertions passed' AS result;

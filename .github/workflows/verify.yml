@@ -160,6 +160,39 @@ jobs:
           docker exec "$name" psql "${psql_args[@]}" -c "SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$target_request',1,'$target_id',NULL);"
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$target_request' AND revision=2 AND stage_responsible_id='$target_id'")" = 1
           echo "Employee eligibility concurrent-write assertions passed"
+          # Contention on the initiating user's session/account/profile/role.
+          # The assignment fixture is now at revision 2 after the prior test.
+          for lock_query in \
+            "SELECT 1 FROM private.app_sessions WHERE token_digest=encode(extensions.digest('published-access-staff','sha256'),'hex') FOR UPDATE" \
+            "SELECT 1 FROM public.app_users WHERE id=private.local_actor('published-access-staff') FOR UPDATE" \
+            "SELECT 1 FROM public.profiles WHERE id=private.local_actor('published-access-staff') FOR UPDATE" \
+            "SELECT 1 FROM public.app_roles WHERE slug=(SELECT role FROM public.profiles WHERE id=private.local_actor('published-access-staff')) FOR UPDATE"; do
+            a_log="$(mktemp)"
+            b_log="$(mktemp)"
+            docker exec -e PGAPPNAME=crm_actor_writer "$name" psql "${psql_args[@]}" \
+              -c "BEGIN; $lock_query; SELECT pg_sleep(10); ROLLBACK;" >"$a_log" 2>&1 &
+            a_pid=$!
+            a_ready=0
+            for i in $(seq 1 50); do
+              if [[ "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='crm_actor_writer' AND wait_event='PgSleep'")" == 1 ]]; then
+                a_ready=1; break
+              fi
+              sleep 0.1
+            done
+            if [[ "$a_ready" != 1 ]]; then cat "$a_log"; exit 1; fi
+            if docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+              -c "SET statement_timeout='3s'; SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$target_request',2,NULL,NULL);" >"$b_log" 2>&1; then
+              cat "$b_log"; exit 1
+            fi
+            cat "$b_log"
+            grep -q '40001: Authorization changed; refresh and retry' "$b_log"
+            if ! wait "$a_pid"; then cat "$a_log"; exit 1; fi
+            test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$target_request' AND revision=2 AND stage_responsible_id='$target_id'")" = 1
+            rm -f "$a_log" "$b_log"
+          done
+          docker exec "$name" psql "${psql_args[@]}" -c "SET ROLE service_role; SELECT public.local_crm_request_responsible_set('published-access-staff','$target_request',2,NULL,NULL);"
+          test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$target_request' AND revision=3 AND stage_responsible_id IS NULL")" = 1
+          echo "Canonical mutation actor concurrent-write assertions passed"
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test

@@ -184,7 +184,7 @@ DECLARE q private.crm_requests%ROWTYPE; v_actor uuid; v_revision bigint;
 BEGIN
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- v_actor:=private.local_actor(p_token);
+ v_actor:=private.crm_lock_mutation_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  SELECT * INTO q FROM private.crm_requests WHERE id=p_request FOR UPDATE;
  IF NOT FOUND OR NOT private.crm_has_request_permission(p_token,'tasks.view_details',p_request)
@@ -219,7 +219,7 @@ DECLARE v_actor uuid; v_request private.crm_requests%ROWTYPE;
 BEGIN
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- v_actor:=private.local_actor(p_token);
+ v_actor:=private.crm_lock_mutation_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  SELECT * INTO v_request FROM private.crm_requests WHERE id=p_request FOR UPDATE;
  IF NOT FOUND OR NOT private.crm_has_request_permission(p_token,'requests.transition',p_request)
@@ -279,7 +279,7 @@ BEGIN
  -- Same lock order as canonical transition and admin configuration.
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- IF private.local_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
+ IF private.crm_lock_mutation_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  IF NOT private.crm_board_visible(p_token,p_board)
  OR NOT EXISTS(SELECT 1 FROM private.crm_boards WHERE id=p_board AND active)
  THEN RAISE EXCEPTION 'Board access denied' USING errcode='42501'; END IF;
@@ -311,7 +311,7 @@ DECLARE v_actor uuid; v_request private.crm_requests%ROWTYPE; v_revision bigint;
 BEGIN
  PERFORM 1 FROM private.e1_admin_state WHERE singleton FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Authorization not configured' USING errcode='42501'; END IF;
- v_actor:=private.local_actor(p_token);
+ v_actor:=private.crm_lock_mutation_actor(p_token);
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
  SELECT * INTO v_request FROM private.crm_requests WHERE id=p_request FOR UPDATE;
  IF NOT FOUND OR NOT private.crm_has_request_permission(p_token,'tasks.view_details',p_request)
