@@ -435,6 +435,28 @@ Deno.serve(async (req) => {
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Организационная структура ещё не подключена.",code:"E5_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
+    // E5 module availability and E6 bounded read-only analytics.
+    if (op === "crm_module_availability_get" || op === "crm_module_admin_get" || op === "crm_module_admin_set") {
+      const revision=data.configuration_revision;
+      if(op==="crm_module_admin_set"&&(typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||data.module_key!=="canonical_analytics"||typeof data.enabled!=="boolean"))
+        return respond({error:"Некорректная настройка модуля."},400);
+      const rpcName=op==="crm_module_availability_get"?"local_crm_module_availability_get":op==="crm_module_admin_get"?"local_crm_module_admin_get":"local_crm_module_admin_set";
+      const params=op==="crm_module_admin_set"?{p_token:token,p_expected_revision:revision,p_key:data.module_key,p_enabled:data.enabled}:{p_token:token};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Управление модулями ещё не подключено.",code:"E5_NOT_AVAILABLE"},503);
+      if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
+    if (op === "crm_analytics_catalog" || op === "crm_analytics_overview") {
+      const validDate=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+      if(op==="crm_analytics_overview"&&(!validDate(data.from)||!validDate(data.until)||(data.process_id!==null&&!isUuid(data.process_id))))
+        return respond({error:"Некорректный период или процесс."},400);
+      const {data:result,error}=await admin.rpc(op==="crm_analytics_catalog"?"local_crm_analytics_catalog":"local_crm_analytics_overview",
+        op==="crm_analytics_catalog"?{p_token:token}:{p_token:token,p_from:data.from,p_until:data.until,p_process:data.process_id});
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Универсальная аналитика ещё не подключена.",code:"E6_NOT_AVAILABLE"},503);
+      if(error?.code==="22023"||error?.code==="22008"||error?.code==="22007")return respond({error:"Уточните период или выберите меньше этапов."},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E5 system presentation settings. Fixed RPCs; no dynamic method names.
     if (op === "crm_system_settings_get" || op === "crm_system_settings_admin_get" || op === "crm_system_settings_save") {
       const revision=data.configuration_revision;
