@@ -381,7 +381,11 @@ BEGIN
    OR jsonb_typeof(v_e->'allowed_roles') IS DISTINCT FROM 'array'
   THEN RAISE EXCEPTION 'Invalid transition' USING errcode='22023'; END IF;
   IF (v_e ? 'completion_mode' AND (jsonb_typeof(v_e->'completion_mode') IS DISTINCT FROM 'string' OR v_e->>'completion_mode' NOT IN ('none','one','all','count')))
-   OR (coalesce(v_e->>'completion_mode','none')='count' AND (jsonb_typeof(v_e->'completion_count') IS DISTINCT FROM 'number' OR (v_e->>'completion_count') !~ '^[1-9][0-9]{0,2} THEN RAISE EXCEPTION 'Too many roles' USING errcode='22023'; END IF;
+   OR (coalesce(v_e->>'completion_mode','none')='count' AND (jsonb_typeof(v_e->'completion_count') IS DISTINCT FROM 'number' OR NOT ((v_e->>'completion_count') ~ '^[1-9][0-9]{0,2}$')))
+   OR (coalesce(v_e->>'completion_mode','none')<>'count' AND v_e->'completion_count' IS NOT NULL AND v_e->'completion_count'<>'null'::jsonb)
+  THEN RAISE EXCEPTION 'Invalid completion condition' USING errcode='22023'; END IF;
+  IF coalesce(v_e->>'completion_mode','none')='count' AND (v_e->>'completion_count')::integer>100 THEN RAISE EXCEPTION 'Invalid completion condition' USING errcode='22023'; END IF;
+  IF jsonb_array_length(v_e->'allowed_roles')>256 THEN RAISE EXCEPTION 'Too many roles' USING errcode='22023'; END IF;
   FOR v_role IN SELECT value FROM jsonb_array_elements(v_e->'allowed_roles') LOOP
    IF jsonb_typeof(v_role) IS DISTINCT FROM 'string'
    OR NOT EXISTS(SELECT 1 FROM public.app_roles r WHERE r.slug=v_role#>>'{}' AND r.active AND NOT r.is_system)
@@ -427,67 +431,6 @@ BEGIN
   VALUES(v_version,(v_e->>'from_stage_id')::uuid,(v_e->>'to_stage_id')::uuid,
    (v_e->>'require_description')::boolean,(v_e->>'require_participant')::boolean,
    (v_e->>'require_confirmation')::boolean,coalesce(v_e->>'completion_mode','none'),(v_e->>'completion_count')::integer);
-  INSERT INTO private.crm_transition_role_grants(version_id,from_stage_id,to_stage_id,role_slug)
-   SELECT DISTINCT v_version,(v_e->>'from_stage_id')::uuid,(v_e->>'to_stage_id')::uuid,x.value
-   FROM jsonb_array_elements_text(v_e->'allowed_roles') x;
- END LOOP;
- v_new:=private.crm_graph_snapshot(v_version);
- v_revision:=private.e1_admin_record(v_actor,'process.draft.save',v_version::text,v_old,v_new);
- RETURN v_new||jsonb_build_object('configuration_revision',v_revision::text);
-END;
-$f$;
-REVOKE ALL ON FUNCTION public.local_crm_process_draft_save(text,bigint,uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.local_crm_process_draft_save(text,bigint,uuid,uuid,text,jsonb) TO service_role;
-
- OR (v_e->>'completion_count')::numeric>100))
-   OR (coalesce(v_e->>'completion_mode','none')<>'count' AND v_e->'completion_count' IS NOT NULL AND v_e->'completion_count'<>'null'::jsonb)
-  THEN RAISE EXCEPTION 'Invalid completion condition' USING errcode='22023'; END IF;
-  IF jsonb_array_length(v_e->'allowed_roles')>256 THEN RAISE EXCEPTION 'Too many roles' USING errcode='22023'; END IF;
-  FOR v_role IN SELECT value FROM jsonb_array_elements(v_e->'allowed_roles') LOOP
-   IF jsonb_typeof(v_role) IS DISTINCT FROM 'string'
-   OR NOT EXISTS(SELECT 1 FROM public.app_roles r WHERE r.slug=v_role#>>'{}' AND r.active AND NOT r.is_system)
-   THEN RAISE EXCEPTION 'Invalid transition role' USING errcode='22023'; END IF;
-  END LOOP;
- END LOOP;
-
- IF v_process IS NULL THEN
-  IF v_version IS NOT NULL OR p_name IS NULL OR length(btrim(p_name)) NOT BETWEEN 1 AND 120
-  THEN RAISE EXCEPTION 'Invalid new process' USING errcode='22023'; END IF;
-  v_process:=gen_random_uuid();
-  INSERT INTO private.e1_processes(id,name) VALUES(v_process,btrim(p_name));
- ELSE
-  IF p_name IS NOT NULL THEN RAISE EXCEPTION 'Process rename is a separate operation' USING errcode='22023'; END IF;
-  PERFORM 1 FROM private.e1_processes WHERE id=v_process AND active FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Process unavailable' USING errcode='55000'; END IF;
- END IF;
- IF v_version IS NULL THEN
-  SELECT coalesce(max(version_no),0)+1 INTO v_no FROM private.crm_process_versions WHERE process_id=v_process;
-  INSERT INTO private.crm_process_versions(process_id,version_no) VALUES(v_process,v_no) RETURNING id INTO v_version;
- ELSE
-  SELECT published_at INTO v_published FROM private.crm_process_versions
-   WHERE id=v_version AND process_id=v_process FOR UPDATE;
-  IF NOT FOUND OR v_published IS NOT NULL OR EXISTS(
-   SELECT 1 FROM private.crm_requests WHERE version_id=v_version)
-  THEN RAISE EXCEPTION 'Draft unavailable' USING errcode='55000'; END IF;
-  v_old:=private.crm_graph_snapshot(v_version);
-  -- Replace only this isolated draft. Any constraint failure rolls back the
-  -- entire save, including deletions, grant changes and configuration audit.
-  DELETE FROM private.crm_transition_role_grants WHERE version_id=v_version;
-  DELETE FROM private.crm_process_transitions WHERE version_id=v_version;
-  DELETE FROM private.crm_process_stages WHERE version_id=v_version;
- END IF;
- FOR v_s IN SELECT value FROM jsonb_array_elements(p_graph->'stages') LOOP
-  INSERT INTO private.crm_process_stages(id,version_id,name,position,is_initial,is_terminal,responsible_required)
-  VALUES((v_s->>'id')::uuid,v_version,btrim(v_s->>'name'),v_position,
-   (v_s->>'is_initial')::boolean,(v_s->>'is_terminal')::boolean,coalesce((v_s->>'responsible_required')::boolean,false));
-  v_position:=v_position+1;
- END LOOP;
- FOR v_e IN SELECT value FROM jsonb_array_elements(p_graph->'transitions') LOOP
-  INSERT INTO private.crm_process_transitions(version_id,from_stage_id,to_stage_id,
-   require_description,require_participant,require_confirmation)
-  VALUES(v_version,(v_e->>'from_stage_id')::uuid,(v_e->>'to_stage_id')::uuid,
-   (v_e->>'require_description')::boolean,(v_e->>'require_participant')::boolean,
-   (v_e->>'require_confirmation')::boolean);
   INSERT INTO private.crm_transition_role_grants(version_id,from_stage_id,to_stage_id,role_slug)
    SELECT DISTINCT v_version,(v_e->>'from_stage_id')::uuid,(v_e->>'to_stage_id')::uuid,x.value
    FROM jsonb_array_elements_text(v_e->'allowed_roles') x;
