@@ -27,6 +27,18 @@ describe("typed field form",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Отменить изменения"}));
   expect(dirty).toHaveBeenLastCalledWith(false);expect(save).not.toHaveBeenCalled();
  });
+ it("renders sections and help only for fields present in the authorized projection",()=>{
+  const grouped:RequestFieldsPage={...page,items:page.items.map((f,i)=>({...f,section:i===2?"Результаты":"Финансы",...(i===0?{help_text:"Введите сумму без округления"}:{})}))};
+  const save=vi.fn();render(<FieldEditor page={grouped} disabled={false} onSave={save} onDirty={vi.fn()}/>);
+  expect(screen.getByRole("heading",{name:"Финансы"})).toBeInTheDocument();
+  expect(screen.getByRole("heading",{name:"Результаты"})).toBeInTheDocument();
+  expect(screen.getByLabelText("Бюджет")).toHaveAccessibleDescription("Введите сумму без округления");
+  expect(screen.getByLabelText("Примечание")).toBeDisabled();
+  expect(screen.queryByRole("heading",{name:"Скрытая секция"})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Бюджет"),{target:{value:"0"}});
+  fireEvent.click(screen.getByRole("button",{name:"Сохранить поля"}));
+  expect(save).toHaveBeenCalledWith({amount:"0"});
+ });
  it("validates calendar dates and selected options",()=>{
   const date:RequestField={key:"d",label:"Date",kind:"date",options:[],value:null,editable:true};
   expect(validFieldValue(date,"2028-02-29")).toBe(true);expect(validFieldValue(date,"2026-02-29")).toBe(false);
