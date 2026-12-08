@@ -1,5 +1,5 @@
 import { describe,it,expect,vi } from "vitest";
-import {getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,type OrgSnapshot} from "@/lib/api/organization";
+import {getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,employeeOnboardingEnabled,createEmployeeAccount,setEmployeeActive,type OrgSnapshot} from "@/lib/api/organization";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const snapshot:OrgSnapshot={configuration_revision:"0",departments:[],teams:[],employees:[],roles:[],memberships:[
@@ -7,6 +7,13 @@ const snapshot:OrgSnapshot={configuration_revision:"0",departments:[],teams:[],e
  {kind:"department",unit_id:"d",user_id:"u",active:false}
 ]};
 describe("organization administration",()=>{
+ it("does not expose unapproved account lifecycle RPC calls",async()=>{
+  vi.mocked(gateway).mockClear();
+  expect(employeeOnboardingEnabled).toBe(false);
+  await expect(createEmployeeAccount("fixture","Synthetic fixture","not-a-live-secret","0")).rejects.toThrow("не включено");
+  await expect(setEmployeeActive("fixture",true,"0")).rejects.toThrow("не включено");
+  expect(gateway).not.toHaveBeenCalled();
+ });
  it("keeps team and department membership independent",()=>{
   expect(membershipActive(snapshot,"team","t","u")).toBe(true);
   expect(membershipActive(snapshot,"department","d","u")).toBe(false);
