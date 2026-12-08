@@ -19,6 +19,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
 BEGIN
  IF private.local_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000';END IF;
+ IF NOT private.crm_module_is_enabled('canonical_analytics') THEN RAISE EXCEPTION 'Analytics module disabled' USING errcode='42501';END IF;
  RETURN '{"version":1,"permission":"tasks.view_details","metrics":[{"key":"created","unit":"count","basis":"creation_cohort"},{"key":"open_now","unit":"count","basis":"current_stage_of_creation_cohort"},{"key":"terminal_now","unit":"count","basis":"current_stage_of_creation_cohort"},{"key":"created_by_day","unit":"count","basis":"creation_date_in_system_timezone"},{"key":"stage_distribution","unit":"count","basis":"current_versioned_stage_of_creation_cohort"}],"max_days":366,"max_stage_groups":200}'::jsonb;
 END;
 $f$;
@@ -31,6 +32,7 @@ AS $f$
 DECLARE zone text; period tstzrange; result jsonb; group_count bigint;
 BEGIN
  IF private.local_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000';END IF;
+ IF NOT private.crm_module_is_enabled('canonical_analytics') THEN RAISE EXCEPTION 'Analytics module disabled' USING errcode='42501';END IF;
  SELECT timezone INTO zone FROM private.crm_system_settings WHERE singleton;
  period:=private.crm_analytics_period(p_from,p_until,zone);
  WITH visible AS MATERIALIZED (
