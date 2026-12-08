@@ -14,6 +14,12 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+  it("matches the canonical settings and request workspaces", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    for (const route of ["settings", "requests", "processes", "roles", "organization"]) {
+      expect(router.matchRoutes("/"+route).at(-1)?.routeId).toBe("/_app/"+route);
+    }
+  });
   it("matches the canonical board route separately from legacy boards", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes("/canonical-boards").at(-1)?.routeId).toBe("/_app/canonical-boards");
