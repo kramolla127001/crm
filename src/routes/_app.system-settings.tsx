@@ -25,6 +25,7 @@ function Workspace({ownerId}:{ownerId:string}){
    const next=await saveSystemSettings(s,revision);
    await client.cancelQueries({queryKey:key});client.setQueryData(key,next);
    await client.invalidateQueries({queryKey:["crm-system-settings",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-module-admin",ownerId]});
    await client.invalidateQueries({queryKey:["crm-admin-audit",ownerId]});
    setNotice("Настройки сохранены.");
   }catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить настройки.");setReload(true);}
