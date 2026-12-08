@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordGeneratorField } from "@/components/admin/password-generator-field";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
-import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,createEmployeeAccount,setEmployeeActive,
+import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,createEmployeeAccount,setEmployeeActive,employeeOnboardingEnabled,
  type OrgSnapshot,type UnitKind,type Employee } from "@/lib/api/organization";
 
 export const Route=createFileRoute("/_app/organization")({component:OrganizationPage});
@@ -81,10 +81,10 @@ function Workspace({ownerId}:{ownerId:string}){
   </section>
   <section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Сотрудники</h2>
-   <EmployeeCreateForm disabled={disabled} onCreate={(login,name,password)=>void run(async()=>{
+   {employeeOnboardingEnabled?<EmployeeCreateForm disabled={disabled} onCreate={(login,name,password)=>void run(async()=>{
     const created=await createEmployeeAccount(login,name,password,revision);
     setEmployee(created.id);
-   },"Учётная запись создана в отключённом состоянии. Назначьте роль и активируйте сотрудника.")}/>
+   },"Учётная запись создана в отключённом состоянии. Назначьте роль и активируйте сотрудника.")}/>:<p className="text-sm text-muted-foreground">Создание и активация сотрудников недоступны до отдельного релиза.</p>}
 
    <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={disabled} onChange={e=>setEmployee(e.target.value)}><option value="">Выберите сотрудника</option>{snapshot.employees.map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
    {current?.protected&&<p className="text-sm text-muted-foreground">Учётная запись владельца защищена от изменений роли и членства.</p>}
@@ -92,7 +92,7 @@ function Workspace({ownerId}:{ownerId:string}){
      onActive={active=>void run(()=>setEmployeeActive(current.id,active,revision),active?"Учётная запись активирована.":"Учётная запись отключена, сессии отозваны.")}
      onRole={role=>void run(()=>assignEmployeeRole(current.id,role,revision),"Роль сотрудника сохранена. Старые сессии отозваны.")}
      onMember={(k,id,active)=>void run(()=>setMembership({configuration_revision:revision,kind:k,unit_id:id,user_id:current.id,active}),"Членство сохранено.")}/>}
-   {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников. Создайте учётную запись выше.</p>}
+   {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников.</p>}
   </section>
  </div>;
 }
@@ -109,10 +109,10 @@ function EmployeeEditor({employee,snapshot,disabled,onRole,onMember,onActive}:{e
   </form>
   <div className="flex flex-wrap items-center gap-3 border-t pt-3">
    <p className="text-sm">{employee.active?"Учётная запись активна":"Учётная запись отключена"}{employee.locked?" · Блокировка безопасности":""}</p>
-   <Button type="button" variant="outline" disabled={disabled||(!employee.active&&(employee.locked||!roles.some(r=>r.slug===employee.role)))}
+   {employeeOnboardingEnabled&&<Button type="button" variant="outline" disabled={disabled||(!employee.active&&(employee.locked||!roles.some(r=>r.slug===employee.role)))}
     onClick={()=>{if(window.confirm(employee.active?"Отключить сотрудника и отозвать его сессии?":"Активировать учётную запись сотрудника?"))onActive(!employee.active);}}>
     {employee.active?"Отключить":"Активировать"}
-   </Button>
+   </Button>}
    {!employee.active&&employee.locked&&<p className="text-sm text-muted-foreground">Сначала устраните блокировку через отдельный механизм безопасности.</p>}
   </div>
   <p className="text-sm text-muted-foreground">Изменение роли не активирует и не разблокирует учётную запись. Членство изменяется отдельно.</p>
