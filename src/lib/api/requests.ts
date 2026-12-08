@@ -16,7 +16,7 @@ export const editRequestDescription=(request_id:string,revision:string,descripti
 export const transitionRequest=(request_id:string,revision:string,to_stage_id:string,confirmed:boolean)=>gateway<{id:string;revision:string;stage_id:string}>("crm_request_transition",{request_id,revision,to_stage_id,confirmed});
 export const optionKey=(o:CreateOption)=>[o.process_id,o.department_id??"",o.team_id??""].join(":");
 export const optionLabel=(o:CreateOption)=>[o.process_name,o.department_name,o.team_name].filter(Boolean).join(" / ");
-export const blockedReason=(reason:TransitionChoice["blocked_reason"])=>reason==="description"?"Заполните описание заявки.":reason==="participant"?"Назначьте активного участника.":reason==="fields"?"Не выполнены условия заполнения обязательных полей. Откройте карточку заявки.":reason==="completion"?"Не набрано необходимое количество подтверждений ответственных. Откройте карточку заявки.":null;
+export const blockedReason=(reason:TransitionChoice["blocked_reason"])=>reason==="description"?"Заполните описание заявки.":reason==="participant"?"Назначьте активного участника.":reason==="fields"?"Не выполнены условия полей для перехода. Откройте карточку заявки.":reason==="completion"?"Не набрано необходимое количество подтверждений ответственных. Откройте карточку заявки.":null;
 
 export type Participant={id:string;name:string;assigned:boolean;can_add:boolean;can_be_responsible?:boolean};
 export type ParticipantPage={items:Participant[];next_offset:number|null;revision:string;editable:boolean};
