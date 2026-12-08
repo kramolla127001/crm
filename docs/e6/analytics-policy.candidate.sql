@@ -72,21 +72,22 @@ REVOKE ALL ON FUNCTION private.crm_validate_analytics_policy(uuid,jsonb) FROM PU
 CREATE FUNCTION private.crm_policy_seconds(p_policy jsonb,p_start timestamptz,p_end timestamptz)
 RETURNS numeric LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $f$
-DECLARE zone text; cal jsonb; day date; first_day date; last_day date; intervals jsonb; x jsonb; a timestamptz; b timestamptz; seconds numeric:=0;
+DECLARE zone text; cal jsonb; first_day date; last_day date; seconds numeric;
 BEGIN
  IF p_start IS NULL OR p_end IS NULL OR NOT isfinite(p_start) OR NOT isfinite(p_end) OR p_end<p_start THEN RETURN NULL;END IF;
  IF coalesce(p_policy->>'time_mode','calendar')='calendar' THEN RETURN extract(epoch FROM p_end-p_start);END IF;
  cal:=p_policy->'calendar';zone:=cal->>'timezone';
  first_day:=(p_start AT TIME ZONE zone)::date;last_day:=(p_end AT TIME ZONE zone)::date;
  IF last_day-first_day>3660 THEN RETURN NULL;END IF;
- FOR day IN SELECT first_day+i FROM generate_series(0,last_day-first_day) i LOOP
-  intervals:=coalesce(cal->'exceptions'->to_char(day,'YYYY-MM-DD'),cal->'week'->extract(isodow FROM day)::int::text,'[]'::jsonb);
-  FOR x IN SELECT value FROM jsonb_array_elements(intervals) LOOP
-   a:=(day::timestamp+make_interval(mins=>(x->>0)::int)) AT TIME ZONE zone;
-   b:=(day::timestamp+make_interval(mins=>(x->>1)::int)) AT TIME ZONE zone;
-   IF least(b,p_end)>greatest(a,p_start) THEN seconds:=seconds+extract(epoch FROM least(b,p_end)-greatest(a,p_start));END IF;
-  END LOOP;
- END LOOP;
+ WITH days AS (SELECT first_day+i AS day FROM generate_series(0,last_day-first_day) i),
+ windows AS (
+  SELECT greatest(p_start,(d.day::timestamp+make_interval(mins=>(x->>0)::int)) AT TIME ZONE zone) AS a,
+   least(p_end,(d.day::timestamp+make_interval(mins=>(x->>1)::int)) AT TIME ZONE zone) AS b
+  FROM days d CROSS JOIN LATERAL jsonb_array_elements(coalesce(cal->'exceptions'->to_char(d.day,'YYYY-MM-DD'),cal->'week'->extract(isodow FROM d.day)::int::text,'[]'::jsonb)) x
+ ), merged AS (
+  SELECT range_agg(tstzrange(a,b,'[)')) AS r FROM windows WHERE b>a
+ )
+ SELECT coalesce(sum(extract(epoch FROM upper(r)-lower(r))),0) INTO seconds FROM merged CROSS JOIN LATERAL unnest(merged.r) r;
  RETURN seconds;
 END;
 $f$;
@@ -245,5 +246,21 @@ BEGIN
  v_new:=private.crm_graph_snapshot(v_version);
  v_revision:=private.e1_admin_record(v_actor,'process.draft.save',v_version::text,v_old,v_new);
  RETURN v_new||jsonb_build_object('configuration_revision',v_revision::text);
+END;
+$f$;
+
+-- Revalidate on publication in addition to draft save. The existing immutable
+-- published-definition trigger protects the new column along with the graph.
+CREATE OR REPLACE FUNCTION private.crm_guard_graph_publication()
+RETURNS trigger LANGUAGE plpgsql SET search_path=''
+AS $f$
+BEGIN
+ IF TG_OP='INSERT' THEN
+  IF NEW.published_at IS NOT NULL THEN RAISE EXCEPTION 'Create draft before publication' USING errcode='55000';END IF;
+ ELSIF OLD.published_at IS NULL AND NEW.published_at IS NOT NULL THEN
+  IF NOT private.crm_validate_process_graph(NEW.id) THEN RAISE EXCEPTION 'Invalid process graph' USING errcode='22023';END IF;
+  PERFORM private.crm_validate_analytics_policy(NEW.id,NEW.analytics_policy);
+ END IF;
+ RETURN NEW;
 END;
 $f$;
