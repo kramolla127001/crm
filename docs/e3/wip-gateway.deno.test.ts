@@ -7,7 +7,8 @@ const employee="00000000-0000-4000-8000-000000000003";
 const rev="9007199254740993";
 type Call={name:string;params:Record<string,unknown>};
 function eq(actual:unknown,expected:unknown){
- if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error("Contract assertion failed: "+JSON.stringify({actual,expected}));
+ const stable=(v:unknown):unknown=>Array.isArray(v)?v.map(stable):v!==null&&typeof v==="object"?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,stable(x)])):v;
+ if(JSON.stringify(stable(actual))!==JSON.stringify(stable(expected)))throw new Error("Contract assertion failed: "+JSON.stringify({actual,expected}));
 }
 function fixture(error:{code?:string;message?:string;details?:string}|null=null){
  const calls:Call[]=[];
@@ -24,17 +25,19 @@ const rule={rule_id:null,process_id:id,name:"Capacity",capacity:3,active:false,s
 const transition={request_id:id,revision:rev,to_stage_id:stage,confirmed:true};
 const board={board_id:id,source_column_id:id,target_column_id:stage};
 const create={operation_id:id,process_id:id,department_id:null,team_id:null,title:"Fixture",description:""};
-Deno.test("all twelve WIP routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
+Deno.test("all fourteen WIP routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
  const cases=[
+ ["crm_request_create_responsible_options",{process_id:id,department_id:null,team_id:null,limit:50,offset:0},"local_crm_request_create_responsible_options",{p_process:id,p_department:null,p_team:null,p_limit:50,p_offset:0}],
+ ["crm_request_create_with_responsibles",{...create,employee_ids:[employee,stage],wip_reason:null},"local_crm_request_create_with_responsibles",{p_operation_id:id,p_process:id,p_department:null,p_team:null,p_title:"Fixture",p_description:"",p_employees:[employee,stage],p_wip_reason:null}],
  ["crm_request_wip_audit",{request_id:id,limit:50,before:null},"local_crm_request_wip_audit",{p_request:id,p_limit:50,p_before:null}],
  ["crm_wip_rules",{process_id:null,limit:50,offset:0},"local_crm_wip_rules",{p_process:null,p_limit:50,p_offset:0}],
  ["crm_wip_rule_save",{...rule,scope:"team",department_id:null,team_id:id},"local_crm_wip_rule_save",{p_expected_revision:rev,p_rule:null,p_process:id,p_name:"Capacity",p_capacity:3,p_active:false,p_stages:[stage],p_scope:"team",p_department:null,p_team:id}],
  ["crm_wip_employee_rule_save",{...rule,employee_id:employee},"local_crm_wip_employee_rule_save",{p_expected_revision:rev,p_rule:null,p_process:id,p_name:"Capacity",p_capacity:3,p_active:false,p_stages:[stage],p_employee:employee}],
  ["crm_board_wip_warnings",{board_id:id},"local_crm_board_wip_warnings",{p_board:id}],
  ["crm_board_wip_warning_set",{board_id:id,column_id:stage,configuration_revision:rev,warning_limit:null},"local_crm_board_wip_warning_set",{p_board:id,p_expected_revision:rev,p_column:stage,p_limit:null}],
- ["crm_request_responsible_set",{request_id:id,revision:rev,employee_id:employee,wip_reason:null},"local_crm_request_responsible_set",{p_request:id,p_expected_revision:rev,p_employee:employee,p_wip_reason:null}],
- ["crm_request_handoff",{...transition,next_responsible_id:employee,wip_reason:" Urgent "},"local_crm_request_handoff",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_confirmed:true,p_next_responsible:employee,p_wip_reason:"Urgent"}],
- ["crm_board_handoff",{...transition,...board,next_responsible_id:null,wip_reason:null},"local_crm_board_handoff",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_confirmed:true,p_next_responsible:null,p_wip_reason:null,p_board:id,p_source:id,p_target:stage}],
+ ["crm_request_responsibles_set",{request_id:id,revision:rev,employee_ids:[employee],wip_reason:null},"local_crm_request_responsibles_set",{p_request:id,p_expected_revision:rev,p_employees:[employee],p_wip_reason:null}],
+ ["crm_request_handoff_many",{...transition,next_responsible_ids:[employee],wip_reason:" Urgent "},"local_crm_request_handoff_many",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_confirmed:true,p_next_responsibles:[employee],p_wip_reason:"Urgent"}],
+ ["crm_board_handoff_many",{...transition,...board,next_responsible_ids:[],wip_reason:null},"local_crm_board_handoff_many",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_confirmed:true,p_next_responsibles:[],p_wip_reason:null,p_board:id,p_source:id,p_target:stage}],
  ["crm_request_create_override",{...create,wip_reason:" Urgent "},"local_crm_request_create_once_override",{p_operation_id:id,p_process:id,p_department:null,p_team:null,p_title:"Fixture",p_description:"",p_wip_reason:"Urgent"}],
  ["crm_request_transition_override",{...transition,wip_reason:"Urgent"},"local_crm_request_transition_checked_override",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_confirmed:true,p_wip_reason:"Urgent"}],
  ["crm_board_move_override",{...transition,...board,wip_reason:"Urgent"},"local_crm_board_move_override",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_confirmed:true,p_wip_reason:"Urgent",p_board:id,p_source:id,p_target:stage}],
@@ -49,6 +52,9 @@ Deno.test("all twelve WIP routes dispatch exactly one allowlisted RPC and preser
 Deno.test("malformed inputs and missing session fail before RPC; unrelated ops return null",async()=>{
  const f=fixture();
  const cases:[string,unknown][]=[
+ ["crm_request_responsibles_set",{request_id:id,revision:rev,employee_ids:[employee,employee],wip_reason:null}],
+ ["crm_request_create_with_responsibles",{...create,employee_ids:[employee,employee],wip_reason:null}],
+ ["crm_request_handoff_many",{...transition,next_responsible_ids:[employee,null],wip_reason:null}],
  ["crm_request_wip_audit",{request_id:id,limit:50,before:"0"}],
  ["crm_request_wip_audit",{request_id:id,limit:101,before:null}],
  ["crm_wip_rules",{process_id:null,limit:50,offset:-1}],
@@ -56,10 +62,10 @@ Deno.test("malformed inputs and missing session fail before RPC; unrelated ops r
  ["crm_wip_rule_save",{...rule,scope:"global",department_id:id,team_id:null}],
  ["crm_wip_employee_rule_save",{...rule,employee_id:null}],
  ["crm_board_wip_warning_set",{board_id:id,column_id:stage,configuration_revision:rev,warning_limit:0}],
- ["crm_request_responsible_set",{request_id:id,revision:Number("9223372036854775807"),employee_id:employee,wip_reason:null}],
- ["crm_request_responsible_set",{request_id:id,revision:"9223372036854775808",employee_id:employee,wip_reason:null}],
- ["crm_request_handoff",{...transition,next_responsible_id:employee,wip_reason:" \t\n"}],
- ["crm_board_handoff",{...transition,...board,next_responsible_id:null}],
+ ["crm_request_responsibles_set",{request_id:id,revision:Number("9223372036854775807"),employee_ids:[employee],wip_reason:null}],
+ ["crm_request_responsibles_set",{request_id:id,revision:"9223372036854775808",employee_ids:[employee],wip_reason:null}],
+ ["crm_request_handoff_many",{...transition,next_responsible_ids:[employee],wip_reason:" \t\n"}],
+ ["crm_board_handoff_many",{...transition,...board,next_responsible_ids:[]}],
  ["crm_request_create_override",{...create,wip_reason:""}],
  ["crm_request_transition_override",{...transition,confirmed:"true",wip_reason:"Urgent"}],
  ["crm_board_move_override",{...transition,...board,target_column_id:"bad",wip_reason:"Urgent"}],
@@ -71,7 +77,7 @@ Deno.test("malformed inputs and missing session fail before RPC; unrelated ops r
  eq(f.calls.length,0);
 });
 Deno.test("SQL errors yield stable safe HTTP contracts without leaking private diagnostics",async()=>{
- const payload={request_id:id,revision:rev,employee_id:employee,wip_reason:null};
+ const payload={request_id:id,revision:rev,employee_ids:[employee],wip_reason:null};
  const cases=[
  [{code:"42501",message:"private bucket capacity"},403,undefined],
  [{code:"28000",message:"private bucket capacity"},401,undefined],
@@ -83,7 +89,7 @@ Deno.test("SQL errors yield stable safe HTTP contracts without leaking private d
  [{code:"55000",message:"private bucket capacity"},422,"WIP_INVALID"],
  ] as const;
  for(const [error,status,code] of cases){
-  const f=fixture(error);const response=await request("crm_request_responsible_set",payload,f.rpc);
+  const f=fixture(error);const response=await request("crm_request_responsibles_set",payload,f.rpc);
   eq(response.status,status);if(code)eq(response.body.code,code);
   eq(JSON.stringify(response.body).includes("private bucket capacity"),false);eq(f.calls.length,1);
  }
@@ -91,6 +97,6 @@ Deno.test("SQL errors yield stable safe HTTP contracts without leaking private d
  const response=await request("crm_request_create_override",{...create,wip_reason:"Urgent"},f.rpc);
  eq(response.status,409);eq(response.body.code,"CREATE_PAYLOAD_CONFLICT");
  const unrelated=fixture({code:"P0001",message:"Capacity limit reached"});
- const result=await request("crm_request_responsible_set",payload,unrelated.rpc);
+ const result=await request("crm_request_responsibles_set",payload,unrelated.rpc);
  eq(result.body.code==="CRM_WIP_LIMIT",false);
 });

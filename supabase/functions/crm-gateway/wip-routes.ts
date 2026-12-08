@@ -4,8 +4,7 @@ import { safeRpcResponse } from "./rpc-errors.ts";
 
 const operations=new Set([
  "crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
- "crm_board_wip_warnings","crm_board_wip_warning_set","crm_request_responsible_set",
- "crm_request_handoff","crm_board_handoff","crm_request_create_override",
+ "crm_board_wip_warnings","crm_board_wip_warning_set","crm_request_create_override",
  "crm_request_transition_override","crm_board_move_override",
  "crm_request_responsibles_set","crm_request_handoff_many","crm_board_handoff_many","crm_request_create_with_responsibles","crm_request_create_responsible_options",
 ]);
@@ -30,7 +29,7 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
   request_id,limit,offset,before,process_id,configuration_revision,rule_id,
   name,active,stage_ids,employee_id,scope,department_id,team_id,board_id,
   column_id,warning_limit,operation_id,title,description,wip_reason,
-  revision,to_stage_id,confirmed,next_responsible_id,source_column_id,target_column_id,employee_ids,next_responsible_ids,
+  revision,to_stage_id,confirmed,source_column_id,target_column_id,employee_ids,next_responsible_ids,
  }=payload as Record<string,unknown>;
  const {capacity:cap}=payload as Record<string,unknown>;
  let rpcName="local_"+op;
@@ -92,24 +91,12 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
  }else{
   if(!isUuid(request_id)||!decimal(revision))return invalid();
   params={...params,p_request:request_id,p_expected_revision:revision};
-  if(op==="crm_request_responsible_set"){
-   if(!nullableUuid(employee_id)||(wip_reason!==null&&!reason(wip_reason)))return invalid();
-   params={...params,p_employee:employee_id,p_wip_reason:wip_reason===null?null:wip_reason.trim()};
-  }else{
-   if(!isUuid(to_stage_id)||typeof confirmed!=="boolean")return invalid();
-   params={...params,p_to_stage:to_stage_id,p_confirmed:confirmed};
-   if(op==="crm_request_handoff"||op==="crm_board_handoff"){
-    if(!nullableUuid(next_responsible_id)||(wip_reason!==null&&!reason(wip_reason)))return invalid();
-    params={...params,p_next_responsible:next_responsible_id,p_wip_reason:wip_reason===null?null:wip_reason.trim()};
-   }else{
-    if(!reason(wip_reason))return invalid();
-    params={...params,p_wip_reason:wip_reason.trim()};
-    if(op==="crm_request_transition_override")rpcName="local_crm_request_transition_checked_override";
-   }
-   if(op==="crm_board_handoff"||op==="crm_board_move_override"){
-    if(!isUuid(board_id)||!isUuid(source_column_id)||!isUuid(target_column_id))return invalid();
-    params={...params,p_board:board_id,p_source:source_column_id,p_target:target_column_id};
-   }
+  if(!isUuid(to_stage_id)||typeof confirmed!=="boolean"||!reason(wip_reason))return invalid();
+  params={...params,p_to_stage:to_stage_id,p_confirmed:confirmed,p_wip_reason:wip_reason.trim()};
+  if(op==="crm_request_transition_override")rpcName="local_crm_request_transition_checked_override";
+  if(op==="crm_board_move_override"){
+   if(!isUuid(board_id)||!isUuid(source_column_id)||!isUuid(target_column_id))return invalid();
+   params={...params,p_board:board_id,p_source:source_column_id,p_target:target_column_id};
   }
  }
  const {data:result,error}=await rpc(rpcName,params);

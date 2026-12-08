@@ -33,6 +33,14 @@ describe("request creation attempt",()=>{
   await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2)).rejects.toThrow("незавершённая");
   expect([...data.values()].join(" ")).not.toContain("Reason A");
  });
+ it("binds the normalized responsible set to the pending operation",async()=>{
+  const {storage,data}=fixture(),identity=async(v:string)=>v;
+  expect(await prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id,null,[id,id2])).toBe(id);
+  expect(await prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[id2,id])).toBe(id);
+  await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[id])).rejects.toThrow("незавершённая");
+  await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[id,id])).rejects.toThrow("Некорректный");
+  expect(data.size).toBe(1);
+ });
  it("isolates accounts and clears only a confirmed matching attempt",async()=>{
   const {storage}=fixture();
   await prepareCreateAttempt(storage,"u",option,"Title","Text",digest,()=>id);

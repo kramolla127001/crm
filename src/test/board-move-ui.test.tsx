@@ -18,9 +18,9 @@ const close=vi.fn();
 function setup({target="target",stale=false,fail=false,wipEnabled=false}:{target?:string|null;stale?:boolean;fail?:boolean;wipEnabled?:boolean}={}){
  mock.mockImplementation(async op=>{
   if(op==="crm_board_move_options")return {...options,revision:stale?"9007199254740994":source.revision} as never;
-  if(op==="crm_request_detail")return {id:"request",revision:source.revision,can_assign_responsible:true} as never;
-  if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false}]} as never;
-  if(op==="crm_board_handoff")return {id:"request",revision:"9007199254740994",stage_id:"a",stage_responsible_id:"employee-b"} as never;
+  if(op==="crm_request_detail")return {id:"request",revision:source.revision,can_assign_responsible:true,can_override_wip:true,stage_responsibles:[],stage_responsible_ids:[]} as never;
+  if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false,can_be_responsible:true},{id:"employee-c",name:"Employee C",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false}]} as never;
+  if(op==="crm_board_handoff_many")return {id:"request",revision:"9007199254740994",stage_id:"a",stage_responsible_ids:["employee-b","employee-c"]} as never;
   if(op==="crm_board_move"){if(fail)throw new Error("Uncertain mutation");return {id:"request",revision:"9007199254740994",stage_id:"a"} as never;}
   throw new Error("Unexpected operation "+op);
  });
@@ -50,16 +50,17 @@ describe("board card move UI",()=>{
   fireEvent.click(await screen.findByRole("radio",{name:"Review / Approve"}));
   fireEvent.click(screen.getByRole("checkbox",{name:/Подтверждаю переход/}));
   fireEvent.click(screen.getByRole("checkbox",{name:/Передать ответственность или/}));
-  fireEvent.change(await screen.findByLabelText("Ответственный на следующем этапе"),{target:{value:"employee-b"}});
-  expect(screen.queryByRole("option",{name:"Unavailable employee"})).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("checkbox",{name:"Employee B"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:"Employee C"}));
+  expect(screen.queryByRole("checkbox",{name:"Unavailable employee"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("checkbox",{name:/Запросить превышение/}));
   expect(screen.getByRole("button",{name:"Переместить"})).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Причина превышения"),{target:{value:"Urgent"}});
   await waitFor(()=>expect(screen.getByRole("button",{name:"Переместить"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Переместить"}));
   await waitFor(()=>expect(refresh).toHaveBeenCalledWith("Этап заявки изменён."));
-  expect(mock).toHaveBeenCalledWith("crm_board_handoff",{...source,target_column_id:"target",to_stage_id:"a",confirmed:true,next_responsible_id:"employee-b",wip_reason:"Urgent"});
-  expect(mock.mock.calls.filter(([op])=>op==="crm_board_move"||op==="crm_request_responsible_set")).toHaveLength(0);
+  expect(mock).toHaveBeenCalledWith("crm_board_handoff_many",{...source,target_column_id:"target",to_stage_id:"a",confirmed:true,next_responsible_ids:["employee-b","employee-c"],wip_reason:"Urgent"});
+  expect(mock.mock.calls.filter(([op])=>op==="crm_board_move"||op==="crm_request_responsibles_set")).toHaveLength(0);
  });
  it("shows all permitted columns via the keyboard action",async()=>{
   setup({target:null});
