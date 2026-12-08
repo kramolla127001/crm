@@ -7,7 +7,7 @@ CREATE INDEX crm_requests_creation_period_idx ON private.crm_requests(created_at
 -- Input events must be ordered by revision, not timestamp. Non-flow events are
 -- omitted by the caller, but the caller checks the complete revision sequence.
 CREATE FUNCTION private.crm_flow_intervals(p_initial text,p_current text,p_created timestamptz,p_events jsonb,p_as_of timestamptz)
-RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=''
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' SET timezone='UTC'
 AS $f$
 DECLARE e jsonb; stage text:=p_initial; entered timestamptz:=p_created; departed timestamptz; prev_rev bigint:=0; rev bigint; intervals jsonb:='[]';
 BEGIN
@@ -31,7 +31,7 @@ REVOKE ALL ON FUNCTION private.crm_flow_intervals(text,text,timestamptz,jsonb,ti
 CREATE FUNCTION public.local_crm_analytics_flow(p_token text,p_from date,p_until date,p_process uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
-DECLARE zone text; period tstzrange; cutoff timestamptz:=statement_timestamp(); result jsonb; groups bigint; candidates bigint;
+DECLARE zone text; period tstzrange; cutoff timestamptz:=statement_timestamp(); result jsonb; groups bigint; candidates bigint; oversized boolean;
 BEGIN
  IF private.local_actor(p_token) IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000';END IF;
  IF NOT private.crm_module_is_enabled('canonical_analytics') THEN RAISE EXCEPTION 'Analytics module disabled' USING errcode='42501';END IF;
@@ -44,7 +44,7 @@ BEGIN
    AND (p_process IS NULL OR q.process_id=p_process)
    AND private.crm_has_request_permission(p_token,'tasks.view_details',q.id)
    AND private.crm_has_request_permission(p_token,'history.view',q.id)
-  LIMIT 5001
+  LIMIT 1001
  ), histories AS MATERIALIZED (
   SELECT q.id,q.process_id,q.version_id,q.created_at,q.stage_id,q.revision,i.id AS initial_stage,
     h.total,h.min_rev,h.max_rev,h.valid_creation,h.valid_stages,h.flow_count,h.events
@@ -60,9 +60,9 @@ BEGIN
     coalesce(jsonb_agg(jsonb_build_object('revision',e.revision,'from',e.changed_fields->>'from_stage_id','to',e.changed_fields->>'to_stage_id','at',e.created_at) ORDER BY e.revision) FILTER(WHERE e.action='request.transitioned' AND e.revision<=q.revision),'[]'::jsonb) AS events
    FROM (SELECT * FROM private.crm_request_events x WHERE x.request_id=q.id ORDER BY x.revision LIMIT 10001) e
   ) h
-  WHERE (SELECT count(*) FROM ids)<=5000
+  WHERE (SELECT count(*) FROM ids)<=1000
  ), reconstructed AS MATERIALIZED (
-  SELECT h.*,CASE WHEN h.total=h.revision+1 AND h.min_rev=0 AND h.max_rev=h.revision AND h.valid_creation AND h.valid_stages AND h.total<=10000
+  SELECT h.*,CASE WHEN h.total-1=h.revision AND h.min_rev=0 AND h.max_rev=h.revision AND h.valid_creation AND h.valid_stages AND h.total<=10000
    THEN private.crm_flow_intervals(h.initial_stage::text,h.stage_id::text,h.created_at,h.events,cutoff) ELSE NULL END AS intervals
   FROM histories h
  ), visits AS MATERIALIZED (
@@ -88,8 +88,8 @@ BEGIN
   'excluded_incomplete_requests',(SELECT count(*)::text FROM reconstructed WHERE intervals IS NULL),
   'stage_visits',(SELECT coalesce(jsonb_agg(jsonb_build_object('process_id',s.process_id,'process_name',p.name,'version_id',s.version_id,'version_no',v.version_no,'stage_id',s.stage_id,'stage_name',s.stage_name,'visits',s.visits::text,'mean_seconds',s.mean_seconds::text,'median_seconds',s.median_seconds::text) ORDER BY p.name,s.process_id,v.version_no,s.stage_name,s.stage_id),'[]'::jsonb)
    FROM (SELECT * FROM stage_stats ORDER BY process_id,version_id,stage_id LIMIT 200) s JOIN private.e1_processes p ON p.id=s.process_id JOIN private.crm_process_versions v ON v.id=s.version_id AND v.process_id=s.process_id)),
- (SELECT count(*) FROM stage_stats),(SELECT count(*) FROM ids) INTO result,groups,candidates;
- IF groups>200 OR candidates>5000 THEN RAISE EXCEPTION 'Select narrower analytics filters' USING errcode='22023';END IF;
+ (SELECT count(*) FROM stage_stats),(SELECT count(*) FROM ids),EXISTS(SELECT 1 FROM histories WHERE total>10000) INTO result,groups,candidates,oversized;
+ IF groups>200 OR candidates>1000 OR oversized THEN RAISE EXCEPTION 'Select narrower analytics filters' USING errcode='22023';END IF;
  RETURN result;
 END;
 $f$;
