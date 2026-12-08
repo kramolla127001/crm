@@ -18,6 +18,11 @@
       "status": "retain"
     },
     {
+      "path": "src/test/admin-audit.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
       "path": "src/test/admin-categories-table.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
@@ -901,6 +906,11 @@
     },
     {
       "path": "docs/e4/typed-fields.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e5/admin-audit.spec.sql",
       "group": "staged-canonical",
       "status": "retain"
     }
