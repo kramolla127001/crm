@@ -321,6 +321,31 @@ jobs:
         run: |
           deno check --no-config --no-lock "$RUNNER_TEMP/crm-preview-release/e3/gateway/index.ts"
           deno check --no-config --no-lock "$RUNNER_TEMP/crm-preview-release/e4/gateway/index.ts"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Verify phase-specific frontend snapshots (no deployment)
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: https://crm-test.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
+        run: |
+          set -euo pipefail
+          for phase in e3 e4; do
+            ui="$RUNNER_TEMP/crm-preview-ui-$phase"
+            node scripts/prepare-preview-ui.mjs "$phase" "$ui"
+            (
+              cd "$ui"
+              bun install --frozen-lockfile
+              bun run build
+              bun run typecheck
+              bun run test src/test/organization-admin.test.ts
+            )
+            cp "$ui/RELEASE_SOURCE.json" "$RUNNER_TEMP/crm-preview-release/$phase/frontend-source.json"
+          done
+          cd "$RUNNER_TEMP/crm-preview-release"
+          sha256sum e3/frontend-source.json e4/frontend-source.json >> SHA256SUMS
+          sha256sum -c SHA256SUMS
       - name: Store verified offline release package (not deployed)
         uses: actions/upload-artifact@v4
         with:
