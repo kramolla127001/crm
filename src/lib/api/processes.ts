@@ -13,7 +13,7 @@ export type FieldKind=(typeof fieldKinds)[number];
 export type FieldOption={id:string;label:string};
 export type FieldAccessMode="hidden"|"read"|"edit";
 export type StageFieldAccess={stage_id:string;role_slug:string;mode:FieldAccessMode};
-export type FieldDefinition={key:string;label:string;kind:FieldKind;options:FieldOption[];view_roles:string[];edit_roles:string[];required_at_create?:boolean;stage_access?:StageFieldAccess[]};
+export type FieldDefinition={key:string;label:string;kind:FieldKind;options:FieldOption[];view_roles:string[];edit_roles:string[];required_at_create?:boolean;stage_access?:StageFieldAccess[];help_text?:string;detail_section?:string;create_section?:string|null;create_position?:number|null};
 export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[]; fields?:FieldDefinition[] };
 export function effectiveFieldAccess(field:FieldDefinition,stageId:string,role:string):FieldAccessMode{
  return field.stage_access?.find(a=>a.stage_id===stageId&&a.role_slug===role)?.mode??(field.edit_roles.includes(role)?"edit":field.view_roles.includes(role)?"read":"hidden");
@@ -27,6 +27,10 @@ export function fieldProblems(fields:FieldDefinition[],stages?:ProcessStage[]):s
   new Set(f.options.map(o=>o.id)).size!==f.options.length||f.options.some(o=>!key.test(o.id)||!o.label.trim()||o.label.trim().length>120)||
   f.view_roles.length>256||f.edit_roles.length>256||new Set(f.view_roles).size!==f.view_roles.length||new Set(f.edit_roles).size!==f.edit_roles.length||f.edit_roles.some(r=>!f.view_roles.includes(r))))errors.push("Проверьте названия, типы, варианты выбора и доступ к полям.");
  if(fields.some(f=>{const a=f.stage_access??[];return a.length>8192||new Set(a.map(x=>JSON.stringify([x.stage_id,x.role_slug]))).size!==a.length||a.some(x=>!x.role_slug||!["hidden","read","edit"].includes(x.mode)||(stages!==undefined&&!stages.some(s=>s.id===x.stage_id)));}))errors.push("Проверьте переопределения доступа на этапах.");
+ if(fields.some(f=>(f.help_text!==undefined&&(typeof f.help_text!=="string"||f.help_text.length>1000))||
+  (f.detail_section!==undefined&&(typeof f.detail_section!=="string"||f.detail_section.trim().length>120))||
+  (f.create_section!=null&&(typeof f.create_section!=="string"||f.create_section.trim().length>120))||
+  (f.create_position!=null&&(!Number.isInteger(f.create_position)||f.create_position<0||f.create_position>9999))))errors.push("Проверьте название секции, подсказку и порядок в форме создания.");
  const initial=stages?.find(s=>s.is_initial);
  if(fields.some(f=>f.required_at_create===true&&(initial?![...new Set([...f.edit_roles,...(f.stage_access??[]).map(a=>a.role_slug)])].some(role=>effectiveFieldAccess(f,initial.id,role)==="edit"):!f.edit_roles.length&&!(f.stage_access??[]).some(a=>a.mode==="edit"))))errors.push("Для обязательного при создании поля нужна хотя бы одна роль с правом изменения на начальном этапе.");
  return errors;
