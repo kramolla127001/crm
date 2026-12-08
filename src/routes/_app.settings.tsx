@@ -1,11 +1,11 @@
 import {createFileRoute,Link} from "@tanstack/react-router";
-import {ArrowUpRight,Workflow,ShieldCheck,Network,PanelsTopLeft,Settings2} from "lucide-react";
+import {ArrowUpRight,Workflow,ShieldCheck,Network,PanelsTopLeft,Settings2,History} from "lucide-react";
 import {PageHeader} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
 import {settingsSections,type SettingsSection,type SettingsSectionId} from "@/lib/settings-navigation";
 
 export const Route=createFileRoute("/_app/settings")({component:SettingsPage});
-const icons:Record<SettingsSectionId,typeof Workflow>={processes:Workflow,roles:ShieldCheck,organization:Network,boards:PanelsTopLeft,"legacy-boards":PanelsTopLeft,"legacy-administration":Settings2};
+const icons:Record<SettingsSectionId,typeof Workflow>={processes:Workflow,roles:ShieldCheck,organization:Network,boards:PanelsTopLeft,audit:History,"legacy-boards":PanelsTopLeft,"legacy-administration":Settings2};
 export function SettingsPage(){
  const me=useMe();
  const sections=settingsSections(me);
