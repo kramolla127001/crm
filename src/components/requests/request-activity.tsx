@@ -6,8 +6,8 @@ import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={canViewWipAudit?:boolean|undefined;currentResponsible?:string|null|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
-export function RequestActivity({canViewWipAudit,currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
+type Props={canViewWipAudit?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+export function RequestActivity({canViewWipAudit,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [tab,setTab]=useState<"participants"|"history"|"wip-audit"|null>(null);
  return <section className="space-y-3 border-t pt-4">
   <div className="flex flex-wrap gap-2">
@@ -16,7 +16,7 @@ export function RequestActivity({canViewWipAudit,currentResponsible,requestId,us
    {canViewWipAudit===true&&<Button type="button" variant={tab==="wip-audit"?"default":"outline"} onClick={()=>setTab(tab==="wip-audit"?null:"wip-audit")}>Превышения WIP</Button>}
   </div>
   {canViewWipAudit===true&&tab==="wip-audit"&&<RequestWipAudit key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
-  {tab==="participants"&&<Participants currentResponsible={currentResponsible} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
+  {tab==="participants"&&<Participants currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
   {tab==="history"&&<History key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
  </section>;
 }
@@ -24,7 +24,7 @@ function AccessError({error,retry}:{error:unknown;retry:()=>void}){
  if(error instanceof LocalApiError&&error.status===403)return <p className="text-sm text-muted-foreground">Нет разрешения на этот раздел заявки.</p>;
  return <ErrorState error={error} onRetry={retry}/>;
 }
-function Participants({currentResponsible,requestId,userId,revision,disabled,onParticipant}:Props){
+function Participants({currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [offset,setOffset]=useState(0);
  const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset],queryFn:()=>listParticipants(requestId,offset),retry:false,staleTime:0});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
@@ -35,8 +35,8 @@ function Participants({currentResponsible,requestId,userId,revision,disabled,onP
   <p className="text-sm text-muted-foreground">Назначение может предоставить доступ по области «Назначенные». Для добавления доступны только подходящие активные сотрудники.</p>
   {!page.items.length&&<p className="text-sm text-muted-foreground">Нет участников или доступных сотрудников.</p>}
   {page.items.map(p=><div key={p.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm">
-   <span>{p.name}{p.assigned?" · Назначен":""}{currentResponsible===p.id?" · Ответственный за этап":""}</span>
-   <Button size="sm" type="button" variant="outline" disabled={disabled||query.isFetching||!page.editable||page.revision!==revision||(!p.assigned&&!p.can_add)||currentResponsible===p.id}
+   <span>{p.name}{p.assigned?" · Назначен":""}{currentResponsibles?.includes(p.id)?" · Ответственный за этап":""}</span>
+   <Button size="sm" type="button" variant="outline" disabled={disabled||query.isFetching||!page.editable||page.revision!==revision||(!p.assigned&&!p.can_add)||currentResponsibles?.includes(p.id)}
     onClick={()=>{if(window.confirm(p.assigned?"Исключить участника? Его доступ по назначению может быть отозван.":"Назначить сотрудника? Это может предоставить доступ к заявке."))onParticipant(p.id,!p.assigned,page.revision);}}>{p.assigned?"Исключить":"Назначить"}</Button>
   </div>)}
   {page.revision!==revision&&<p className="text-sm text-muted-foreground">Карточка устарела. Обновите заявку.</p>}

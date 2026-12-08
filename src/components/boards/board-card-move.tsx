@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { LoadingState, ErrorState } from "@/components/common";
 import { boardMoveChoices, getBoardMoveOptions, moveBoardCard, type BoardMoveSource } from "@/lib/api/canonical-boards";
-import { handoffBoardCard } from "@/lib/api/wip";
+import { handoffBoardCardMany } from "@/lib/api/wip";
 import { getRequest,listParticipants,blockedReason } from "@/lib/api/requests";
+import { ResponsiblePicker,type ResponsibleChoice } from "@/components/requests/responsible-picker";
 
 type Props={userId:string;source:BoardMoveSource;title:string;target:string|null;wipEnabled?:boolean;onClose:()=>void;onRefresh:(notice:string)=>void};
 export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClose,onRefresh}:Props){
@@ -14,15 +15,15 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const [uncertain,setUncertain]=useState(false);
   const [error,setError]=useState("");
   const [handoff,setHandoff]=useState(false);
-  const [employee,setEmployee]=useState("");
+  const [employees,setEmployees]=useState<ResponsibleChoice[]>([]);
   const [offset,setOffset]=useState(0);
   const [override,setOverride]=useState(false);
   const [reason,setReason]=useState("");
   const running=useRef(false);
-  const detail=useQuery({queryKey:["canonical-request-detail",userId,source.request_id],queryFn:()=>getRequest(source.request_id),enabled:wipEnabled&&handoff,retry:false,staleTime:0,gcTime:0});
+  const detail=useQuery({queryKey:["canonical-request-detail",userId,source.request_id],queryFn:()=>getRequest(source.request_id),enabled:handoff,retry:false,staleTime:0,gcTime:0});
   const canAssign=detail.data?.can_assign_responsible===true&&detail.data.revision===source.revision;
-  const participants=useQuery({queryKey:["canonical-participants",userId,source.request_id,source.revision,offset],queryFn:()=>listParticipants(source.request_id,offset),enabled:wipEnabled&&handoff&&canAssign,retry:false,staleTime:0,gcTime:0});
-  const candidates=participants.data?.items.filter(p=>p.assigned&&p.can_be_responsible!==false)??[];
+  const participants=useQuery({queryKey:["canonical-participants",userId,source.request_id,source.revision,offset],queryFn:()=>listParticipants(source.request_id,offset),enabled:handoff&&canAssign,retry:false,staleTime:0,gcTime:0});
+  const candidates=participants.data?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
   const options=useQuery({
     queryKey:["canonical-board-move-options",userId,source.board_id,source.request_id,source.source_column_id,source.revision],
     queryFn:()=>getBoardMoveOptions(source),retry:false,staleTime:0,gcTime:0,
@@ -31,20 +32,22 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const consistent=options.data?.request_id===source.request_id&&options.data?.revision===source.revision&&options.data?.source_column_id===source.source_column_id;
   const choices=options.data&&consistent?boardMoveChoices(options.data,target):[];
   const choice=choices.find(c=>c.to_stage_id===selected);
-  const terminal=detail.data?.transitions?.find(t=>t.to_stage_id===selected)?.terminal===true;
-  const nextEmployee=terminal?"":employee;
-  const canOverride=detail.data?.can_override_wip!==false;
+  const terminal=choice?.terminal===true||detail.data?.transitions?.find(t=>t.to_stage_id===selected)?.terminal===true;
+  const required=choice?.responsible_required===true;
+  const nextEmployees=terminal?[]:employees;
+  const canOverride=detail.data?.can_override_wip===true;
   const useOverride=canOverride&&override;
-  const handoffLocked=handoff&&(!wipEnabled||detail.isFetching||detail.isError||detail.data?.revision!==source.revision||
+  const handoffLocked=handoff&&(detail.isFetching||detail.isError||detail.data?.revision!==source.revision||
     (!terminal&&canAssign&&(participants.isFetching||participants.isError||!participants.data?.editable||participants.data.revision!==source.revision))||
-    (!!nextEmployee&&(!canAssign||!candidates.some(p=>p.id===nextEmployee)))||(useOverride&&!reason.trim()));
+    (nextEmployees.length>0&&(!canAssign||nextEmployees.some(p=>participants.data?.items.some(c=>c.id===p.id&&c.can_be_responsible!==true))))||(useOverride&&!reason.trim()));
   const locked=busy||uncertain||options.isFetching||options.isError||!consistent||handoffLocked;
+  const requiredBlocked=required&&(!handoff||!nextEmployees.length);
   async function submit(){
-    if(running.current||locked||!choice||choice.blocked_reason||(choice.require_confirmation&&!confirmed))return;
+    if(running.current||locked||requiredBlocked||!choice||choice.blocked_reason||(choice.require_confirmation&&!confirmed))return;
     running.current=true;setBusy(true);setError("");
     try{
       const command={...source,target_column_id:choice.column_id,to_stage_id:choice.to_stage_id,confirmed:choice.require_confirmation&&confirmed};
-      const result=handoff?await handoffBoardCard(command,nextEmployee||null,useOverride?reason.trim():null):await moveBoardCard(command);
+      const result=handoff?await handoffBoardCardMany(command,nextEmployees.map(p=>p.id),useOverride?reason.trim():null):await moveBoardCard(command);
       if(result.id!==source.request_id||result.stage_id!==choice.to_stage_id)throw new Error("Сервер вернул неожиданный результат.");
       onRefresh("Этап заявки изменён.");
     }catch(e){
@@ -62,27 +65,24 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
           <legend className="text-sm font-medium">Целевой этап</legend>
           {choices.map(c=><label key={c.to_stage_id} className="flex items-start gap-2 text-sm">
             <input type="radio" name="board-move-stage" checked={selected===c.to_stage_id} disabled={!!c.blocked_reason}
-              onChange={()=>{setSelected(c.to_stage_id);setEmployee("");setConfirmed(false);}}/>
+              onChange={()=>{setSelected(c.to_stage_id);setEmployees([]);setOffset(0);setConfirmed(false);}}/>
             <span>{c.column_name} / {c.name}{c.blocked_reason&&<span className="block text-muted-foreground">{blockedReason(c.blocked_reason)}</span>}</span>
           </label>)}
           {choice?.require_confirmation&&<label className="flex gap-2 text-sm">
             <input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Подтверждаю переход на этап «{choice.name}»
           </label>}
         </fieldset>}
-    {wipEnabled&&<div className="space-y-2 border-t pt-2">
-      <label className="flex gap-2 text-sm"><input type="checkbox" checked={handoff} disabled={busy||uncertain} onChange={e=>{setHandoff(e.target.checked);setEmployee("");setOverride(false);setReason("");}}/>Передать ответственность или запросить превышение WIP</label>
+    {required&&<p className="text-sm">Назначьте хотя бы одного ответственного для перехода.</p>}
+    {(wipEnabled||required)&&<div className="space-y-2 border-t pt-2">
+      <label className="flex gap-2 text-sm"><input type="checkbox" checked={handoff} disabled={busy||uncertain} onChange={e=>{setHandoff(e.target.checked);setEmployees([]);setOffset(0);setOverride(false);setReason("");}}/>Передать ответственность или запросить превышение WIP</label>
       {handoff&&<>
         {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||detail.isFetching?<LoadingState/>:detail.data?.revision!==source.revision?<p role="alert">Карточка устарела. Обновите доску.</p>:null}
         {terminal&&<p className="text-sm text-muted-foreground">Завершающий этап: ответственность будет снята.</p>}
         {!terminal&&canAssign&&(participants.isError?<ErrorState error={participants.error} onRetry={()=>participants.refetch()}/>:participants.isPending||participants.isFetching?<LoadingState/>:<>
-          <label className="block text-sm">Ответственный на следующем этапе<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={busy||uncertain||participants.data?.revision!==source.revision} onChange={e=>setEmployee(e.target.value)}>
-            <option value="">Без ответственного</option>
-            {employee&&!candidates.some(p=>p.id===employee)&&<option value={employee} disabled>Выбор недоступен или вне страницы</option>}
-            {candidates.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-          </select></label>
+          <ResponsiblePicker label="Ответственные на следующем этапе" selected={employees} candidates={candidates} disabled={busy||uncertain||participants.data?.revision!==source.revision} onChange={setEmployees}/>
           <div className="flex gap-2"><Button type="button" variant="outline" disabled={busy||uncertain||offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>Предыдущие участники</Button><Button type="button" variant="outline" disabled={busy||uncertain||participants.data?.next_offset==null} onClick={()=>{if(participants.data?.next_offset!=null)setOffset(participants.data.next_offset);}}>Следующие участники</Button></div>
         </>)}
-        <p className="text-xs text-muted-foreground">Без выбора сотрудника прежняя ответственность снимается. На завершающем этапе ответственный не допускается.</p>
+        <p className="text-xs text-muted-foreground">Без выбора сотрудников прежняя ответственность снимается. На завершающем этапе ответственные не допускаются.</p>
         {canOverride&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={busy||uncertain} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP (требуется отдельное разрешение)</label>}
         {useOverride&&<label className="block text-sm">Причина превышения<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={busy||uncertain} onChange={e=>setReason(e.target.value)}/></label>}
       </>}
@@ -90,7 +90,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     {uncertain&&<p className="text-sm">Результат операции требует проверки. Обновите доску перед новой попыткой.</p>}
     <div className="flex flex-wrap gap-2">
-      <Button type="button" disabled={locked||!choice||!!choice.blocked_reason||(choice.require_confirmation&&!confirmed)} onClick={()=>void submit()}>{busy?"Сохранение…":"Переместить"}</Button>
+      <Button type="button" disabled={locked||requiredBlocked||!choice||!!choice.blocked_reason||(choice.require_confirmation&&!confirmed)} onClick={()=>void submit()}>{busy?"Сохранение…":"Переместить"}</Button>
       <Button type="button" variant="outline" disabled={busy} onClick={()=>onRefresh("")}>Обновить доску</Button>
       <Button type="button" variant="outline" disabled={busy||uncertain} onClick={onClose}>Отмена</Button>
     </div>
