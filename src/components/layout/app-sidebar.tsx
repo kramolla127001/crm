@@ -12,6 +12,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useMe } from "@/hooks/use-auth";
+import {useQuery} from "@tanstack/react-query";
+import {getModuleAvailability} from "@/lib/api/canonical-analytics";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {settingsSections,settingsNavigationActive} from "@/lib/settings-navigation";
 import { hasPermission, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
@@ -20,6 +22,7 @@ import { hasPermission, canViewAnalytics, canViewStylistStorage } from "@/lib/pe
 export function AppSidebar() {
   const me = useMe();
   const settings=useSystemSettings();
+  const availability=useQuery({queryKey:["crm-module-availability",me.id],queryFn:getModuleAvailability,retry:false,staleTime:0,gcTime:0});
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const items = [
@@ -28,6 +31,7 @@ export function AppSidebar() {
     { to: "/canonical-boards", label: "Универсальные доски", icon: PanelsTopLeft, show: true },
     { to: "/products", label: "Товары", icon: Package, show: settings.navigation.catalog && hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: settings.navigation.storage && canViewStylistStorage(me) },
+    { to: "/canonical-analytics", label: "Универсальная аналитика", icon: BarChart3, show: !availability.isError&&availability.data?.canonical_analytics===true },
     { to: "/analytics", label: "Аналитика", icon: BarChart3, show: settings.navigation.analytics && canViewAnalytics(me) },
   ] as const;
 
