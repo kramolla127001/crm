@@ -1,0 +1,25 @@
+# E4 — Typed fields and configurable forms
+
+Status: E4.1 implemented in source, not accepted or deployed. E3.7 release remains a separate boundary; do not extend the approved E3 selective deployment to E4 automatically.
+
+## E4.1 storage and authorization
+
+- Definitions keyed by (version_id, field_key), stable machine key across clones. Values keyed by (request_id,field_key) with composite version FKs to both request and definition. No dynamic SQL columns, no polymorphic cross-version values. Separate field-role mapping; a row means view, can_edit means candidate edit. New fields start hidden, without any implicit owner or assignment access. Owner-only process editor reads definition configuration, not business values.
+- Seven first-release types: text <=500 characters, multiline <=10000, integer <=18 digits, decimal <=18 integral and <=6 fractional digits, boolean (true/false distinct from absent), ISO date, single select by stable option key (max100 options). Numeric values are exact strings, not JavaScript floating point. JSON null in patch means clear, no persisted null. Max100 fields per version. Bounds are engineering defaults, not user-approved business limits.
+- Full draft graph save can include fields; missing fields property preserves existing draft field configuration, explicit [] clears draft definitions. Published definitions and role maps immutable; clone retains keys, deep copies options and role selections, no migration of old requests. Existing graph editor owner guard and global config revision, audit snapshot.
+- Reads require current session, scoped tasks.view_details and explicit field role visibility; hidden definitions, labels, options, keys and values are omitted. Writes additionally need explicit scoped requests.edit_fields and field can_edit, nonterminal published request, expected revision, canonical actor and request locks. Validate entire patch before applying, no partial write, no-op keeps revision. Custom-field values never included in generic request history, only an event; field value mutations invalidate all current transition approvals.
+- Private RLS-enabled tables, no direct app CRUD; two service-only RPCs and fixed Gateway operations. No default role permissions or seed field definitions. Only typed scalar JSON payloads; no evaluation of expressions or arbitrary SQL. Field read refresh checks server before rendering data; local draft holds other request writes until save/discard; permission revalidation may discard an unsaved draft. Client validators advisory only.
+- E4.1 does not implement initial-create field values, required field conditions, per-stage visibility/edit policies, form grouping, multi-select, employee reference, files, computed fields, reports, search or automation. Do not expose hidden field values through future board/card/report projections. For future condition failure responses, reveal only generic unmet-condition status when field itself is hidden.
+
+## Next steps
+
+1. Confirm populated isolated SQL fixture result and diagnose its failure; do not deploy until complete full CI and actual permitted acceptance.
+2. Stage-specific role policies: proposed explicit defaults plus restrictive stage overrides (never widen request scope). Need business confirmation if stage-specific widening should be allowed.
+3. Required fields / conditions: recommend configurable required-at-creation and required-to-perform-specific-transition, rather than forcing every incomplete request to contain every field at all times. Initial values must be atomic with create/idempotency and WIP, transition conditions share canonical guard and may not be overridden by WIP override. Ask owner before admission behavior changes.
+4. Form sections/order/help, typed predicates with explicit null/false/zero semantics; no arbitrary script. Reuse scoped field projection in boards, reporting and automation; verify no side-channel leaks. Add file and reference types only after their domain/security contracts.
+5. Controlled Preview release after E3 acceptance. Preserve stable refs and rollback capability.
+
+## Verification checkpoint 2026-12-08
+
+E3 complete CI 47956778289 passed, including board and concurrent approval SQL. E4 candidate SQL at 0b56e58 rehearsed with the preceding seven E3 files on actual Preview, with rollback: three private tables RLS and no CRUD for app roles, two service-only RPCs, no default grants/seeds, exact decimal and calendar validation. All four postrollback checks true. No real session or authentication attempts. Supabase changelog markdown inaccessible.
+E4 populated SQL fixture run 47957608600 failed in the SQL step; full logs not yet available at checkpoint. Deno 17 routes and full entry point checked successfully (47957776685,47957882233,47958130115). Editor API and process config build/typecheck/lint passed at 860538a. Full form at 8f133c8 build/typecheck passed, lint failed; 0b9b47c removes control regex and fixes draft-lock cleanup; rerun pending. No claim of final full E4 success.
