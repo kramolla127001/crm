@@ -14,6 +14,8 @@ jobs:
       - name: Install dependencies
         id: install
         run: bun install --frozen-lockfile
+      - name: Verify test inventory (no exclusions)
+        run: node scripts/check-test-inventory.mjs
       # Keep vulnerability reports visible without blocking already-passing code checks.
       - name: Dependency advisory audit (informational)
         run: bun audit
@@ -56,6 +58,7 @@ jobs:
           docker cp docs/e1 "$name:/tmp/e1"
           docker cp docs/e3 "$name:/tmp/e3"
           docker cp docs/e4 "$name:/tmp/e4"
+          docker cp docs/e5 "$name:/tmp/e5"
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres \
             -d crm_e1_isolated_test -f /tmp/e1/permission-core.spec.sql
           # Two independent database sessions contend for one available WIP slot.
@@ -279,6 +282,8 @@ jobs:
             -f /tmp/e4/field-conditions.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/field-conditions.log"
           docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
             -f /tmp/e4/condition-groups.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/condition-groups.log"
+          docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+            -f /tmp/e5/admin-audit.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/admin-audit.log"
       - name: Upload isolated E4 SQL failure diagnostics
         if: ${{ !cancelled() && steps.isolated_sql.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
