@@ -20,7 +20,8 @@ export function ProcessFieldsEditor({fields,roles,stages,readOnly,onChange}:{fie
     <label className="block text-sm">Название поля<Input maxLength={120} value={f.label} onChange={e=>patch(f.key,{label:e.target.value})}/></label>
     <p className="break-all text-xs text-muted-foreground">Ключ: {f.key}</p>
     <div className="space-y-2 rounded-md border p-3">
-     <p className="text-sm font-medium">Компоновка формы</p>
+     <p className="text-sm font-medium">Базовая компоновка формы</p>
+     <p className="text-xs text-muted-foreground">Используется, пока для этой формы не включён отдельный конструктор вкладок и секций. Подсказка действует в обоих режимах.</p>
      <label className="block text-sm">Секция карточки<Input maxLength={120} value={f.detail_section??""} onChange={e=>patch(f.key,{detail_section:e.target.value})} placeholder="Общие поля"/></label>
      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.create_section==null} onChange={e=>patch(f.key,{create_section:e.target.checked?null:(f.detail_section??"")})}/>Наследовать секцию для создания</label>
      {f.create_section!=null&&<label className="block text-sm">Секция при создании<Input maxLength={120} value={f.create_section} onChange={e=>patch(f.key,{create_section:e.target.value})} placeholder="Общие поля"/></label>}
