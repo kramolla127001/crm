@@ -1,4 +1,4 @@
-import { useState,useEffect } from "react";
+import { useState,useEffect,useId,type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,15 @@ export function RequestFields({userId,requestId,revision,disabled,onSave,onDirty
  if(query.data.revision!==revision)return <p role="alert" className="text-sm">Поля изменились. Обновите заявку.</p>;
  return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty} onEditing={setEditing}/>;
 }
+/** The server supplies only authorized fields, already in the selected form order. */
+export function FieldSections<T extends RequestField>({items,renderField}:{items:T[];renderField:(field:T)=>ReactNode}){
+ const groups=new Map<string,T[]>();
+ for(const field of items){const name=field.section??"";const group=groups.get(name);if(group)group.push(field);else groups.set(name,[field]);}
+ return <>{Array.from(groups,([name,fields])=><div key={name} className="space-y-2">
+  {(name||groups.size>1)&&<h5 className="text-sm font-semibold">{name||"Общие поля"}</h5>}
+  {fields.map(renderField)}
+ </div>)}</>;
+}
 export function FieldEditor({page,disabled,onSave,onDirty,onEditing}:{page:RequestFieldsPage;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void;onEditing?:(dirty:boolean)=>void}){
  const [draft,setDraft]=useState<Record<string,FieldValue>>({});
  useEffect(()=>()=>{onDirty(false);onEditing?.(false);},[onDirty,onEditing]);
@@ -46,24 +55,27 @@ export function FieldEditor({page,disabled,onSave,onDirty,onEditing}:{page:Reque
  if(!page.items.length)return null;
  return <section className="space-y-3 rounded-md border p-3" aria-label="Пользовательские поля">
   <h4 className="font-medium">Пользовательские поля</h4>
-  {page.items.map(f=>{
+  <FieldSections items={page.items} renderField={f=>{
    const value=Object.hasOwn(draft,f.key)?draft[f.key]??null:f.value;
    const locked=disabled||!f.editable;
    return <FieldControl key={f.key} f={f} value={value} disabled={locked} onChange={v=>edit(f,v)}/>;
-  })}
+  }}/>
   {changed&&<div className="flex gap-2"><Button type="button" disabled={disabled||!valid} onClick={()=>onSave(draft)}>Сохранить поля</Button><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setDraft({});onDirty(false);onEditing?.(false);}}>Отменить изменения</Button></div>}
  </section>;
 }
 
 export function FieldControl({f,value,disabled:locked,required=false,onChange}:{f:RequestField;value:FieldValue;disabled:boolean;required?:boolean;onChange:(v:FieldValue)=>void}){
+ const helpId=useId();
+ const describedBy=f.help_text?helpId:undefined;
  const shown=f.kind==="boolean"?(value===null?"":value?"true":"false"):typeof value==="string"?value:"";
    return <div className="space-y-1" >
     <label className="block text-sm">{f.label}{required?" *":""}
-     {f.kind==="multiline"?<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={10000} value={shown} disabled={locked} onChange={e=>onChange(e.target.value||null)}/>:
-     f.kind==="boolean"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>onChange(e.target.value===""?null:e.target.value==="true")}><option value="">Не заполнено</option><option value="true">Да</option><option value="false">Нет</option></select>:
-     f.kind==="select"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>onChange(e.target.value||null)}><option value="">Не заполнено</option>{f.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>:
-     <Input className="mt-1" type={f.kind==="date"?"date":"text"} inputMode={f.kind==="integer"?"numeric":f.kind==="decimal"?"decimal":undefined} value={shown} maxLength={f.kind==="text"?500:f.kind==="date"?10:26} disabled={locked} onChange={e=>onChange(e.target.value||null)}/>}
+     {f.kind==="multiline"?<textarea aria-describedby={describedBy} className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={10000} value={shown} disabled={locked} onChange={e=>onChange(e.target.value||null)}/>:
+     f.kind==="boolean"?<select aria-describedby={describedBy} className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>onChange(e.target.value===""?null:e.target.value==="true")}><option value="">Не заполнено</option><option value="true">Да</option><option value="false">Нет</option></select>:
+     f.kind==="select"?<select aria-describedby={describedBy} className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>onChange(e.target.value||null)}><option value="">Не заполнено</option>{f.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>:
+     <Input aria-describedby={describedBy} className="mt-1" type={f.kind==="date"?"date":"text"} inputMode={f.kind==="integer"?"numeric":f.kind==="decimal"?"decimal":undefined} value={shown} maxLength={f.kind==="text"?500:f.kind==="date"?10:26} disabled={locked} onChange={e=>onChange(e.target.value||null)}/>}
     </label>
+    {!!f.help_text&&<p id={helpId} className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{f.help_text}</p>}
     {!validFieldValue(f,value)&&<p role="alert" className="text-xs text-destructive">Некорректное значение.</p>}
     {!f.editable&&<p className="text-xs text-muted-foreground">Только просмотр</p>}
    </div>;
