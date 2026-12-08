@@ -16,7 +16,7 @@ describe("App routing", () => {
   });
   it("matches the canonical settings and request workspaces", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-    for (const route of ["settings", "requests", "processes", "roles", "organization"]) {
+    for (const route of ["settings", "requests", "processes", "roles", "organization", "admin-audit"]) {
       expect(router.matchRoutes("/"+route).at(-1)?.routeId).toBe("/_app/"+route);
     }
   });
