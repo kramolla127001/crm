@@ -87,7 +87,7 @@ BEGIN
  ), merged AS (
   SELECT range_agg(tstzrange(a,b,'[)')) AS r FROM windows WHERE b>a
  )
- SELECT coalesce(sum(extract(epoch FROM upper(r)-lower(r))),0) INTO seconds FROM merged CROSS JOIN LATERAL unnest(merged.r) r;
+ SELECT coalesce(sum(extract(epoch FROM upper(u.segment)-lower(u.segment))),0) INTO seconds FROM merged CROSS JOIN LATERAL unnest(merged.r) AS u(segment);
  RETURN seconds;
 END;
 $f$;
