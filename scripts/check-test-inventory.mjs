@@ -5,7 +5,8 @@ const root=resolve(import.meta.dirname,"..");
 const inventory=JSON.parse(readFileSync(resolve(root,"docs/quality/TEST_INVENTORY.json"),"utf8"));
 function walk(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[relative(root,resolve(dir,e.name)).replaceAll("\\","/")]);}
 const actual={frontend:walk(resolve(root,"src")).filter(p=>/\.(test|spec)\.tsx?$/.test(p)),sql:walk(resolve(root,"docs")).filter(p=>/\.spec\.sql$/.test(p))};
-for(const kind of ["frontend","sql"]){
+actual.other=[...walk(resolve(root,"docs")),...walk(resolve(root,"scripts"))].filter(p=>/\.deno\.test\.ts$|\.test\.mjs$/.test(p));
+for(const kind of ["frontend","sql","other"]){
  const rows=inventory[kind];
  const paths=rows.map(x=>x.path);
  const missing=actual[kind].filter(p=>!paths.includes(p));
