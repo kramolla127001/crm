@@ -28,7 +28,7 @@ export function FormLayoutEditor({layout,fields,roles,stages,readOnly,onChange}:
   const mode=effectiveFieldAccess(f,stageObj?.id??"",roleId);
   return context==="create"?mode==="edit":mode!=="hidden";
  });
- const project=(f:FieldDefinition):RequestField=>({key:f.key,label:f.label,kind:f.kind,options:f.options,help_text:f.help_text,editable:effectiveFieldAccess(f,stageObj?.id??"",roleId)==="edit"&&!stageObj?.is_terminal,value:null});
+ const project=(f:FieldDefinition):RequestField=>({key:f.key,label:f.label,kind:f.kind,options:f.options,...(f.help_text!==undefined?{help_text:f.help_text}:{}),editable:effectiveFieldAccess(f,stageObj?.id??"",roleId)==="edit"&&!stageObj?.is_terminal,value:null});
  if(explicit){
   for(const t of tabs)for(const s of t.sections)for(const k of s.field_keys){
    const f=visible.find(x=>x.key===k);
