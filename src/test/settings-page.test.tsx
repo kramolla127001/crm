@@ -17,6 +17,7 @@ describe("central CRM settings workspace",()=>{
   expect(screen.getByRole("link",{name:/Роли и разрешения/})).toHaveAttribute("href","/roles");
   expect(screen.getByRole("link",{name:/Организационная структура/})).toHaveAttribute("href","/organization");
   expect(screen.getByRole("link",{name:/Доски и представления/})).toHaveAttribute("href","/canonical-boards");
+  expect(screen.getByRole("link",{name:/Журнал настроек/})).toHaveAttribute("href","/admin-audit");
   expect(screen.getByRole("region",{name:"Прежние разделы"})).toBeInTheDocument();
  });
  it("shows only existing administrative destination for a delegated employee manager",()=>{
