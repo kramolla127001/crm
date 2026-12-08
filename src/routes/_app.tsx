@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/rea
 import { Clock, LogOut, RefreshCw, UserX } from "lucide-react";
 import { currentLocalSession } from "@/lib/local-client";
 import { useAuth } from "@/hooks/use-auth";
+import {SystemSettingsProvider,useSystemSettings} from "@/hooks/use-system-settings";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AccountControls } from "@/components/layout/account-controls";
@@ -75,12 +76,12 @@ function AppLayout() {
     );
 
   return (
-    <SidebarProvider className={isFixedWorkspace ? "h-dvh overflow-hidden" : undefined}>
+    <SystemSettingsProvider key={profile.id} userId={profile.id}><SidebarProvider className={isFixedWorkspace ? "h-dvh overflow-hidden" : undefined}>
       <AppSidebar />
       <SidebarInset className={isFixedWorkspace ? "h-dvh min-h-0 min-w-0 overflow-hidden" : "min-w-0"}>
         <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b bg-topbar px-3 backdrop-blur">
           <SidebarTrigger />
-          <span className="text-sm font-medium text-muted-foreground md:hidden">Контент-продакшн</span>
+          <MobileAppName/>
           <AccountControls />
         </header>
         <main className={isFixedWorkspace
@@ -90,10 +91,14 @@ function AppLayout() {
           <Outlet />
         </main>
       </SidebarInset>
-    </SidebarProvider>
+    </SidebarProvider></SystemSettingsProvider>
   );
 }
 
+function MobileAppName(){
+ const {app_name}=useSystemSettings();
+ return <span className="min-w-0 truncate text-sm font-medium text-muted-foreground md:hidden">{app_name}</span>;
+}
 function Gate(props: {
   icon: React.ReactNode;
   title: string;
