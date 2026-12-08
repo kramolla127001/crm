@@ -6,7 +6,7 @@ export type ProcessTransition = {
   from_stage_id: string; to_stage_id: string;
   require_description: boolean; require_participant: boolean; require_confirmation: boolean;
   allowed_roles: string[];
-  completion_mode?: CompletionMode; completion_count?: number|null; required_field_keys?:string[];
+  completion_mode?: CompletionMode; completion_count?: number|null; required_field_keys?:string[];field_conditions?:FieldCondition[];
 };
 export const fieldKinds=["text","multiline","integer","decimal","boolean","date","select"] as const;
 export type FieldKind=(typeof fieldKinds)[number];
@@ -14,6 +14,57 @@ export type FieldOption={id:string;label:string};
 export type FieldAccessMode="hidden"|"read"|"edit";
 export type StageFieldAccess={stage_id:string;role_slug:string;mode:FieldAccessMode};
 export type FieldDefinition={key:string;label:string;kind:FieldKind;options:FieldOption[];view_roles:string[];edit_roles:string[];required_at_create?:boolean;stage_access?:StageFieldAccess[];help_text?:string;detail_section?:string;create_section?:string|null;create_position?:number|null};
+export type FieldConditionOp="present"|"absent"|"eq"|"neq"|"gt"|"gte"|"lt"|"lte"|"between"|"contains"|"in";
+export type FieldCondition={field_key:string;op:FieldConditionOp;value?:string|boolean|string[];upper?:string};
+export function conditionOperators(kind:FieldKind):FieldConditionOp[]{
+ const common:FieldConditionOp[]=["present","absent","eq"];
+ if(kind==="boolean")return common;
+ if(kind==="integer"||kind==="decimal"||kind==="date")return [...common,"neq","gt","gte","lt","lte","between"];
+ if(kind==="select")return [...common,"neq","in"];
+ return [...common,"neq","contains"];
+}
+function validConditionOperand(f:FieldDefinition,v:unknown):boolean{
+ if(f.kind==="boolean")return typeof v==="boolean";
+ if(typeof v!=="string")return false;
+ switch(f.kind){
+  case "text":return v.length<=500&&!!v.trim()&&!Array.from(v).some(ch=>{const code=ch.charCodeAt(0);return code<=31||code===127;});
+  case "multiline":return v.length<=10000&&!!v.trim();
+  case "integer":return /^-?(0|[1-9][0-9]{0,17})$/.test(v)&&v!=="-0";
+  case "decimal":return /^-?(0|[1-9][0-9]{0,17})([.][0-9]{1,6})?$/.test(v)&&!(/^-0([.]0+)?$/).test(v);
+  case "select":return f.options.some(o=>o.id===v);
+  case "date":{
+   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)||v.startsWith("0000"))return false;
+   const d=new Date(v+"T00:00:00Z");
+   return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
+  }
+ }
+}
+function scaledDecimal(v:string):bigint{
+ const negative=v.startsWith("-");
+ const [whole="0",fraction=""]=v.replace(/^-/,"").split(".");
+ return (negative?-1n:1n)*(BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,"0")));
+}
+export function fieldConditionProblems(conditions:FieldCondition[],fields:FieldDefinition[]):string[]{
+ if(conditions.length>50)return ["Не более 50 условий значений для одного перехода."];
+ for(const c of conditions){
+  const f=fields.find(x=>x.key===c.field_key);
+  if(!f||!conditionOperators(f.kind).includes(c.op))return ["Проверьте поле и тип операции в условии перехода."];
+  if(c.op==="present"||c.op==="absent"){
+   if(c.value!==undefined||c.upper!==undefined)return ["Проверка заполненности не принимает значение."];
+   continue;
+  }
+  if(c.op==="in"){
+   if(!Array.isArray(c.value)||!c.value.length||c.value.length>100||new Set(c.value).size!==c.value.length||c.value.some(v=>!validConditionOperand(f,v))||c.upper!==undefined)return ["Выберите допустимые варианты списка без повторов."];
+   continue;
+  }
+  if(!validConditionOperand(f,c.value))return ["Некорректное значение условия перехода."];
+  if(c.op==="between"){
+   if(typeof c.value!=="string"||typeof c.upper!=="string"||!validConditionOperand(f,c.upper))return ["Укажите обе границы диапазона."];
+   if(f.kind==="date"?c.value>c.upper:scaledDecimal(c.value)>scaledDecimal(c.upper))return ["Нижняя граница не должна превышать верхнюю."];
+  }else if(c.upper!==undefined)return ["Верхняя граница применима только к диапазону."];
+ }
+ return [];
+}
 export type FormContext="detail"|"create";
 export type FormSection={id:string;label:string;field_keys:string[]};
 export type FormTab={id:string;label:string;sections:FormSection[]};
@@ -119,6 +170,7 @@ export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () 
       ...edge, from_stage_id: ids.get(edge.from_stage_id)!, to_stage_id: ids.get(edge.to_stage_id)!,
       allowed_roles: [...edge.allowed_roles],
       ...(edge.required_field_keys!==undefined?{required_field_keys:[...edge.required_field_keys]}:{}),
+      ...(edge.field_conditions!==undefined?{field_conditions:edge.field_conditions.map(c=>({...c,...(Array.isArray(c.value)?{value:[...c.value]}:{})}))}:{}),
     })),
   };
 }
@@ -128,6 +180,7 @@ export function graphProblems(graph: ProcessGraph): string[] {
   const problems: string[] = [...fieldProblems(graph.fields??[],stages),...formLayoutProblems(graph.form_layout,graph.fields??[])];
   const fieldKeys=new Set((graph.fields??[]).map(f=>f.key));
   if(transitions.some(e=>{const keys=e.required_field_keys??[];return keys.length>100||new Set(keys).size!==keys.length||keys.some(k=>!fieldKeys.has(k));})) problems.push("Условия переходов ссылаются на отсутствующие или повторяющиеся поля.");
+  for(const e of transitions)for(const issue of fieldConditionProblems(e.field_conditions??[],graph.fields??[]))if(!problems.includes(issue))problems.push(issue);
   if (stages.length < 2 || stages.length > 32) problems.push("Необходимо от 2 до 32 этапов.");
   const initial = stages.filter(s => s.is_initial);
   const terminal = stages.filter(s => s.is_terminal);
