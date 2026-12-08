@@ -1,4 +1,5 @@
 import { gateway } from "../local-client";
+import {policyProblems,remapAnalyticsPolicy,pruneAnalyticsPolicy,type AnalyticsPolicy} from "../analytics-policy";
 
 export type ProcessStage = { id: string; name: string; is_initial: boolean; is_terminal: boolean; responsible_required?: boolean };
 export type CompletionMode="none"|"one"|"all"|"count";
@@ -155,7 +156,7 @@ export type FormContext="detail"|"create";
 export type FormSection={id:string;label:string;field_keys:string[]};
 export type FormTab={id:string;label:string;sections:FormSection[]};
 export type FormLayout=Partial<Record<FormContext,FormTab[]>>;
-export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[]; fields?:FieldDefinition[];form_layout?:FormLayout };
+export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[]; fields?:FieldDefinition[];form_layout?:FormLayout;analytics_policy?:AnalyticsPolicy };
 export function formLayoutProblems(layout:FormLayout|undefined,fields:FieldDefinition[]):string[]{
  if(!layout)return [];
  const keys=new Set(fields.map(f=>f.key));
@@ -240,6 +241,7 @@ export const saveTransitionAccess = (version_id:string, configuration_revision:s
 
 export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGraph {
   return {
+    ...(graph.analytics_policy!==undefined?{analytics_policy:pruneAnalyticsPolicy(graph.analytics_policy,graph.stages.filter(s=>s.id!==id))}:{}),
     ...(graph.form_layout!==undefined?{form_layout:graph.form_layout}:{}),
     ...(graph.fields!==undefined?{fields:graph.fields.map(f=>({...f,...(f.stage_access!==undefined?{stage_access:f.stage_access.filter(a=>a.stage_id!==id)}:{})}))}:{}),
     stages: graph.stages.filter(stage => stage.id !== id),
@@ -249,6 +251,7 @@ export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGrap
 export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () => crypto.randomUUID()): ProcessGraph {
   const ids = new Map(graph.stages.map(stage => [stage.id, newId()]));
   return {
+    ...(graph.analytics_policy!==undefined?{analytics_policy:remapAnalyticsPolicy(graph.analytics_policy,ids)}:{}),
     ...(graph.form_layout!==undefined?{form_layout:pruneFormLayout(graph.form_layout,graph.fields??[])}:{}),
     ...(graph.fields!==undefined?{fields:graph.fields.map(f=>({...f,options:f.options.map(o=>({...o})),view_roles:[...f.view_roles],edit_roles:[...f.edit_roles],...(f.stage_access!==undefined?{stage_access:f.stage_access.map(a=>({...a,stage_id:ids.get(a.stage_id)!}))}:{})}))}:{}),
     stages: graph.stages.map(stage => ({ ...stage, id: ids.get(stage.id)! })),
@@ -264,7 +267,7 @@ export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () 
 /** Advisory client validation only. Server always revalidates on publication. */
 export function graphProblems(graph: ProcessGraph): string[] {
   const { stages, transitions } = graph;
-  const problems: string[] = [...fieldProblems(graph.fields??[],stages),...formLayoutProblems(graph.form_layout,graph.fields??[])];
+  const problems: string[] = [...fieldProblems(graph.fields??[],stages),...formLayoutProblems(graph.form_layout,graph.fields??[]),...policyProblems(graph.analytics_policy,stages)];
   const fieldKeys=new Set((graph.fields??[]).map(f=>f.key));
   if(transitions.some(e=>{const keys=e.required_field_keys??[];return keys.length>100||new Set(keys).size!==keys.length||keys.some(k=>!fieldKeys.has(k));})) problems.push("Условия переходов ссылаются на отсутствующие или повторяющиеся поля.");
   for(const e of transitions)for(const issue of transitionConditionProblems(e,graph.fields??[]))if(!problems.includes(issue))problems.push(issue);
