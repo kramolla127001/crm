@@ -435,6 +435,19 @@ Deno.serve(async (req) => {
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Организационная структура ещё не подключена.",code:"E5_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
+    // E5 system presentation settings. Fixed RPCs; no dynamic method names.
+    if (op === "crm_system_settings_get" || op === "crm_system_settings_admin_get" || op === "crm_system_settings_save") {
+      const revision=data.configuration_revision;
+      if(op==="crm_system_settings_save"&&(typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
+        !data.settings||typeof data.settings!=="object"||Array.isArray(data.settings)||JSON.stringify(data.settings).length>4096))
+        return respond({error:"Некорректные системные настройки."},400);
+      const rpcName=op==="crm_system_settings_get"?"local_crm_system_settings_get":op==="crm_system_settings_admin_get"?"local_crm_system_settings_admin_get":"local_crm_system_settings_save";
+      const params=op==="crm_system_settings_save"?{p_token:token,p_expected_revision:revision,p_settings:data.settings}:{p_token:token};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Системные настройки ещё не подключены.",code:"E5_NOT_AVAILABLE"},503);
+      if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E5 read-only administrative audit. Bound owner is checked in SQL.
     if (op === "crm_admin_audit_list") {
       const cursor=data.before_revision;
