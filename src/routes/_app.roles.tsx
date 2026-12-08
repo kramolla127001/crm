@@ -6,13 +6,13 @@ import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { createProcessRole } from "@/lib/api/processes";
-import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, SCOPE_LABELS,
+import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, SCOPE_LABELS, configuredGrant,configuredGrantSummary,roleOperationGroups,roleConfigurationWarnings,
   type Grant, type AdminOperation, type AdminRole, type RoleAdminSnapshot } from "@/lib/api/role-admin";
 
 export const Route = createFileRoute("/_app/roles")({component: RolesPage});
 function RolesPage() {
   const me=useMe();
-  return me.role==="superuser" ? <Workspace key={me.id} ownerId={me.id}/> : <p>Раздел доступен системному владельцу.</p>;
+  return me.active&&me.role==="superuser" ? <Workspace key={me.id} ownerId={me.id}/> : <p>Раздел доступен системному владельцу.</p>;
 }
 function Workspace({ownerId}:{ownerId:string}) {
   const client=useQueryClient();
@@ -37,6 +37,8 @@ function Workspace({ownerId}:{ownerId:string}) {
       const next=await getRoleAdmin();
       client.setQueryData(queryKey,next);
       await client.invalidateQueries({queryKey:["crm-process-editor",ownerId]});
+      await client.invalidateQueries({queryKey:["crm-admin-audit",ownerId]});
+      await client.invalidateQueries({queryKey:["crm-organization",ownerId]});
       setNotice(message);
     } catch(e) {
       setError(e instanceof Error?e.message:"Не удалось сохранить настройки");
@@ -53,7 +55,7 @@ function Workspace({ownerId}:{ownerId:string}) {
     finally {running.current=false;setBusy(false);}
   }
   if(!snapshot&&query.isPending)return <LoadingState/>;
-  if(!snapshot)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
+  if(query.isError||!snapshot)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
   const disabled=busy||reload||query.isFetching;
   return <div className="space-y-5">
     <PageHeader title="Роли и разрешения"/>
@@ -85,6 +87,10 @@ function RoleEditor({role,snapshot,disabled,onRename,onSave}:{role:AdminRole;sna
   const [name,setName]=useState(role.name);
   const [operation,setOperation]=useState(snapshot.operations[0]?.key??"");
   const op=snapshot.operations.find(o=>o.key===operation);
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState<"all"|"granted"|"denied">("all");
+  const groups=roleOperationGroups(snapshot,role,search,filter);
+  const warnings=roleConfigurationWarnings(role,snapshot);
   return <section className="space-y-4 rounded-lg border bg-card p-4">
     <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!disabled&&name.trim().length>=2&&name.trim()!==role.name)onRename(name.trim());}}>
       <label className="min-w-52 flex-1 text-sm">Название роли<Input className="mt-1" value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)}/></label>
@@ -92,13 +98,20 @@ function RoleEditor({role,snapshot,disabled,onRename,onSave}:{role:AdminRole;sna
     </form>
     <h2 className="font-semibold">Разрешения и области доступа</h2>
     <p className="text-sm text-muted-foreground">Для каждого действия задайте области доступа отдельно. Выбранные области объединяются по ИЛИ. Пустой выбор запрещает действие.</p>
-    <div className="grid gap-2 sm:grid-cols-2">{snapshot.operations.map(o=>{
-      const granted=role.grants.find(g=>g.key===o.key);
-      return <Button key={o.key} type="button" className="h-auto min-h-10 justify-start whitespace-normal text-left" variant={operation===o.key?"default":"outline"} disabled={disabled} onClick={()=>setOperation(o.key)}>
-        {o.label} · {granted?.scopes.length?"Разрешено":"Запрещено"}
-      </Button>;
-    })}</div>
-    {op&&<GrantEditor key={op.key} operation={op} original={role.grants.find(g=>g.key===op.key)??{key:op.key,scopes:[],processes:[]}}
+    <p className="text-sm">Выдано {snapshot.operations.filter(o=>configuredGrant(role,o.key).scopes.length).length} из {snapshot.operations.length} поддерживаемых операций. Это конфигурация роли, не расчёт прав конкретного сотрудника.</p>
+    <div className="flex flex-wrap gap-3"><label className="min-w-52 flex-1 text-sm">Поиск операций<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Название или код" /></label>
+      <label className="text-sm">Показать<select className="mt-1 block rounded-md border bg-background p-2" value={filter} onChange={e=>setFilter(e.target.value as "all"|"granted"|"denied")}><option value="all">Все операции</option><option value="granted">Выданные</option><option value="denied">Не выданные</option></select></label></div>
+    {!groups.length&&<p className="text-sm text-muted-foreground">Нет операций по выбранному фильтру.</p>}
+    {groups.map(group=><section key={group.group} className="space-y-2"><h3 className="text-sm font-medium">{group.group}</h3>
+      <div className="grid gap-2 sm:grid-cols-2">{group.operations.map(o=>{
+       const grant=configuredGrant(role,o.key);
+       return <Button key={o.key} type="button" className="h-auto min-h-14 flex-col items-start justify-start whitespace-normal text-left" variant={operation===o.key?"default":"outline"} disabled={disabled} onClick={()=>setOperation(o.key)}>
+        <span>{o.label}</span><span className="text-xs opacity-80">{configuredGrantSummary(grant,snapshot.processes)}</span>
+       </Button>;
+      })}</div>
+    </section>)}
+    {warnings.length>0&&<section className="space-y-1 rounded-md border p-3 text-sm"><h3 className="font-medium">Предупреждения конфигурации</h3>{warnings.map(w=><p key={w} className="text-muted-foreground">{w}</p>)}</section>}
+    {op&&<GrantEditor key={op.key} operation={op} original={configuredGrant(role,op.key)}
       snapshot={snapshot} disabled={disabled} onSave={onSave}/>}
     <p className="text-sm text-muted-foreground">Остальные операции появятся после подключения соответствующих серверных функций. Для перехода также необходимо разрешение конкретного перехода в конструкторе.</p>
   </section>;
