@@ -39,6 +39,21 @@ describe("typed field form",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Сохранить поля"}));
   expect(save).toHaveBeenCalledWith({amount:"0"});
  });
+ it("switches authorized tabs and preserves edits across them",()=>{
+  const grouped:RequestFieldsPage={...page,items:page.items.map((f,i)=>({...f,tab_id:i===0?"finance":"result",tab_label:i===0?"Финансы":"Результаты",section_id:"section_"+i,section:"Одно название"}))};
+  const save=vi.fn();render(<FieldEditor page={grouped} disabled={false} onSave={save} onDirty={vi.fn()}/>);
+  expect(screen.getAllByRole("heading",{name:"Одно название"})).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button",{name:"Финансы"}));
+  expect(screen.queryByLabelText("Готово")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Бюджет"),{target:{value:"42"}});
+  fireEvent.click(screen.getByRole("button",{name:"Результаты"}));
+  fireEvent.change(screen.getByLabelText("Готово"),{target:{value:"false"}});
+  fireEvent.click(screen.getByRole("button",{name:"Все поля"}));
+  expect(screen.getByLabelText("Бюджет")).toHaveValue("42");
+  expect(screen.queryByRole("button",{name:"Скрытая вкладка"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Сохранить поля"}));
+  expect(save).toHaveBeenCalledWith({amount:"42",done:false});
+ });
  it("validates calendar dates and selected options",()=>{
   const date:RequestField={key:"d",label:"Date",kind:"date",options:[],value:null,editable:true};
   expect(validFieldValue(date,"2028-02-29")).toBe(true);expect(validFieldValue(date,"2026-02-29")).toBe(false);
