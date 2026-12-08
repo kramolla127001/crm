@@ -56,7 +56,7 @@ export const createRequestWithResponsibles=(option:CreateOption,title:string,des
 export const setTransitionApproval=(request_id:string,revision:string,to_stage_id:string,approved:boolean)=>gateway<{id:string;revision:string;changed:boolean;completion:CompletionStatus}>("crm_request_transition_approval_set",{request_id,revision,to_stage_id,approved});
 
 export type FieldValue=string|boolean|null;
-export type RequestField={key:string;label:string;kind:import("./processes").FieldKind;options:import("./processes").FieldOption[];value:FieldValue;editable:boolean};
+export type RequestField={key:string;label:string;kind:import("./processes").FieldKind;options:import("./processes").FieldOption[];value:FieldValue;editable:boolean;section?:string;help_text?:string};
 export type RequestFieldsPage={revision:string;items:RequestField[]};
 export const getRequestFields=(request_id:string)=>gateway<RequestFieldsPage>("crm_request_fields",{request_id});
 export const setRequestFields=(request_id:string,revision:string,patch:Record<string,FieldValue>)=>gateway<{id:string;revision:string;changed:boolean}>("crm_request_fields_set",{request_id,revision,patch});
