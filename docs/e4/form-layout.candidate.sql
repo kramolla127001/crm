@@ -31,55 +31,7 @@ BEGIN
   OR (f ? 'help_text' AND (jsonb_typeof(f->'help_text') IS DISTINCT FROM 'string' OR length(f->>'help_text')>1000))
   OR (f ? 'detail_section' AND (jsonb_typeof(f->'detail_section') IS DISTINCT FROM 'string' OR length(btrim(f->>'detail_section'))>120))
   OR (f ? 'create_section' AND f->'create_section'<>'null'::jsonb AND (jsonb_typeof(f->'create_section') IS DISTINCT FROM 'string' OR length(btrim(f->>'create_section'))>120))
-  OR (f ? 'create_position' AND f->'create_position'<>'null'::jsonb AND (jsonb_typeof(f->'create_position') IS DISTINCT FROM 'number' OR (f->>'create_position') !~ '^(0|[1-9][0-9]{0,3})
-  OR jsonb_typeof(f->'view_roles') IS DISTINCT FROM 'array' OR jsonb_typeof(f->'edit_roles') IS DISTINCT FROM 'array'
-  THEN RAISE EXCEPTION 'Invalid custom field definition' USING errcode='22023'; END IF;
-  IF jsonb_array_length(f->'options')>100 OR jsonb_array_length(f->'view_roles')>256 OR jsonb_array_length(f->'edit_roles')>256
-  OR (f->>'kind'='select' AND jsonb_array_length(f->'options')=0)
-  OR (f->>'kind'<>'select' AND f->'options'<>'[]'::jsonb)
-  THEN RAISE EXCEPTION 'Invalid field options or roles' USING errcode='22023'; END IF;
-  FOR o IN SELECT value FROM jsonb_array_elements(f->'options') LOOP
-   IF jsonb_typeof(o) IS DISTINCT FROM 'object' OR (o-ARRAY['id','label'])<>'{}'::jsonb
-    OR jsonb_typeof(o->'id') IS DISTINCT FROM 'string' OR o->>'id' !~ '^[a-z][a-z0-9_]{0,62}$'
-    OR jsonb_typeof(o->'label') IS DISTINCT FROM 'string' OR length(btrim(o->>'label')) NOT BETWEEN 1 AND 120
-   THEN RAISE EXCEPTION 'Invalid field option' USING errcode='22023'; END IF;
-  END LOOP;
-  IF jsonb_array_length(f->'options')<>(SELECT count(DISTINCT x->>'id') FROM jsonb_array_elements(f->'options') x)
-   OR jsonb_array_length(f->'view_roles')<>(SELECT count(DISTINCT x) FROM jsonb_array_elements(f->'view_roles') x)
-   OR jsonb_array_length(f->'edit_roles')<>(SELECT count(DISTINCT x) FROM jsonb_array_elements(f->'edit_roles') x)
-   OR NOT ((f->'view_roles') @> (f->'edit_roles'))
-  THEN RAISE EXCEPTION 'Duplicate field option or invalid role selection' USING errcode='22023'; END IF;
-  IF f ? 'stage_access' THEN
-   IF jsonb_typeof(f->'stage_access') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Invalid stage field access' USING errcode='22023'; END IF;
-   IF jsonb_array_length(f->'stage_access')>8192 OR jsonb_array_length(f->'stage_access')<>(SELECT count(DISTINCT (x->>'stage_id',x->>'role_slug')) FROM jsonb_array_elements(f->'stage_access') x) THEN RAISE EXCEPTION 'Duplicate or excessive stage field access' USING errcode='22023'; END IF;
-   FOR a IN SELECT value FROM jsonb_array_elements(f->'stage_access') LOOP
-    IF jsonb_typeof(a) IS DISTINCT FROM 'object' OR (a-ARRAY['stage_id','role_slug','mode'])<>'{}'::jsonb
-      OR jsonb_typeof(a->'stage_id') IS DISTINCT FROM 'string' OR jsonb_typeof(a->'role_slug') IS DISTINCT FROM 'string'
-      OR jsonb_typeof(a->'mode') IS DISTINCT FROM 'string' OR a->>'mode' NOT IN ('hidden','read','edit')
-      OR NOT EXISTS(SELECT 1 FROM private.crm_process_stages s WHERE s.version_id=p_version AND s.id::text=a->>'stage_id')
-      OR NOT EXISTS(SELECT 1 FROM public.app_roles ar WHERE ar.slug=a->>'role_slug' AND ar.active AND NOT ar.is_system)
-    THEN RAISE EXCEPTION 'Invalid stage field access' USING errcode='22023'; END IF;
-   END LOOP;
-  END IF;
-  FOR r IN SELECT value FROM jsonb_array_elements(f->'view_roles') LOOP
-   IF jsonb_typeof(r) IS DISTINCT FROM 'string' OR NOT EXISTS(SELECT 1 FROM public.app_roles WHERE slug=r#>>'{}' AND active AND NOT is_system)
-   THEN RAISE EXCEPTION 'Invalid field role' USING errcode='22023'; END IF;
-  END LOOP;
- END LOOP;
- IF jsonb_array_length(p_fields)<>(SELECT count(DISTINCT x->>'key') FROM jsonb_array_elements(p_fields) x) THEN RAISE EXCEPTION 'Duplicate field key' USING errcode='22023'; END IF;
- DELETE FROM private.crm_field_role_access WHERE version_id=p_version;
- DELETE FROM private.crm_field_definitions WHERE version_id=p_version;
- FOR f IN SELECT value FROM jsonb_array_elements(p_fields) LOOP
-  v_key:=f->>'key';v_kind:=f->>'kind';
-  INSERT INTO private.crm_field_definitions(version_id,field_key,label,kind,position,options,required_at_create,help_text,detail_section,create_section,create_position) VALUES(p_version,v_key,btrim(f->>'label'),v_kind,pos,f->'options',coalesce((f->>'required_at_create')::boolean,false),coalesce(f->>'help_text',''),btrim(coalesce(f->>'detail_section','')),btrim(f->>'create_section'),(f->>'create_position')::integer);
-  INSERT INTO private.crm_field_role_access(version_id,field_key,role_slug,can_edit)
-  SELECT p_version,v_key,x,((f->'edit_roles') ? x) FROM jsonb_array_elements_text(f->'view_roles') x;
-  INSERT INTO private.crm_field_stage_access(version_id,field_key,stage_id,role_slug,access_mode)
-  SELECT p_version,v_key,(x->>'stage_id')::uuid,x->>'role_slug',x->>'mode' FROM jsonb_array_elements(coalesce(f->'stage_access','[]'::jsonb)) x;
-  pos:=pos+1;
- END LOOP;
-END;
-$f$;))
+  OR (f ? 'create_position' AND f->'create_position'<>'null'::jsonb AND (jsonb_typeof(f->'create_position') IS DISTINCT FROM 'number' OR (f->>'create_position') !~ '^(0|[1-9][0-9]{0,3})$'))
   OR jsonb_typeof(f->'options') IS DISTINCT FROM 'array'
   OR jsonb_typeof(f->'view_roles') IS DISTINCT FROM 'array' OR jsonb_typeof(f->'edit_roles') IS DISTINCT FROM 'array'
   THEN RAISE EXCEPTION 'Invalid custom field definition' USING errcode='22023'; END IF;
@@ -120,7 +72,7 @@ $f$;))
  DELETE FROM private.crm_field_definitions WHERE version_id=p_version;
  FOR f IN SELECT value FROM jsonb_array_elements(p_fields) LOOP
   v_key:=f->>'key';v_kind:=f->>'kind';
-  INSERT INTO private.crm_field_definitions(version_id,field_key,label,kind,position,options,required_at_create) VALUES(p_version,v_key,btrim(f->>'label'),v_kind,pos,f->'options',coalesce((f->>'required_at_create')::boolean,false));
+  INSERT INTO private.crm_field_definitions(version_id,field_key,label,kind,position,options,required_at_create,help_text,detail_section,create_section,create_position) VALUES(p_version,v_key,btrim(f->>'label'),v_kind,pos,f->'options',coalesce((f->>'required_at_create')::boolean,false),coalesce(f->>'help_text',''),btrim(coalesce(f->>'detail_section','')),btrim(f->>'create_section'),(f->>'create_position')::integer);
   INSERT INTO private.crm_field_role_access(version_id,field_key,role_slug,can_edit)
   SELECT p_version,v_key,x,((f->'edit_roles') ? x) FROM jsonb_array_elements_text(f->'view_roles') x;
   INSERT INTO private.crm_field_stage_access(version_id,field_key,stage_id,role_slug,access_mode)
