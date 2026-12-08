@@ -135,7 +135,7 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
  const schema=form.data;
  const stale=!!fieldDraft&&fieldDraft.version!==schema?.version_id;
  const values=fieldDraft?.values??{};
- const fieldsReady=!!schema&&!schema.blocked&&!form.isFetching&&!form.isError&&!stale&&schema.items.every(f=>(!f.required||Object.hasOwn(values,f.key))&&validFieldValue(f,values[f.key]??null))&&Object.keys(values).every(k=>schema.items.some(f=>f.key===k));
+ const fieldsReady=!!schema&&!schema.blocked&&!form.isFetching&&!form.isError&&!stale&&schema.items.every(f=>(!f.required||Object.hasOwn(values,f.key))&&validFieldValue(f,Object.hasOwn(values,f.key)?values[f.key]??null:null))&&Object.keys(values).every(k=>schema.items.some(f=>f.key===k));
  const useOverride=page?.can_override_wip===true&&override;
  const ready=fieldsReady&&!!option&&!!page&&!initial.isFetching&&!initial.isError&&(!page.responsible_required||employees.length>0)&&(!employees.length||page.can_assign)&&(!useOverride||!!reason.trim());
  if(!options.length)return <p className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужен опубликованный процесс и разрешение на создание заявки в соответствующей области.</p>;
@@ -150,7 +150,7 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
   </>)}
   {option&&(form.isError?<ErrorState error={form.error} onRetry={()=>form.refetch()}/>:form.isPending||form.isFetching?<LoadingState/>:schema&&<section className="space-y-2 rounded-md border p-3" aria-label="Поля новой заявки">
    {schema.blocked&&<p role="alert" className="text-sm">Не выполнены условия доступа к обязательным полям. Обратитесь к администратору.</p>}
-   {stale?<><p role="alert">Версия формы изменилась. Проверьте новые условия.</p><Button type="button" disabled={disabled} onClick={()=>setFieldDraft(null)}>Сбросить значения полей</Button></>:schema.items.map(f=><FieldControl key={f.key} f={f} required={f.required} value={values[f.key]??null} disabled={disabled||schema.blocked} onChange={v=>{const next={...values};if(v===null)delete next[f.key];else next[f.key]=v;setFieldDraft({version:schema.version_id,values:next});}}/>)}
+   {stale?<><p role="alert">Версия формы изменилась. Проверьте новые условия.</p><Button type="button" disabled={disabled} onClick={()=>setFieldDraft(null)}>Сбросить значения полей</Button></>:schema.items.map(f=><FieldControl key={f.key} f={f} required={f.required} value={Object.hasOwn(values,f.key)?values[f.key]??null:null} disabled={disabled||schema.blocked} onChange={v=>{const next={...values};if(v===null)delete next[f.key];else next[f.key]=v;setFieldDraft({version:schema.version_id,values:next});}}/>)}
   </section>)}
   {page?.can_override_wip===true&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={disabled} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP при создании</label>}
   {useOverride&&<label className="block text-sm">Причина превышения при создании<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={disabled} onChange={e=>setReason(e.target.value)}/></label>}

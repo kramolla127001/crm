@@ -262,6 +262,7 @@ jobs:
           rm -f "$a_log" "$b_log"
           echo "Concurrent approval revision and non-automatic transition assertions passed"
           docker exec "$name" psql "${psql_args[@]}" -f /tmp/e4/typed-fields.spec.sql
+          docker exec "$name" psql "${psql_args[@]}" -f /tmp/e4/required-fields.spec.sql
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test

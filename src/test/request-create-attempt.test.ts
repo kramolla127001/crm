@@ -41,6 +41,14 @@ describe("request creation attempt",()=>{
   await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[id,id])).rejects.toThrow("Некорректный");
   expect(data.size).toBe(1);
  });
+ it("binds exact initial values and the published version to the pending key",async()=>{
+  const {storage}=fixture(),identity=async(v:string)=>v;
+  const initial={version_id:id,values:{reviewed:false,budget:"0"}};
+  expect(await prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id,null,[],initial)).toBe(id);
+  expect(await prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[],{version_id:id,values:{budget:"0",reviewed:false}})).toBe(id);
+  await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[],{...initial,version_id:id2})).rejects.toThrow("незавершённая");
+  await expect(prepareCreateAttempt(storage,"u",option,"Title","Text",identity,()=>id2,null,[],{...initial,values:{reviewed:true,budget:"0"}})).rejects.toThrow("незавершённая");
+ });
  it("isolates accounts and clears only a confirmed matching attempt",async()=>{
   const {storage}=fixture();
   await prepareCreateAttempt(storage,"u",option,"Title","Text",digest,()=>id);

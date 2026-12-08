@@ -192,7 +192,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
           await saveWipRule(input);setMustReload(true);setEditor(fromSnapshot(await getProcessVersion(id)));setMustReload(false);setNotice("Правило WIP сохранено.");void versions.refetch();
         },true);}}/>}
       {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} roles={page?.eligible_roles??[]} readOnly={editor.published||busy||mustReload}
-        onChange={fields=>setEditor(old=>old?{...old,graph:{...old.graph,fields,transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old)}/>}
+        onChange={fields=>{const removesRequired=editor.graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)));if(removesRequired&&!window.confirm("Удаление поля также удалит его из условий переходов. Продолжить?"))return;setEditor(old=>old?{...old,graph:{...old.graph,fields,transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old);}}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
     </>}

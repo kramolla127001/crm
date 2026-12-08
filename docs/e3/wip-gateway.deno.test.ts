@@ -25,8 +25,10 @@ const rule={rule_id:null,process_id:id,name:"Capacity",capacity:3,active:false,s
 const transition={request_id:id,revision:rev,to_stage_id:stage,confirmed:true};
 const board={board_id:id,source_column_id:id,target_column_id:stage};
 const create={operation_id:id,process_id:id,department_id:null,team_id:null,title:"Fixture",description:""};
-Deno.test("all seventeen workflow routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
+Deno.test("all nineteen workflow routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
  const cases=[
+ ["crm_request_create_field_options",{process_id:id,department_id:null,team_id:null},"local_crm_request_create_field_options",{p_process:id,p_department:null,p_team:null}],
+ ["crm_request_create_configured",{...create,employee_ids:[employee],wip_reason:null,version_id:stage,initial_values:{budget:"0",reviewed:false}},"local_crm_request_create_configured",{p_operation_id:id,p_process:id,p_department:null,p_team:null,p_title:"Fixture",p_description:"",p_employees:[employee],p_wip_reason:null,p_expected_version:stage,p_initial_values:{budget:"0",reviewed:false}}],
  ["crm_request_fields",{request_id:id},"local_crm_request_fields",{p_request:id}],
  ["crm_request_fields_set",{request_id:id,revision:rev,patch:{budget:"9007199254740993.125",reviewed:false,reference:null}},"local_crm_request_fields_set",{p_request:id,p_expected_revision:rev,p_patch:{budget:"9007199254740993.125",reviewed:false,reference:null}}],
  ["crm_request_transition_approval_set",{request_id:id,revision:rev,to_stage_id:stage,approved:true},"local_crm_request_transition_approval_set",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_approved:true}],
@@ -55,6 +57,9 @@ Deno.test("all seventeen workflow routes dispatch exactly one allowlisted RPC an
 Deno.test("malformed inputs and missing session fail before RPC; unrelated ops return null",async()=>{
  const f=fixture();
  const cases:[string,unknown][]=[
+ ["crm_request_create_configured",{...create,employee_ids:[],wip_reason:null,version_id:stage,initial_values:{budget:0}}],
+ ["crm_request_create_configured",{...create,employee_ids:[],wip_reason:null,version_id:stage,initial_values:{reviewed:null}}],
+ ["crm_request_create_configured",{...create,employee_ids:[],wip_reason:null,initial_values:{}}],
  ["crm_request_fields_set",{request_id:id,revision:rev,patch:{budget:1.5}}],
  ["crm_request_fields_set",{request_id:id,revision:rev,patch:{budget:{nested:true}}}],
  ["crm_request_fields_set",{request_id:id,revision:rev,patch:{}}],
@@ -86,6 +91,7 @@ Deno.test("malformed inputs and missing session fail before RPC; unrelated ops r
 Deno.test("SQL errors yield stable safe HTTP contracts without leaking private diagnostics",async()=>{
  const payload={request_id:id,revision:rev,employee_ids:[employee],wip_reason:null};
  const cases=[
+ [{code:"P0001",details:"CRM_REQUIRED_FIELDS",message:"private bucket capacity"},409,"CRM_REQUIRED_FIELDS"],
  [{code:"P0001",details:"CRM_COMPLETION_REQUIRED",message:"private diagnostics"},409,"CRM_COMPLETION_REQUIRED"],
  [{code:"42501",message:"private bucket capacity"},403,undefined],
  [{code:"28000",message:"private bucket capacity"},401,undefined],

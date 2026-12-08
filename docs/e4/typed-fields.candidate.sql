@@ -40,8 +40,8 @@ BEGIN
  IF jsonb_typeof(p_value)<>'string' THEN RETURN false; END IF;
  t:=p_value#>>'{}';
  CASE p_kind
- WHEN 'text' THEN RETURN length(t) BETWEEN 1 AND 500 AND t !~ '[[:cntrl:]]' AND length(btrim(t))>0;
- WHEN 'multiline' THEN RETURN length(t) BETWEEN 1 AND 10000 AND length(btrim(t))>0;
+ WHEN 'text' THEN RETURN length(t) BETWEEN 1 AND 500 AND t !~ '[[:cntrl:]]' AND t ~ '[^[:space:]]';
+ WHEN 'multiline' THEN RETURN length(t) BETWEEN 1 AND 10000 AND t ~ '[^[:space:]]';
  WHEN 'integer' THEN RETURN t ~ '^-?(0|[1-9][0-9]{0,17})$' AND t<>'-0';
  WHEN 'decimal' THEN RETURN t ~ '^-?(0|[1-9][0-9]{0,17})([.][0-9]{1,6})?$' AND t !~ '^-0([.]0+)?$';
  WHEN 'date' THEN

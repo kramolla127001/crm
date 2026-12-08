@@ -59,6 +59,15 @@ describe("Process graph editor model",()=>{
     expect(original.fields?.[0]?.options).toHaveLength(1);
     expect(graphProblems({...original,fields:[{...original.fields![0]!,edit_roles:["lead"]}]})).not.toEqual([]);
   });
+  it("validates and clones required field conditions",()=>{
+    const original:ProcessGraph={...graph,fields:[{key:"budget",label:"Budget",kind:"decimal",options:[],view_roles:["operator"],edit_roles:["operator"],required_at_create:true}],transitions:graph.transitions.map((e,i)=>i===0?{...e,required_field_keys:["budget"]}:e)};
+    expect(graphProblems(original)).toEqual([]);
+    const cloned=cloneProcessGraph(original);
+    cloned.transitions[0]?.required_field_keys?.push("missing");
+    expect(graphProblems(cloned)).not.toEqual([]);
+    expect(original.transitions[0]?.required_field_keys).toEqual(["budget"]);
+    expect(graphProblems({...original,fields:[]})).not.toEqual([]);
+  });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
     await listProcessVersions(50);
