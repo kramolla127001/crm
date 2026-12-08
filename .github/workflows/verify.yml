@@ -273,6 +273,8 @@ jobs:
             -f /tmp/e4/stage-field-access.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/stage-field-access.log"
           docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
             -f /tmp/e4/form-layout.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/form-layout.log"
+          docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+            -f /tmp/e4/form-tabs.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/form-tabs.log"
       - name: Upload isolated E4 SQL failure diagnostics
         if: ${{ !cancelled() && steps.isolated_sql.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
