@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneProcessGraph, effectiveFieldAccess, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
+import { cloneProcessGraph, effectiveFieldAccess, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
 import { gateway } from "@/lib/local-client";
 
 vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
@@ -85,6 +85,17 @@ describe("Process graph editor model",()=>{
     expect(field.stage_access).toHaveLength(2);
     expect(removeProcessStage(original,"b").fields?.[0]?.stage_access).toHaveLength(1);
     expect(graphProblems({...original,fields:[{...field,stage_access:[...field.stage_access!,field.stage_access![0]!]}]})).not.toEqual([]);
+  });
+  it("keeps form layout identity independent of cloned stage IDs and prunes deleted fields",()=>{
+    const original:ProcessGraph={...graph,fields:[{key:"budget",label:"Budget",kind:"decimal",options:[],view_roles:[],edit_roles:[]}],form_layout:{detail:[{id:"tab",label:"Tab",sections:[{id:"sec",label:"Section",field_keys:["budget"]}]}]}};
+    expect(formLayoutProblems(original.form_layout,original.fields!)).toEqual([]);
+    const cloned=cloneProcessGraph(original);
+    expect(cloned.form_layout).toEqual(original.form_layout);
+    cloned.form_layout!.detail![0]!.sections[0]!.field_keys.push("missing");
+    expect(graphProblems(cloned)).not.toEqual([]);
+    expect(original.form_layout!.detail![0]!.sections[0]!.field_keys).toEqual(["budget"]);
+    expect(pruneFormLayout(original.form_layout!,[]).detail![0]!.sections[0]!.field_keys).toEqual([]);
+    expect(removeProcessStage(original,"b").form_layout).toEqual(original.form_layout);
   });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
