@@ -27,3 +27,37 @@ export function grantProblem(grant:Grant,op:AdminOperation,processes:AdminProces
   if(grant.processes.some(id=>!processes.some(p=>p.id===id&&p.active)))return "Удалите недоступные процессы из выбора.";
   return null;
 }
+
+/** Role-level configuration preview, not effective access to an individual request. */
+export function configuredGrant(role:AdminRole,key:string):Grant{
+ return role.grants.find(g=>g.key===key)??{key,scopes:[],processes:[]};
+}
+export function roleOperationGroups(snapshot:RoleAdminSnapshot,role:AdminRole,search:string,filter:"all"|"granted"|"denied"){
+ const groups=new Map<string,AdminOperation[]>();
+ const term=search.trim().toLocaleLowerCase("ru-RU");
+ for(const op of snapshot.operations){
+  const granted=configuredGrant(role,op.key).scopes.length>0;
+  if((filter==="granted"&&!granted)||(filter==="denied"&&granted))continue;
+  if(term&&!(op.label+" "+op.key+" "+op.group).toLocaleLowerCase("ru-RU").includes(term))continue;
+  const items=groups.get(op.group)??[];items.push(op);groups.set(op.group,items);
+ }
+ return [...groups].map(([group,operations])=>({group,operations}));
+}
+export function configuredGrantSummary(grant:Grant,processes:AdminProcess[]):string{
+ if(!grant.scopes.length)return "Не выдано";
+ const labels=grant.scopes.map(scope=>scope==="process"?"Процессы: "+grant.processes.map(id=>processes.find(p=>p.id===id)?.name??"Недоступный процесс").join(", "):SCOPE_LABELS[scope]);
+ return labels.join(" · ");
+}
+export function roleConfigurationWarnings(role:AdminRole,snapshot:RoleAdminSnapshot):string[]{
+ const warnings:string[]=[];
+ if(!role.active)warnings.push("Роль отключена. Настроенные разрешения не означают действующий доступ.");
+ for(const op of snapshot.operations){
+  const grant=configuredGrant(role,op.key);
+  if(grant.scopes.includes("all")&&grant.scopes.length>1)warnings.push(op.label+": область «Все заявки» не ограничивается остальными выбранными областями.");
+  const problem=grantProblem(grant,op,snapshot.processes);
+  if(problem)warnings.push(op.label+": "+problem);
+ }
+ if(snapshot.operations.some(op=>op.key==="tasks.view_details")&&!configuredGrant(role,"tasks.view_details").scopes.length&&role.grants.some(g=>["tasks.edit_description","tasks.assign","requests.transition","requests.edit_fields","requests.approve_transition","history.view","requests.wip_audit_view"].includes(g.key)&&g.scopes.length))
+  warnings.push("Выданы операции над заявками без разрешения просмотра карточки. Проверьте совместимость областей доступа.");
+ return warnings;
+}
