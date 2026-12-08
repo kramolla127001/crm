@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneProcessGraph, effectiveFieldAccess, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
+import { cloneProcessGraph, effectiveFieldAccess, fieldConditionProblems, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
 import { gateway } from "@/lib/local-client";
 
 vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
@@ -96,6 +96,26 @@ describe("Process graph editor model",()=>{
     expect(original.form_layout!.detail![0]!.sections[0]!.field_keys).toEqual(["budget"]);
     expect(pruneFormLayout(original.form_layout!,[]).detail![0]!.sections[0]!.field_keys).toEqual([]);
     expect(removeProcessStage(original,"b").form_layout).toEqual(original.form_layout);
+  });
+  it("validates typed predicates without floating-point rounding and clones their operands",()=>{
+    const fields:NonNullable<ProcessGraph["fields"]>=[
+      {key:"budget",label:"Budget",kind:"decimal",options:[],view_roles:[],edit_roles:[]},
+      {key:"reviewed",label:"Reviewed",kind:"boolean",options:[],view_roles:[],edit_roles:[]},
+      {key:"category",label:"Category",kind:"select",options:[{id:"a",label:"A"},{id:"b",label:"B"}],view_roles:[],edit_roles:[]},
+      {key:"date",label:"Date",kind:"date",options:[],view_roles:[],edit_roles:[]},
+    ];
+    expect(fieldConditionProblems([{field_key:"budget",op:"between",value:"9007199254740993.125",upper:"9007199254740993.126"},{field_key:"reviewed",op:"eq",value:false}],fields)).toEqual([]);
+    expect(fieldConditionProblems([{field_key:"budget",op:"between",value:"9007199254740993.125",upper:"9007199254740993.124"}],fields)).not.toEqual([]);
+    expect(fieldConditionProblems([{field_key:"reviewed",op:"gt",value:false}],fields)).not.toEqual([]);
+    expect(fieldConditionProblems([{field_key:"category",op:"in",value:["a","a"]}],fields)).not.toEqual([]);
+    expect(fieldConditionProblems([{field_key:"date",op:"eq",value:"2027-02-29"}],fields)).not.toEqual([]);
+    expect(fieldConditionProblems([{field_key:"budget",op:"absent",value:"0"}],fields)).not.toEqual([]);
+    const original:ProcessGraph={...graph,fields,transitions:graph.transitions.map((e,i)=>i===0?{...e,field_conditions:[{field_key:"category",op:"in",value:["a"]}]}:e)};
+    expect(graphProblems(original)).toEqual([]);
+    const cloned=cloneProcessGraph(original);
+    (cloned.transitions[0]!.field_conditions![0]!.value as string[]).push("b");
+    expect(original.transitions[0]!.field_conditions![0]!.value).toEqual(["a"]);
+    expect(graphProblems({...original,fields:fields.filter(f=>f.key!=="category")})).not.toEqual([]);
   });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
