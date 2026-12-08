@@ -11,7 +11,7 @@ BEGIN
  END IF;
  WITH page AS (
   SELECT a.revision,a.created_at,a.action,
-    CASE WHEN a.action IN ('role.rename','role.create','e1.task_grant.set','org.unit.save','employee.role.set','employee.create','employee.active.set','process.draft.save','process.publish','transition.access.set','e1.membership.set','transition.rules.set','board.save','board.display.set','board.audience.set','board.shared_view.save','board.shared_view.archive','wip.rule.save')
+    CASE WHEN a.action IN ('role.rename','role.create','e1.task_grant.set','org.unit.save','employee.role.set','employee.create','employee.active.set','process.draft.save','process.publish','transition.access.set','e1.membership.set','transition.rules.set','board.save','board.display.set','board.audience.set','board.shared_view.save','board.shared_view.archive','wip.rule.save','system.settings.save')
       AND a.subject ~ '^[A-Za-z0-9_.:-]{1,160}$' THEN a.subject ELSE NULL END AS subject
   FROM private.e1_admin_audit a
   WHERE a.revision<=v_revision AND (p_before_revision IS NULL OR a.revision<p_before_revision)
