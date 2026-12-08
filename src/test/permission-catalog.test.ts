@@ -30,7 +30,8 @@ describe("Transitional permission registry", () => {
 
   it("keeps WIP audit access separate from override and ordinary history", () => {
     expect(isRegisteredPermission("requests.approve_transition")).toBe(true);
-    expect(hasExplicitPermission(owner, "requests.approve_transition")).toBe(false);
+    expect(hasExplicitPermission({ ...enabled, role: "superuser", permissions: [] }, "requests.approve_transition")).toBe(false);
+    expect(hasExplicitPermission({ ...enabled, permissions: ["requests.transition"] }, "requests.approve_transition")).toBe(false);
     expect(isRegisteredPermission("requests.wip_audit_view")).toBe(true);
     expect(hasExplicitPermission({ ...enabled, permissions: ["requests.wip_override","history.view"] }, "requests.wip_audit_view")).toBe(false);
     expect(hasExplicitPermission({ ...enabled, permissions: ["requests.wip_audit_view"] }, "requests.wip_audit_view")).toBe(true);
