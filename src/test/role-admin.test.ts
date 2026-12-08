@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, type Grant, type AdminOperation } from "@/lib/api/role-admin";
+import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, configuredGrant,configuredGrantSummary,roleOperationGroups,roleConfigurationWarnings,type RoleAdminSnapshot, type Grant, type AdminOperation } from "@/lib/api/role-admin";
 import { gateway } from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const op:AdminOperation={key:"requests.transition",label:"Переход",group:"Заявки",scopes:["created","assigned","team","department","process","all"]};
@@ -35,4 +35,21 @@ describe("role administration",()=>{
     await saveRoleGrant("custom_test",base,revision);
     expect(gateway).toHaveBeenLastCalledWith("crm_role_grant_set",{role:"custom_test",...base,configuration_revision:revision});
   });
+});
+
+describe("role configuration diagnostics",()=>{
+ const role={slug:"custom_test",name:"Operator",active:true,grants:[{...base,scopes:["created","all"] as Grant["scopes"]}]};
+ const snapshot:RoleAdminSnapshot={configuration_revision:"1",roles:[role],processes:[],operations:[op,{key:"tasks.view_details",label:"Просмотр",group:"Заявки",scopes:op.scopes}]};
+ it("filters server supported operations without introducing grants",()=>{
+  expect(roleOperationGroups(snapshot,role,"переход","granted")[0]?.operations).toEqual([op]);
+  expect(roleOperationGroups(snapshot,role,"","denied")[0]?.operations.map(o=>o.key)).toEqual(["tasks.view_details"]);
+  expect(configuredGrant(role,"tasks.view_details").scopes).toEqual([]);
+  expect(configuredGrantSummary(role.grants[0]!,[])).toContain("Все заявки");
+ });
+ it("warns about redundant all scope, missing view grant and inactive role",()=>{
+  const warnings=roleConfigurationWarnings({...role,active:false},snapshot);
+  expect(warnings).toHaveLength(3);
+  expect(warnings.some(w=>w.includes("Все заявки"))).toBe(true);
+  expect(warnings.some(w=>w.includes("просмотра карточки"))).toBe(true);
+ });
 });
