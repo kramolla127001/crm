@@ -50,6 +50,15 @@ describe("Process graph editor model",()=>{
     expect(cloned.transitions[0]).toMatchObject({completion_mode:"count",completion_count:2});
     for(const n of [null,0,101,1.5])expect(graphProblems({...configured,transitions:configured.transitions.map((e,i)=>i===0?{...e,completion_count:n}:e)})).not.toEqual([]);
   });
+  it("clones field definitions without sharing mutable options or role selections",()=>{
+    const original:ProcessGraph={...graph,fields:[{key:"channel",label:"Channel",kind:"select",options:[{id:"web",label:"Web"}],view_roles:["operator"],edit_roles:["operator"]}]};
+    const copy=cloneProcessGraph(original,()=>crypto.randomUUID());
+    expect(graphProblems(copy)).toEqual([]);
+    expect(copy.fields?.[0]?.key).toBe("channel");
+    copy.fields?.[0]?.options.push({id:"store",label:"Store"});
+    expect(original.fields?.[0]?.options).toHaveLength(1);
+    expect(graphProblems({...original,fields:[{...original.fields![0]!,edit_roles:["lead"]}]})).not.toEqual([]);
+  });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
     await listProcessVersions(50);

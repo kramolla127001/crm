@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ export function validFieldValue(f:RequestField,v:FieldValue):boolean{
  if(v===null)return true;
  if(f.kind==="boolean")return typeof v==="boolean";
  if(typeof v!=="string")return false;
- if(f.kind==="text")return v.length<=500&&!!v.trim()&&!/[\x00-\x1f\x7f]/.test(v);
+ if(f.kind==="text")return v.length<=500&&!!v.trim()&&!Array.from(v).some(ch=>{const code=ch.charCodeAt(0);return code<=31||code===127;});
  if(f.kind==="multiline")return v.length<=10000&&!!v.trim();
  if(f.kind==="integer")return /^-?(0|[1-9][0-9]{0,17})$/.test(v)&&v!=="-0";
  if(f.kind==="decimal")return /^-?(0|[1-9][0-9]{0,17})([.][0-9]{1,6})?$/.test(v)&&!(/^-0([.]0+)?$/).test(v);
@@ -24,22 +24,24 @@ export function validFieldValue(f:RequestField,v:FieldValue):boolean{
 }
 type Props={userId:string;requestId:string;revision:string;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void};
 export function RequestFields({userId,requestId,revision,disabled,onSave,onDirty}:Props){
- const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision],queryFn:()=>getRequestFields(requestId),retry:false,staleTime:0,gcTime:0});
+ const [editing,setEditing]=useState(false);
+ const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision],queryFn:()=>getRequestFields(requestId),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:!editing,refetchOnReconnect:!editing});
  // Never render cached field values while permissions are being rechecked.
  if(query.isError){if(query.error instanceof LocalApiError&&query.error.status===503)return null;return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;}
  if(query.isPending||query.isFetching)return <LoadingState/>;
  if(query.data.revision!==revision)return <p role="alert" className="text-sm">Поля изменились. Обновите заявку.</p>;
- return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty}/>;
+ return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty} onEditing={setEditing}/>;
 }
-export function FieldEditor({page,disabled,onSave,onDirty}:{page:RequestFieldsPage;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void}){
+export function FieldEditor({page,disabled,onSave,onDirty,onEditing}:{page:RequestFieldsPage;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void;onEditing?:(dirty:boolean)=>void}){
  const [draft,setDraft]=useState<Record<string,FieldValue>>({});
+ useEffect(()=>()=>{onDirty(false);onEditing?.(false);},[onDirty,onEditing]);
  const keys=Object.keys(draft);
  const changed=keys.length>0;
  const valid=keys.every(k=>{const f=page.items.find(x=>x.key===k);return !!f&&f.editable&&validFieldValue(f,draft[k]??null);});
  function edit(f:RequestField,v:FieldValue){
   if(disabled||!f.editable)return;
   const next={...draft};if(v===f.value)delete next[f.key];else next[f.key]=v;
-  setDraft(next);onDirty(Object.keys(next).length>0);
+  setDraft(next);onDirty(Object.keys(next).length>0);onEditing?.(Object.keys(next).length>0);
  }
  if(!page.items.length)return null;
  return <section className="space-y-3 rounded-md border p-3" aria-label="Пользовательские поля">
@@ -59,6 +61,6 @@ export function FieldEditor({page,disabled,onSave,onDirty}:{page:RequestFieldsPa
     {!f.editable&&<p className="text-xs text-muted-foreground">Только просмотр</p>}
    </div>;
   })}
-  {changed&&<div className="flex gap-2"><Button type="button" disabled={disabled||!valid} onClick={()=>onSave(draft)}>Сохранить поля</Button><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setDraft({});onDirty(false);}}>Отменить изменения</Button></div>}
+  {changed&&<div className="flex gap-2"><Button type="button" disabled={disabled||!valid} onClick={()=>onSave(draft)}>Сохранить поля</Button><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setDraft({});onDirty(false);onEditing?.(false);}}>Отменить изменения</Button></div>}
  </section>;
 }

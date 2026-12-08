@@ -57,6 +57,7 @@ function Workspace({userId}:{userId:string}){
   try{
    const results=await Promise.all([list.refetch(),...(selected?[detail.refetch()]:[]),...(creating?[options.refetch()]:[])]);
    if(results.some(v=>v.isError)){setError("Не удалось обновить данные.");return;}
+   await client.invalidateQueries({queryKey:["canonical-request-fields",userId]});
    setReload(false);
   }finally{running.current=false;setBusy(false);}
  }
