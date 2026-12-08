@@ -34,6 +34,18 @@ describe("stage field access editor",()=>{
   fireEvent.change(screen.getByLabelText("Бюджет — Расчёт — Оператор"),{target:{value:"inherit"}});
   expect(changed).toHaveBeenLastCalledWith([{...initial[0],stage_access:[]}]);
  });
+ it("configures independent creation layout without changing field rights",()=>{
+  const changed=vi.fn();
+  render(<Editor onChange={changed}/>);
+  fireEvent.change(screen.getByLabelText("Секция карточки"),{target:{value:"Финансы"}});
+  fireEvent.click(screen.getByLabelText("Наследовать секцию для создания"));
+  fireEvent.change(screen.getByLabelText("Секция при создании"),{target:{value:"Регистрация"}});
+  fireEvent.change(screen.getByLabelText("Порядок при создании"),{target:{value:"0"}});
+  fireEvent.change(screen.getByLabelText("Подсказка к полю"),{target:{value:"Укажите точную сумму"}});
+  expect(changed).toHaveBeenLastCalledWith([{...initial[0],detail_section:"Финансы",create_section:"Регистрация",create_position:0,help_text:"Укажите точную сумму"}]);
+  fireEvent.click(screen.getByLabelText("Наследовать секцию для создания"));
+  expect(changed).toHaveBeenLastCalledWith([{...initial[0],detail_section:"Финансы",create_section:null,create_position:0,help_text:"Укажите точную сумму"}]);
+ });
  it("shows configuration in a published version but prevents mutation",()=>{
   const changed=vi.fn();
   render(<ProcessFieldsEditor fields={initial} roles={roles} stages={stages} readOnly onChange={changed}/>);
