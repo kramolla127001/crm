@@ -125,5 +125,39 @@
       "route_count": 19,
       "ci_run": 47966940504
     }
+  },
+  "frontend": {
+    "guard_source": "f95b977135ad3c45eef2857200253468d5fa8e2e",
+    "guard_files": [
+      {
+        "path": "src/lib/api/organization.ts",
+        "base_blob": "a1507511916a493e4789620d9fb27e65a0c519d0",
+        "guard_blob": "6dca9222a57c9fd892b0cef1c477ad0b907f68d6"
+      },
+      {
+        "path": "src/routes/_app.organization.tsx",
+        "base_blob": "9075c13856374b406f8de30a3e5ef7dba6d28c8c",
+        "guard_blob": "e407c794aa4ab7f863b94d2d1fe1fcc3c6c80681"
+      },
+      {
+        "path": "src/test/organization-admin.test.ts",
+        "base_blob": "11cce8d116d672b08ceb36db2d8e15f146f2d7bc",
+        "guard_blob": "e9a3e2f6e41469b8056b43fb81b603f17cf8b039"
+      }
+    ],
+    "archive_paths": [
+      "package.json",
+      "bun.lock",
+      "bunfig.toml",
+      "components.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "vitest.config.ts",
+      "eslint.config.js",
+      "vercel.json",
+      "public",
+      "src"
+    ],
+    "deployment_authorized": false
   }
 }
