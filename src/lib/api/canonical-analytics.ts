@@ -21,3 +21,15 @@ export function analyticsMonth(timezone:string,now=new Date()):{from:string;unti
  const year=Number(parts.find(p=>p.type==="year")?.value),month=Number(parts.find(p=>p.type==="month")?.value);
  return {from:new Date(Date.UTC(year,month-1,1)).toISOString().slice(0,10),until:new Date(Date.UTC(year,month,1)).toISOString().slice(0,10)};
 }
+
+export type FlowAnalytics={timezone:string;from:string;until:string;as_of:string;transitions:string;terminal_entries:string;lead_mean_seconds:string|null;lead_median_seconds:string|null;excluded_incomplete_requests:string;stage_visits:{process_id:string;process_name:string;version_id:string;version_no:number;stage_id:string;stage_name:string;visits:string;mean_seconds:string;median_seconds:string}[]};
+export const getAnalyticsFlow=(from:string,until:string,process_id:string|null=null)=>gateway<FlowAnalytics>("crm_analytics_flow",{from,until,process_id});
+export function formatFlowDuration(seconds:string|null):string{
+ if(seconds===null)return "—";
+ const n=Number(seconds);
+ if(!Number.isFinite(n)||n<0)return "—";
+ const mins=n/60;
+ if(mins<1)return new Intl.NumberFormat("ru-RU",{maximumFractionDigits:1}).format(n)+" с";
+ if(mins<60)return new Intl.NumberFormat("ru-RU",{maximumFractionDigits:1}).format(mins)+" мин";
+ return new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(mins/60)+" ч";
+}
