@@ -2,13 +2,14 @@ import type { Profile } from "./types";
 import { canManageEmployees,canAdministerCategories,canUnlockAccounts } from "./permissions";
 
 type SettingsActor=Pick<Profile,"id"|"role"|"active"|"permissions">;
-export type SettingsSectionId="processes"|"roles"|"organization"|"boards"|"legacy-boards"|"legacy-administration";
-export type SettingsSection={id:SettingsSectionId;to:"/processes"|"/roles"|"/organization"|"/canonical-boards"|"/boards"|"/employees";title:string;description:string;group:"canonical"|"legacy"};
+export type SettingsSectionId="processes"|"roles"|"organization"|"boards"|"audit"|"legacy-boards"|"legacy-administration";
+export type SettingsSection={id:SettingsSectionId;to:"/processes"|"/roles"|"/organization"|"/canonical-boards"|"/admin-audit"|"/boards"|"/employees";title:string;description:string;group:"canonical"|"legacy"};
 const canonical:readonly SettingsSection[]=[
  {id:"processes",to:"/processes",title:"Бизнес-процессы",description:"Этапы, переходы, формы, условия, ответственные и WIP.",group:"canonical"},
  {id:"roles",to:"/roles",title:"Роли и разрешения",description:"Пользовательские роли, операции и области доступа.",group:"canonical"},
  {id:"organization",to:"/organization",title:"Организационная структура",description:"Подразделения, команды, членство и назначение ролей.",group:"canonical"},
  {id:"boards",to:"/canonical-boards",title:"Доски и представления",description:"Настройки досок, состав колонок, доступ и представления. Настройки доступны при наличии серверного разрешения.",group:"canonical"},
+ {id:"audit",to:"/admin-audit",title:"Журнал настроек",description:"История административных операций и ревизий конфигурации.",group:"canonical"},
 ];
 const legacyBoards:SettingsSection={id:"legacy-boards",to:"/boards",title:"Прежние воронки",description:"Отдельный прежний механизм досок, не связанный с универсальными заявками.",group:"legacy"};
 const legacyAdmin:SettingsSection={id:"legacy-administration",to:"/employees",title:"Прежнее администрирование",description:"Существующие настройки сотрудников, категорий и безопасности в пределах ранее выданных прав.",group:"legacy"};
@@ -21,5 +22,5 @@ export function settingsSections(me:SettingsActor|null|undefined):SettingsSectio
  return result;
 }
 export function settingsNavigationActive(pathname:string):boolean{
- return ["/settings","/processes","/roles","/organization","/boards","/employees","/categories"].some(path=>pathname===path||pathname.startsWith(path+"/"));
+ return ["/settings","/admin-audit","/processes","/roles","/organization","/boards","/employees","/categories"].some(path=>pathname===path||pathname.startsWith(path+"/"));
 }
