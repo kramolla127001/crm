@@ -35,7 +35,7 @@ function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
    <Button type="button" variant={mode==="cohort"?"default":"outline"} aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>Когорта создания</Button>
    <Button type="button" variant={mode==="flow"?"default":"outline"} aria-pressed={mode==="flow"} onClick={()=>setMode("flow")}>История переходов</Button>
   </div>
-  <p className="text-sm text-muted-foreground">{mode==="cohort"?"Только заявки, доступные вам по текущим серверным разрешениям. Период относится к дате создания; состояние этапов — на момент расчёта.":"Только заявки с текущим доступом к карточке и истории. Период относится к моменту перехода. Длительности календарные, по закрытым посещениям этапов."}</p>
+  <p className="text-sm text-muted-foreground">{mode==="cohort"?"Агрегаты по отдельному разрешению аналитики и его текущим областям доступа. Период относится к дате создания; состояние этапов — на момент расчёта.":"Агрегаты по независимому разрешению аналитики; доступ к карточкам и истории не требуется. Период относится к моменту перехода. Длительности календарные, по закрытым посещениям этапов."}</p>
   <form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();if(!problem){if(period.from===draft.from&&period.until===draft.until)void active.refetch();else setPeriod({...draft});}}}>
    <label className="text-sm">С даты<Input className="mt-1" type="date" value={draft.from} onChange={e=>setDraft(p=>({...p,from:e.target.value}))}/></label>
    <label className="text-sm">До даты (не включая)<Input className="mt-1" type="date" value={draft.until} onChange={e=>setDraft(p=>({...p,until:e.target.value}))}/></label>
