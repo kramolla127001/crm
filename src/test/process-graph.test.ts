@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneProcessGraph, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
+import { cloneProcessGraph, effectiveFieldAccess, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
 import { gateway } from "@/lib/local-client";
 
 vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
@@ -67,6 +67,24 @@ describe("Process graph editor model",()=>{
     expect(graphProblems(cloned)).not.toEqual([]);
     expect(original.transitions[0]?.required_field_keys).toEqual(["budget"]);
     expect(graphProblems({...original,fields:[]})).not.toEqual([]);
+  });
+  it("inherits and overrides stage field rights and remaps cloned stages",()=>{
+    const original:ProcessGraph={...graph,fields:[{key:"budget",label:"Budget",kind:"decimal",options:[],view_roles:[],edit_roles:[],required_at_create:true,stage_access:[{stage_id:"a",role_slug:"operator",mode:"edit"},{stage_id:"b",role_slug:"operator",mode:"read"}]}]};
+    const field=original.fields![0]!;
+    expect(graphProblems(original)).toEqual([]);
+    expect(effectiveFieldAccess(field,"a","operator")).toBe("edit");
+    expect(effectiveFieldAccess(field,"b","operator")).toBe("read");
+    expect(effectiveFieldAccess(field,"c","operator")).toBe("hidden");
+    expect(effectiveFieldAccess({...field,view_roles:["lead"],edit_roles:["lead"]},"c","lead")).toBe("edit");
+    let n=0;
+    const clone=cloneProcessGraph(original,()=>"clone-"+(++n));
+    expect(clone.fields?.[0]?.stage_access?.map(a=>a.stage_id)).toEqual(["clone-1","clone-2"]);
+    expect(graphProblems(clone)).toEqual([]);
+    clone.fields?.[0]?.stage_access?.splice(0,1);
+    expect(graphProblems(clone)).not.toEqual([]);
+    expect(field.stage_access).toHaveLength(2);
+    expect(removeProcessStage(original,"b").fields?.[0]?.stage_access).toHaveLength(1);
+    expect(graphProblems({...original,fields:[{...field,stage_access:[...field.stage_access!,field.stage_access![0]!]}]})).not.toEqual([]);
   });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
