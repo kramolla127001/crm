@@ -132,7 +132,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
           {editor.published ? <Button type="button" disabled={busy||mustReload} onClick={()=>{
             setEditor({...editor,versionId:null,versionNo:null,published:false,graph:cloneProcessGraph(editor.graph),savedGraph:null});setNotice("");setError("");
           }}>Новая версия из копии</Button> : <>
-            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[]).length>0} onClick={()=>void run(async()=>{
+            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0} onClick={()=>void run(async()=>{
               const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
                 name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
               setEditor(fromSnapshot(s));setNotice("Черновик сохранён.");
@@ -191,7 +191,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
         onSave={input=>{const id=editor.versionId;if(!id)return;void run(async()=>{
           await saveWipRule(input);setMustReload(true);setEditor(fromSnapshot(await getProcessVersion(id)));setMustReload(false);setNotice("Правило WIP сохранено.");void versions.refetch();
         },true);}}/>}
-      {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} roles={page?.eligible_roles??[]} readOnly={editor.published||busy||mustReload}
+      {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} stages={editor.graph.stages} roles={page?.eligible_roles??[]} readOnly={editor.published||busy||mustReload}
         onChange={fields=>{const removesRequired=editor.graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)));if(removesRequired&&!window.confirm("Удаление поля также удалит его из условий переходов. Продолжить?"))return;setEditor(old=>old?{...old,graph:{...old.graph,fields,transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old);}}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
