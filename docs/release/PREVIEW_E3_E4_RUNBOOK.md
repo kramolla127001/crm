@@ -87,3 +87,12 @@ Exact 14 pinned SQL files rehearsed against actual Preview in one transaction wi
 - E4.5b CI 47966940504 isolated grouped SQL completed successfully; final Vitest status must be refreshed before approval.
 - Package assembly/Deno gate wired at 687a794; initial run 47967751683 started. Actual package CI and frontend guard acceptance must be verified before rollout.
 - Baseline advisors, migration histories, live Gateway and Vercel stable targets read only. No persistent database change, release deployment, stable branch merge, role activation or grant made.
+
+
+## 9. Final preparation checkpoint (supersedes pending results in section 8)
+
+- E4.5b 47966940504 completed successfully: grouped SQL assertions plus 1028/1028 Vitest tests (143 files), build/typecheck/lint and Deno. No source release failure remaining at that pin.
+- 47967751683 Gateway job 147145727480 succeeded: deterministic 46-file package, SHA256SUMS verification, exact selected E3/E4 Deno checks and exact v19 rollback reconstruction. Artifact: https://github.com/kramolla127001/crm/actions/runs/47967751683/artifacts/16125508765 (259029 bytes, 7-day retention). This artifact is the verified SQL/Gateway package, not an installed release or UI build.
+- Frontend source pins use respective phase commit, with exactly three reviewed guard files from f95b977. Baseline blobs match both phase snapshots. Manifest frontend section pins originals and replacements, and allowlists tracked frontend archive paths. Use `node scripts/prepare-preview-ui.mjs e3 /tmp/crm-preview-ui-e3` or e4 equivalent; no deployment/credentials. CI 613cee6 adds isolated both-phase build, typecheck and organization API guard test using dummy environment, then includes the two UI source pin records in the package. Final verification of that new gate pending; do not treat backend artifact as complete frontend acceptance.
+- Frontend release guard test also queued in 47967962291; build/typecheck/lint passed there, SQL/Vitest pending when checked. No stable merge, cloud migration, account activation/grant, Vercel promotion or manual deployment performed. Git-integration work-branch preview builds already exist; do not confuse with stable Preview.
+- Approval remains blocked until exact current release gates and fresh restorable backup are confirmed. Next review completed CI, fix any snapshot packaging failure, verify Preview environment binding without secret disclosure, and request separate E3-only Preview rollout approval. E4 approval after E3 runtime acceptance; Production out of scope.
