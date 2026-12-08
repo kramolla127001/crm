@@ -12,21 +12,23 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useMe } from "@/hooks/use-auth";
+import {useSystemSettings} from "@/hooks/use-system-settings";
 import {settingsSections,settingsNavigationActive} from "@/lib/settings-navigation";
 import { hasPermission, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
 
 /** Primary navigation only; account actions are in the top-right header. */
 export function AppSidebar() {
   const me = useMe();
+  const settings=useSystemSettings();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const items = [
-    { to: "/tasks", label: "Заявки", icon: FolderKanban, show: true },
+    { to: "/tasks", label: "Прежние заявки", icon: FolderKanban, show: settings.navigation.legacy_tasks },
     { to: "/requests", label: "Универсальные заявки", icon: FolderKanban, show: true },
     { to: "/canonical-boards", label: "Универсальные доски", icon: PanelsTopLeft, show: true },
-    { to: "/products", label: "Товары", icon: Package, show: hasPermission(me, "catalog.view") },
-    { to: "/storage", label: "Хранилище", icon: HardDrive, show: canViewStylistStorage(me) },
-    { to: "/analytics", label: "Аналитика", icon: BarChart3, show: canViewAnalytics(me) },
+    { to: "/products", label: "Товары", icon: Package, show: settings.navigation.catalog && hasPermission(me, "catalog.view") },
+    { to: "/storage", label: "Хранилище", icon: HardDrive, show: settings.navigation.storage && canViewStylistStorage(me) },
+    { to: "/analytics", label: "Аналитика", icon: BarChart3, show: settings.navigation.analytics && canViewAnalytics(me) },
   ] as const;
 
   return (
@@ -34,11 +36,11 @@ export function AppSidebar() {
       <SidebarHeader>
         <div className="flex items-center gap-2 px-1 py-1.5">
           <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary font-mono text-xs font-medium text-primary-foreground">
-            CP
+            CRM
           </span>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="truncate text-sm font-semibold">Контент-продакшн</p>
-            <p className="truncate text-xs text-muted-foreground">AI Content CRM</p>
+            <p className="truncate text-sm font-semibold">{settings.app_name}</p>
+            <p className="truncate text-xs text-muted-foreground">Рабочее пространство</p>
           </div>
         </div>
       </SidebarHeader>
