@@ -1,0 +1,58 @@
+{
+  "project_ref": "viyntuqohngjqdtdlnhg",
+  "scope": "read-only metadata evidence, not a backup or restore verification",
+  "observed_date": "2026-12-08",
+  "counts": {
+    "boards": 0,
+    "processes": 1,
+    "legacy_tasks": 0,
+    "auth_accounts": 0,
+    "local_accounts": 1,
+    "storage_buckets": 2,
+    "storage_objects": 0,
+    "process_versions": 1,
+    "canonical_requests": 0,
+    "explicit_role_grants": 0
+  },
+  "e3_absent": true,
+  "e4_absent": true,
+  "report_version": 1,
+  "server_version": "17.12",
+  "migration_count": 28,
+  "latest_migration": "20261207111909",
+  "schema_fingerprints": {
+    "index": {
+      "count": 123,
+      "sha256": "0af0a1a01a0b029cc3627255d5cf084523f0a4fea4b9b3b09d433df6fcf4692f"
+    },
+    "column": {
+      "count": 398,
+      "sha256": "52aced2cec45d478014610926d2a582af9f92f27c45b5e639fd370fe76f5d50b"
+    },
+    "policy": {
+      "count": 18,
+      "sha256": "077c4b8cc01b8233ad82cb789c458d5ad43ff309b0a63043a4ee09caf3e0c390"
+    },
+    "schema": {
+      "count": 2,
+      "sha256": "946246dc7d0efe55b8962a61371eefa1532e112f64bdc26a4ffb9cf42ff908d3"
+    },
+    "trigger": {
+      "count": 24,
+      "sha256": "eb072fba2fa3736d257060371e7a0540e8eeb59b9ea0b07869a5cd18f92e0a6f"
+    },
+    "function": {
+      "count": 146,
+      "sha256": "1cde2c4133432fd63e58c03da2f6ed6c2a6edfb0b00f8b02d71aa43186597197"
+    },
+    "relation": {
+      "count": 70,
+      "sha256": "e0a5990b5639ea45f65355c9e41d88a2d9aa9933dcf129fd4d1494564f8dad87"
+    },
+    "constraint": {
+      "count": 273,
+      "sha256": "3fc991f6d55a2665aaffd6374aa6ad6d865b82ccc506c5f12f346d7e2ba36ab2"
+    }
+  },
+  "migrations_fingerprint": "a0b0eadcb1f69448d31724204310b1cd9457647108b05d3e2b773cd4a485c440"
+}
