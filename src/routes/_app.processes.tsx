@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
+import {AnalyticsPolicyEditor} from "@/components/processes/analytics-policy-editor";
+import {policyProblems,pruneAnalyticsPolicy} from "@/lib/analytics-policy";
 import { FormLayoutEditor } from "@/components/processes/form-layout-editor";
 import { ProcessFieldsEditor } from "@/components/processes/process-fields-editor";
 import { ProcessGraphEditor } from "@/components/processes/process-graph-editor";
@@ -25,7 +27,7 @@ type EditorState = {
   graph: ProcessGraph; savedGraph: string | null;
 };
 function graphOf(s: ProcessSnapshot): ProcessGraph {
-  return { stages: s.stages, transitions: s.transitions, ...(s.fields!==undefined?{fields:s.fields}:{}),...(s.form_layout!==undefined?{form_layout:s.form_layout}:{}) };
+  return { stages: s.stages, transitions: s.transitions, ...(s.fields!==undefined?{fields:s.fields}:{}),...(s.form_layout!==undefined?{form_layout:s.form_layout}:{}),...(s.analytics_policy!==undefined?{analytics_policy:s.analytics_policy}:{}) };
 }
 function fromSnapshot(s: ProcessSnapshot): EditorState {
   const graph = graphOf(s);
@@ -99,7 +101,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
         <Button type="button" disabled={busy || versions.isFetching} onClick={()=>{
           setError("");setNotice("");setMustReload(false);
           setEditor({processId:null,versionId:null,name:"",revision:page.configuration_revision,versionNo:null,published:false,
-            graph:{stages:[],transitions:[],fields:[],form_layout:{}},savedGraph:null});
+            graph:{stages:[],transitions:[],fields:[],form_layout:{},analytics_policy:{}},savedGraph:null});
         }}>Создать процесс</Button>
       </div>
       <div className="overflow-x-auto rounded-lg border bg-card">
@@ -133,7 +135,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
           {editor.published ? <Button type="button" disabled={busy||mustReload} onClick={()=>{
             setEditor({...editor,versionId:null,versionNo:null,published:false,graph:cloneProcessGraph(editor.graph),savedGraph:null});setNotice("");setError("");
           }}>Новая версия из копии</Button> : <>
-            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0||editor.graph.transitions.some(e=>transitionConditionProblems(e,editor.graph.fields??[]).length>0)} onClick={()=>void run(async()=>{
+            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||policyProblems(editor.graph.analytics_policy,editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0||editor.graph.transitions.some(e=>transitionConditionProblems(e,editor.graph.fields??[]).length>0)} onClick={()=>void run(async()=>{
               const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
                 name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
               setEditor(fromSnapshot(s));setNotice("Черновик сохранён.");
@@ -195,8 +197,9 @@ function Workspace({ ownerId }: { ownerId: string }) {
       {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} stages={editor.graph.stages} roles={page?.eligible_roles??[]} readOnly={editor.published||busy||mustReload}
         onChange={fields=>{if(editor.graph.transitions.some(e=>transitionFieldConditions(e).some(c=>!fields.some(f=>f.key===c.field_key)))){setError("Сначала удалите условия переходов, которые ссылаются на это поле.");return;}const removesRequired=editor.graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)));if(removesRequired&&!window.confirm("Удаление поля также удалит его из условий переходов. Продолжить?"))return;setEditor(old=>old?{...old,graph:{...old.graph,fields,...(old.graph.form_layout!==undefined?{form_layout:pruneFormLayout(old.graph.form_layout,fields)}:{}),transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old);}}/>}
       {editor.graph.form_layout!==undefined&&<FormLayoutEditor layout={editor.graph.form_layout} fields={editor.graph.fields??[]} roles={page?.eligible_roles??[]} stages={editor.graph.stages} readOnly={editor.published||busy||mustReload} onChange={form_layout=>setEditor(old=>old?{...old,graph:{...old.graph,form_layout}}:old)}/>}
+      {editor.graph.analytics_policy!==undefined&&<AnalyticsPolicyEditor policy={editor.graph.analytics_policy} stages={editor.graph.stages} readOnly={editor.published||busy||mustReload} onChange={analytics_policy=>setEditor(old=>old?{...old,graph:{...old.graph,analytics_policy}}:old)}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
-        readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
+        readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph:{...graph,...(graph.analytics_policy!==undefined?{analytics_policy:pruneAnalyticsPolicy(graph.analytics_policy,graph.stages)}:{})}}:old)}/>
     </>}
   </div>;
 }
