@@ -312,6 +312,8 @@ jobs:
         # Typecheck only; never execute the deployed entry point or supply secrets.
         run: deno check --no-config --no-lock supabase/functions/crm-gateway/index.ts
 
+      - name: Verify offline baseline evidence comparator
+        run: node --test scripts/compare-preview-baseline.test.mjs
       - name: Assemble offline selective Preview release
         run: |
           node scripts/prepare-preview-release.mjs "$RUNNER_TEMP/crm-preview-release"
