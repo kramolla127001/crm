@@ -127,7 +127,7 @@
     }
   },
   "frontend": {
-    "guard_source": "f95b977135ad3c45eef2857200253468d5fa8e2e",
+    "guard_source": "ec7ed5b532f5d229db7eb110e4d23bee3b8d64fb",
     "guard_files": [
       {
         "path": "src/lib/api/organization.ts",
@@ -142,7 +142,7 @@
       {
         "path": "src/test/organization-admin.test.ts",
         "base_blob": "11cce8d116d672b08ceb36db2d8e15f146f2d7bc",
-        "guard_blob": "e9a3e2f6e41469b8056b43fb81b603f17cf8b039"
+        "guard_blob": "f3a6af0d252098506ea2f9e17bb656d64ca3083c"
       }
     ],
     "archive_paths": [
