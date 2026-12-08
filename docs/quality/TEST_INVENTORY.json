@@ -1,0 +1,908 @@
+{
+  "version": 1,
+  "policy": "Inventory classification only; no test exclusions. Legacy tests protect still-exposed legacy routes until a reviewed removal/replacement. Shared/mixed suites may contain historical assertions. Classification by feature and sampled source review, not exhaustive assertion certification.",
+  "frontend": [
+    {
+      "path": "src/test/account-access.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/account-controls-settings.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/account-lock-status.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/admin-categories-table.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/ai-review-role-permissions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/ai-review.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/app-routing.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/asset-removal.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/asset-replacement.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/asset-storage-location.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-display-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-move-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-move.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-search.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-team-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-views-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/board-views.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/cancellation-reason-form.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/canonical-board-editor-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/canonical-board-editor.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/canonical-boards.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/category-rbac.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/create-task-instant-upload.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/create-task-notifications.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/create-task-photo-actions.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/creator-review-stylist-status-tag.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/design-review-workflow.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/edge-draft-uuid.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/entity-form-dialog.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/field-conditions-editor.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/filters-deadline.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/form-layout-editor.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/gateway-resource-limits.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/gateway-rpc-errors.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/image-lightbox.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/image-optimization.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/image-upload-security.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-cover.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-delete-archives.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-executor.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-modal-pointer-guard.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-no-auto-status.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-queue-work-transitions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-scroll-mode.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-transitions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/kanban-visibility.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/ld-latte-palette.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/login-lockout.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/login-security.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/main-status-filters.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/material-gallery.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/organization-admin.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/overlay-guards.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/password-generator.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/permission-catalog.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/phase-archive-history.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/phase-archive-readonly.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/phase-archive-view.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/photo-gallery-upload.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/photo-version-eligibility.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/priority-icons.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/process-field-access-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/process-graph.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/product-article-picker.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/queue-claim-permissions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/request-activity.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/request-create-attempt.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/request-fields-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/request-workspace.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/required-mark.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/rework-reason-dialog.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/rework-selection.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/rework-tag-underline.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/rework-upload-retry.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/role-admin.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/role-groups.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/settings-navigation.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/settings-page.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/signed-asset-image.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/staff-account.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stage-handoff-button.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stage-materials.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/status-kanban-parity.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/storage-browser.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/storage-upload-optimization.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/storage-write.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-conclusions.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-handoff-photo-required.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-library-browser.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-library-gating.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-library-russian-folder-match.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-photo-review-workflow.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/stylist-review-board.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/supabase-environment.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/system-role-reassignment.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-action-version.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-active-gallery-auto-open.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-activity-entry.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-activity-feed.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-activity-media.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-activity-tabs.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-activity.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-ai-review-controls.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-article-editor.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-card-menu.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-command-form.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-date-permissions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-deletion-cache.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-description.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-detail-selects.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-details-panel.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-errors.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-field-editor.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-filter-preferences.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-history-media.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-history-photo-layout.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-info-edit.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-modal-layout.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-modal-status-access.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-photo-card.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-product-url.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-quick-filters.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-quick-tags.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-read-access.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-realtime-status.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-rework-dialog-single-submit.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-stage-comments.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-stage-scroll.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-stage-synchronization.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-status-destinations.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-status-menu-groups.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-table-pagination-ui.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-table-pagination.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/task-testing-notes.test.tsx",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/technician-permissions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/testing-completion.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/theme-preference.test.tsx",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/toast-notification-dedup.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/transition-completion-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/unified-review.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/upload-limits.test.ts",
+      "group": "shared-or-mixed",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/wip-api.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/wip-ui.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/workflow-columns.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    },
+    {
+      "path": "src/test/workflow-transitions.test.ts",
+      "group": "legacy-transition",
+      "status": "retain"
+    }
+  ],
+  "sql": [
+    {
+      "path": "docs/e1/clean-requests.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/employee-onboarding.spec.sql",
+      "group": "unreleased-e5",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/org-admin.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/permission-admin.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/permission-core.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/permission-scopes-extended.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/published-transition-access.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/request-create-once.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/request-participants-history.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/request-workspace.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/role-admin-api.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/task-summary.spec.sql",
+      "group": "legacy-adapter-check",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/workflow-draft-editor.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/workflow-lifecycle.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/workflow-rule-editor.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e1/workflow-transition-rules.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/board-move.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/board-search.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/board-team.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/board-views.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/board-wip-projection.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/board-wip-warning.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/boards-core.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/multi-responsibility.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/stage-responsibility.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/transition-completion.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/wip-audit.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e3/workflow-wip.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/condition-groups.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/field-conditions.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/form-layout.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/form-tabs.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/required-fields.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/stage-field-access.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e4/typed-fields.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    }
+  ]
+}
