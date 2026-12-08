@@ -1,0 +1,11 @@
+import {gateway} from "../local-client";
+export type AdminAuditItem={revision:string;created_at:string;action:string;subject:string|null};
+export type AdminAuditPage={configuration_revision:string;items:AdminAuditItem[];next_before_revision:string|null};
+export const listAdminAudit=(before_revision:string|null=null)=>gateway<AdminAuditPage>("crm_admin_audit_list",{before_revision});
+const labels:Readonly<Record<string,string>>={
+ "role.create":"Создание роли","role.rename":"Переименование роли","e1.task_grant.set":"Изменение разрешения",
+ "org.unit.save":"Изменение подразделения или команды","employee.role.set":"Назначение роли",
+ "employee.create":"Создание сотрудника","employee.active.set":"Изменение активности сотрудника",
+ "process.draft.save":"Сохранение процесса","process.publish":"Публикация процесса","transition.access.set":"Изменение доступа к переходу",
+};
+export function adminAuditLabel(action:string):string{return Object.hasOwn(labels,action)?labels[action]!:"Другое изменение конфигурации";}
