@@ -1,6 +1,6 @@
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {conditionOperators,fieldConditionProblems,type FieldCondition,type FieldConditionOp,type FieldDefinition} from "@/lib/api/processes";
+import {conditionOperators,fieldConditionProblems,transitionConditionProblems,transitionFeasibility,type ProcessTransition,type FieldCondition,type FieldConditionOp,type FieldDefinition} from "@/lib/api/processes";
 
 const labels:Record<FieldConditionOp,string>={present:"Заполнено",absent:"Не заполнено",eq:"Равно",neq:"Не равно",gt:"Больше / позже",gte:"Не меньше / не раньше",lt:"Меньше / раньше",lte:"Не больше / не позже",between:"В диапазоне (включительно)",contains:"Содержит",in:"Входит в набор"};
 function initial(field:FieldDefinition,op:FieldConditionOp):FieldCondition{
@@ -10,10 +10,10 @@ function initial(field:FieldDefinition,op:FieldConditionOp):FieldCondition{
  const value=field.kind==="boolean"?false:field.kind==="select"?field.options[0]?.id??"":field.kind==="integer"||field.kind==="decimal"?"0":"";
  return op==="between"?{...base,value,upper:typeof value==="string"?value:""}:{...base,value};
 }
-export function FieldConditionsEditor({fields,conditions,readOnly,onChange}:{fields:FieldDefinition[];conditions:FieldCondition[];readOnly:boolean;onChange:(conditions:FieldCondition[])=>void}){
+export function FieldConditionsEditor({fields,conditions,readOnly,onChange,title="Условия значений полей",maxConditions=50}:{fields:FieldDefinition[];conditions:FieldCondition[];readOnly:boolean;onChange:(conditions:FieldCondition[])=>void;title?:string;maxConditions?:number}){
  function patch(i:number,next:FieldCondition){onChange(conditions.map((c,j)=>i===j?next:c));}
  return <div className="space-y-2 rounded-md border p-3">
-  <p className="text-sm font-medium">Условия значений полей</p>
+  <p className="text-sm font-medium">{title}</p>
   <p className="text-xs text-muted-foreground">Все условия должны выполняться одновременно (И). Пустое поле не удовлетворяет сравнению, кроме проверки «Не заполнено». Сравнение текста учитывает регистр.</p>
   {conditions.map((c,i)=>{
    const f=fields.find(x=>x.key===c.field_key);
@@ -37,6 +37,30 @@ export function FieldConditionsEditor({fields,conditions,readOnly,onChange}:{fie
    </div>;
   })}
   {fieldConditionProblems(conditions,fields).map(issue=><p key={issue} role="alert" className="text-sm text-destructive">{issue}</p>)}
-  {!readOnly&&<Button type="button" variant="outline" disabled={!fields.length||conditions.length>=50} onClick={()=>{const f=fields[0];if(f)onChange([...conditions,initial(f,"present")]);}}>Добавить условие</Button>}
+  {!readOnly&&<Button type="button" variant="outline" disabled={!fields.length||conditions.length>=maxConditions} onClick={()=>{const f=fields[0];if(f)onChange([...conditions,initial(f,"present")]);}}>Добавить условие</Button>}
+ </div>;
+}
+
+export function TransitionConditionGroupsEditor({edge,fields,readOnly,onChange}:{edge:ProcessTransition;fields:FieldDefinition[];readOnly:boolean;onChange:(patch:Partial<ProcessTransition>)=>void}){
+ const common=edge.field_conditions??[],groups=edge.field_condition_groups??[];
+ const total=common.length+groups.reduce((n,g)=>n+g.length,0);
+ const feasibility=transitionFeasibility(edge,fields);
+ const update=(i:number,conditions:FieldCondition[])=>onChange({field_condition_groups:groups.map((g,j)=>i===j?conditions:g)});
+ return <div className="space-y-3">
+  <FieldConditionsEditor title="Общие условия (И)" fields={fields} conditions={common} readOnly={readOnly} maxConditions={common.length+50-total} onChange={field_conditions=>onChange({field_conditions})}/>
+  <div className="space-y-3 rounded-md border p-3">
+   <p className="text-sm font-medium">Альтернативные группы (ИЛИ)</p>
+   <p className="text-xs text-muted-foreground">Общие условия и хотя бы одна группа должны выполняться. Внутри группы — И. Без групп действуют только общие условия. ({total}/50 условий)</p>
+   {groups.map((group,i)=><div key={i} className="space-y-2">
+    {i>0&&<p className="text-center text-xs font-medium">ИЛИ</p>}
+    <FieldConditionsEditor title={"Группа "+(i+1)+" (И)"} fields={fields} conditions={group} readOnly={readOnly} maxConditions={group.length+50-total} onChange={next=>update(i,next)}/>
+    {(feasibility.alternatives[i]??[]).map(issue=><p key={issue} className="text-sm text-muted-foreground">Предупреждение: {issue}</p>)}
+    {!readOnly&&<Button type="button" variant="ghost" size="sm" onClick={()=>{if(window.confirm("Удаление альтернативной группы меняет условия перехода. Продолжить?"))onChange({field_condition_groups:groups.filter((_,j)=>i!==j)});}}>Удалить группу {i+1}</Button>}
+   </div>)}
+   {!readOnly&&<Button type="button" variant="outline" disabled={!fields.length||groups.length>=10||total>=50} onClick={()=>{const f=fields[0];if(f)onChange({field_condition_groups:[...groups,[initial(f,"present")]]});}}>Добавить альтернативную группу</Button>}
+  </div>
+  {transitionConditionProblems(edge,fields).map(issue=><p key={issue} role="alert" className="text-sm text-destructive">{issue}</p>)}
+  {feasibility.shared.map(issue=><p key={issue} className="text-sm text-muted-foreground">Предупреждение: {issue}</p>)}
+  {feasibility.impossible&&<p className="text-sm text-destructive">Обнаружено противоречие: переход невозможно выполнить при текущих условиях.</p>}
  </div>;
 }
