@@ -9,6 +9,7 @@ export const PERMISSION_CATALOG = [
   {"key":"ai.approve","label":"Утверждать AI","group":"AI-контент"},
   {"key":"ai.reject","label":"Возвращать AI на доработку","group":"AI-контент"},
   {"key":"ai.submit","label":"Отправлять AI на проверку","group":"AI-контент"},
+  {"key":"analytics.canonical_view","label":"Просматривать универсальную агрегированную аналитику","group":"Аналитика"},
   {"key":"analytics.rejections","label":"Смотреть статистику правок","group":"Аналитика"},
   {"key":"analytics.view","label":"Смотреть аналитику","group":"Аналитика"},
   {"key":"catalog.create","label":"Создавать товары","group":"Товары"},
