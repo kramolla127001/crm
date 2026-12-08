@@ -48,6 +48,7 @@ export const PERMISSION_CATALOG = [
   {"key":"profile.change_password","label":"Менять свой пароль","group":"Личный кабинет"},
   {"key":"profile.edit_self","label":"Редактировать свои данные: ФИО и Telegram","group":"Личный кабинет"},
   {"key":"requests.approve_transition","label":"Подтверждать выполнение перехода как ответственный","group":"Заявки"},
+  {"key":"requests.edit_fields","label":"Изменять пользовательские поля заявки","group":"Заявки"},
   {"key":"requests.transition","label":"Выполнять переходы заявок","group":"Заявки"},
   {"key":"requests.wip_audit_view","label":"Просматривать журнал превышений WIP","group":"Заявки"},
   {"key":"requests.wip_override","label":"Превышать WIP-лимиты с указанием причины","group":"Заявки"},

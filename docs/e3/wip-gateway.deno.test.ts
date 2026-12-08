@@ -25,8 +25,10 @@ const rule={rule_id:null,process_id:id,name:"Capacity",capacity:3,active:false,s
 const transition={request_id:id,revision:rev,to_stage_id:stage,confirmed:true};
 const board={board_id:id,source_column_id:id,target_column_id:stage};
 const create={operation_id:id,process_id:id,department_id:null,team_id:null,title:"Fixture",description:""};
-Deno.test("all fifteen workflow routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
+Deno.test("all seventeen workflow routes dispatch exactly one allowlisted RPC and preserve decimal revision",async()=>{
  const cases=[
+ ["crm_request_fields",{request_id:id},"local_crm_request_fields",{p_request:id}],
+ ["crm_request_fields_set",{request_id:id,revision:rev,patch:{budget:"9007199254740993.125",reviewed:false,reference:null}},"local_crm_request_fields_set",{p_request:id,p_expected_revision:rev,p_patch:{budget:"9007199254740993.125",reviewed:false,reference:null}}],
  ["crm_request_transition_approval_set",{request_id:id,revision:rev,to_stage_id:stage,approved:true},"local_crm_request_transition_approval_set",{p_request:id,p_expected_revision:rev,p_to_stage:stage,p_approved:true}],
  ["crm_request_create_responsible_options",{process_id:id,department_id:null,team_id:null,limit:50,offset:0},"local_crm_request_create_responsible_options",{p_process:id,p_department:null,p_team:null,p_limit:50,p_offset:0}],
  ["crm_request_create_with_responsibles",{...create,employee_ids:[employee,stage],wip_reason:null},"local_crm_request_create_with_responsibles",{p_operation_id:id,p_process:id,p_department:null,p_team:null,p_title:"Fixture",p_description:"",p_employees:[employee,stage],p_wip_reason:null}],
@@ -53,6 +55,9 @@ Deno.test("all fifteen workflow routes dispatch exactly one allowlisted RPC and 
 Deno.test("malformed inputs and missing session fail before RPC; unrelated ops return null",async()=>{
  const f=fixture();
  const cases:[string,unknown][]=[
+ ["crm_request_fields_set",{request_id:id,revision:rev,patch:{budget:1.5}}],
+ ["crm_request_fields_set",{request_id:id,revision:rev,patch:{budget:{nested:true}}}],
+ ["crm_request_fields_set",{request_id:id,revision:rev,patch:{}}],
  ["crm_request_transition_approval_set",{request_id:id,revision:rev,to_stage_id:stage,approved:"true"}],
  ["crm_request_responsibles_set",{request_id:id,revision:rev,employee_ids:[employee,employee],wip_reason:null}],
  ["crm_request_create_with_responsibles",{...create,employee_ids:[employee,employee],wip_reason:null}],

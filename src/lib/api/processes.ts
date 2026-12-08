@@ -8,7 +8,21 @@ export type ProcessTransition = {
   allowed_roles: string[];
   completion_mode?: CompletionMode; completion_count?: number|null;
 };
-export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[] };
+export const fieldKinds=["text","multiline","integer","decimal","boolean","date","select"] as const;
+export type FieldKind=(typeof fieldKinds)[number];
+export type FieldOption={id:string;label:string};
+export type FieldDefinition={key:string;label:string;kind:FieldKind;options:FieldOption[];view_roles:string[];edit_roles:string[]};
+export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[]; fields?:FieldDefinition[] };
+export function fieldProblems(fields:FieldDefinition[]):string[]{
+ const errors:string[]=[];
+ const key=/^[a-z][a-z0-9_]{0,62}$/;
+ if(fields.length>100||new Set(fields.map(f=>f.key)).size!==fields.length)errors.push("Не более 100 уникальных пользовательских полей.");
+ if(fields.some(f=>!key.test(f.key)||!f.label.trim()||f.label.trim().length>120||!fieldKinds.includes(f.kind)||
+  f.options.length>100||(f.kind==="select"?f.options.length===0:f.options.length!==0)||
+  new Set(f.options.map(o=>o.id)).size!==f.options.length||f.options.some(o=>!key.test(o.id)||!o.label.trim()||o.label.trim().length>120)||
+  f.view_roles.length>256||f.edit_roles.length>256||new Set(f.view_roles).size!==f.view_roles.length||new Set(f.edit_roles).size!==f.edit_roles.length||f.edit_roles.some(r=>!f.view_roles.includes(r))))errors.push("Проверьте названия, типы, варианты выбора и доступ к полям.");
+ return errors;
+}
 export type ProcessVersion = {
   process_id: string; version_id: string; version_no: number; name: string; published: boolean;
 };
@@ -39,6 +53,7 @@ export const saveTransitionAccess = (version_id:string, configuration_revision:s
 
 export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGraph {
   return {
+    ...(graph.fields!==undefined?{fields:graph.fields}:{}),
     stages: graph.stages.filter(stage => stage.id !== id),
     transitions: graph.transitions.filter(edge => edge.from_stage_id !== id && edge.to_stage_id !== id),
   };
@@ -46,6 +61,7 @@ export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGrap
 export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () => crypto.randomUUID()): ProcessGraph {
   const ids = new Map(graph.stages.map(stage => [stage.id, newId()]));
   return {
+    ...(graph.fields!==undefined?{fields:graph.fields.map(f=>({...f,options:f.options.map(o=>({...o})),view_roles:[...f.view_roles],edit_roles:[...f.edit_roles]}))}:{}),
     stages: graph.stages.map(stage => ({ ...stage, id: ids.get(stage.id)! })),
     transitions: graph.transitions.map(edge => ({
       ...edge, from_stage_id: ids.get(edge.from_stage_id)!, to_stage_id: ids.get(edge.to_stage_id)!,
@@ -56,7 +72,7 @@ export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () 
 /** Advisory client validation only. Server always revalidates on publication. */
 export function graphProblems(graph: ProcessGraph): string[] {
   const { stages, transitions } = graph;
-  const problems: string[] = [];
+  const problems: string[] = fieldProblems(graph.fields??[]);
   if (stages.length < 2 || stages.length > 32) problems.push("Необходимо от 2 до 32 этапов.");
   const initial = stages.filter(s => s.is_initial);
   const terminal = stages.filter(s => s.is_terminal);

@@ -15,7 +15,7 @@ const enabled: EffectivePermissionContext = {
 describe("Transitional permission registry", () => {
   it("preserves the 79 existing keys, four catalog capabilities and workflow capabilities without duplicates", () => {
     const keys = PERMISSION_CATALOG.map(item => item.key);
-    expect(keys).toHaveLength(87);
+    expect(keys).toHaveLength(88);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual([...keys].sort());
     for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete"]) {
@@ -29,6 +29,8 @@ describe("Transitional permission registry", () => {
   });
 
   it("keeps WIP audit access separate from override and ordinary history", () => {
+    expect(isRegisteredPermission("requests.edit_fields")).toBe(true);
+    expect(hasExplicitPermission({ ...enabled, permissions: ["tasks.view_details"] }, "requests.edit_fields")).toBe(false);
     expect(isRegisteredPermission("requests.approve_transition")).toBe(true);
     const completionOwner = { ...enabled, role: "superuser", permissions: [] };
     expect(hasExplicitPermission(completionOwner, "requests.approve_transition")).toBe(false);

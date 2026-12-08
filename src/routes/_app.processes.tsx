@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
+import { ProcessFieldsEditor } from "@/components/processes/process-fields-editor";
 import { ProcessGraphEditor } from "@/components/processes/process-graph-editor";
 import { WorkflowWipSettings } from "@/components/processes/workflow-wip-settings";
 import { saveWipRule } from "@/lib/api/wip";
@@ -12,7 +13,7 @@ import { useMe } from "@/hooks/use-auth";
 import { LocalApiError } from "@/lib/local-client";
 import {
   cloneProcessGraph, createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishProcessVersion, saveProcessDraft, saveTransitionAccess,
-  type ProcessGraph, type ProcessSnapshot, type ProcessPage,
+  fieldProblems,type ProcessGraph, type ProcessSnapshot, type ProcessPage,
 } from "@/lib/api/processes";
 
 export const Route = createFileRoute("/_app/processes")({ component: ProcessesPage });
@@ -23,7 +24,7 @@ type EditorState = {
   graph: ProcessGraph; savedGraph: string | null;
 };
 function graphOf(s: ProcessSnapshot): ProcessGraph {
-  return { stages: s.stages, transitions: s.transitions };
+  return { stages: s.stages, transitions: s.transitions, ...(s.fields!==undefined?{fields:s.fields}:{}) };
 }
 function fromSnapshot(s: ProcessSnapshot): EditorState {
   const graph = graphOf(s);
@@ -97,7 +98,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
         <Button type="button" disabled={busy || versions.isFetching} onClick={()=>{
           setError("");setNotice("");setMustReload(false);
           setEditor({processId:null,versionId:null,name:"",revision:page.configuration_revision,versionNo:null,published:false,
-            graph:{stages:[],transitions:[]},savedGraph:null});
+            graph:{stages:[],transitions:[],fields:[]},savedGraph:null});
         }}>Создать процесс</Button>
       </div>
       <div className="overflow-x-auto rounded-lg border bg-card">
@@ -131,7 +132,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
           {editor.published ? <Button type="button" disabled={busy||mustReload} onClick={()=>{
             setEditor({...editor,versionId:null,versionNo:null,published:false,graph:cloneProcessGraph(editor.graph),savedGraph:null});setNotice("");setError("");
           }}>Новая версия из копии</Button> : <>
-            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())} onClick={()=>void run(async()=>{
+            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[]).length>0} onClick={()=>void run(async()=>{
               const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
                 name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
               setEditor(fromSnapshot(s));setNotice("Черновик сохранён.");
@@ -190,6 +191,8 @@ function Workspace({ ownerId }: { ownerId: string }) {
         onSave={input=>{const id=editor.versionId;if(!id)return;void run(async()=>{
           await saveWipRule(input);setMustReload(true);setEditor(fromSnapshot(await getProcessVersion(id)));setMustReload(false);setNotice("Правило WIP сохранено.");void versions.refetch();
         },true);}}/>}
+      {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} roles={page?.eligible_roles??[]} readOnly={editor.published||busy||mustReload}
+        onChange={fields=>setEditor(old=>old?{...old,graph:{...old.graph,fields}}:old)}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
     </>}

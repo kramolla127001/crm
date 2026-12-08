@@ -33,6 +33,7 @@ export function eventLabel(action:string):string {
   case "request.transitioned":return "Этап изменён";
   case "request.participant.added":return "Участник назначен";
   case "request.participant.removed":return "Участник исключён";
+  case "request.custom_fields.updated":return "Пользовательские поля изменены";
   case "request.transition.approved":return "Ответственный подтвердил выполнение";
   case "request.transition.approval_withdrawn":return "Ответственный отозвал подтверждение";
   case "request.stage_responsible.changed":return "Ответственный за этап изменён";
@@ -53,3 +54,9 @@ export const handoffRequestMany=(request_id:string,revision:string,to_stage_id:s
 export const createRequestWithResponsibles=(option:CreateOption,title:string,description:string,operation_id:string,employee_ids:string[],wip_reason:string|null=null)=>gateway<{id:string;number:string;revision:string;stage_id:string;stage_responsible_ids:string[];replayed:boolean}>("crm_request_create_with_responsibles",{operation_id,process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,title,description,employee_ids,wip_reason});
 
 export const setTransitionApproval=(request_id:string,revision:string,to_stage_id:string,approved:boolean)=>gateway<{id:string;revision:string;changed:boolean;completion:CompletionStatus}>("crm_request_transition_approval_set",{request_id,revision,to_stage_id,approved});
+
+export type FieldValue=string|boolean|null;
+export type RequestField={key:string;label:string;kind:import("./processes").FieldKind;options:import("./processes").FieldOption[];value:FieldValue;editable:boolean};
+export type RequestFieldsPage={revision:string;items:RequestField[]};
+export const getRequestFields=(request_id:string)=>gateway<RequestFieldsPage>("crm_request_fields",{request_id});
+export const setRequestFields=(request_id:string,revision:string,patch:Record<string,FieldValue>)=>gateway<{id:string;revision:string;changed:boolean}>("crm_request_fields_set",{request_id,revision,patch});

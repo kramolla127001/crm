@@ -3,7 +3,7 @@ import { isUuid } from "./uuid-validation.ts";
 import { safeRpcResponse } from "./rpc-errors.ts";
 
 const operations=new Set([
- "crm_request_transition_approval_set","crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
+ "crm_request_fields","crm_request_fields_set","crm_request_transition_approval_set","crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
  "crm_board_wip_warnings","crm_board_wip_warning_set","crm_request_create_override",
  "crm_request_transition_override","crm_board_move_override",
  "crm_request_responsibles_set","crm_request_handoff_many","crm_board_handoff_many","crm_request_create_with_responsibles","crm_request_create_responsible_options",
@@ -34,7 +34,17 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
  const {capacity:cap,approved}=payload as Record<string,unknown>;
  let rpcName="local_"+op;
  let params:Record<string,unknown>={p_token:token};
- if(op==="crm_request_transition_approval_set"){
+ if(op==="crm_request_fields"||op==="crm_request_fields_set"){
+  if(!isUuid(request_id))return invalid();
+  params={...params,p_request:request_id};
+  if(op==="crm_request_fields_set"){
+   const {patch}=payload as Record<string,unknown>;
+   if(!decimal(revision)||patch===null||typeof patch!=="object"||Array.isArray(patch)||JSON.stringify(patch).length>524288)return invalid();
+   const entries=Object.entries(patch);
+   if(entries.length<1||entries.length>100||entries.some(([k,v])=>!(/^[a-z][a-z0-9_]{0,62}$/).test(k)||(v!==null&&typeof v!=="string"&&typeof v!=="boolean")||(typeof v==="string"&&v.length>10000)))return invalid();
+   params={...params,p_expected_revision:revision,p_patch:patch};
+  }
+ }else if(op==="crm_request_transition_approval_set"){
   if(!isUuid(request_id)||!decimal(revision)||!isUuid(to_stage_id)||typeof approved!=="boolean")return invalid();
   params={...params,p_request:request_id,p_expected_revision:revision,p_to_stage:to_stage_id,p_approved:approved};
  }else if(op==="crm_request_wip_audit"){
