@@ -15,6 +15,9 @@ export function rpcErrorStatus(error: { code?: string; message?: string }): numb
 // Preserve actionable, explicitly known business failures. All other database
 // diagnostics stay in server logs instead of reaching browsers.
 export function safeRpcResponse(error: {code?:string;message?:string;details?:string}) {
+  if(error.code==="P0001" && error.details==="CRM_REQUIRED_FIELDS") {
+    return respond({error:"Не выполнены условия заполнения обязательных полей. Проверьте форму или обратитесь к администратору.",code:"CRM_REQUIRED_FIELDS"},409);
+  }
   if(error.code==="P0001" && error.details==="CRM_COMPLETION_REQUIRED") {
     return respond({error:"Не набрано необходимое количество подтверждений ответственных.",code:"CRM_COMPLETION_REQUIRED"},409);
   }

@@ -3,7 +3,7 @@ import { isUuid } from "./uuid-validation.ts";
 import { safeRpcResponse } from "./rpc-errors.ts";
 
 const operations=new Set([
- "crm_request_fields","crm_request_fields_set","crm_request_transition_approval_set","crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
+ "crm_request_create_configured","crm_request_create_field_options","crm_request_fields","crm_request_fields_set","crm_request_transition_approval_set","crm_request_wip_audit","crm_wip_rules","crm_wip_rule_save","crm_wip_employee_rule_save",
  "crm_board_wip_warnings","crm_board_wip_warning_set","crm_request_create_override",
  "crm_request_transition_override","crm_board_move_override",
  "crm_request_responsibles_set","crm_request_handoff_many","crm_board_handoff_many","crm_request_create_with_responsibles","crm_request_create_responsible_options",
@@ -34,7 +34,17 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
  const {capacity:cap,approved}=payload as Record<string,unknown>;
  let rpcName="local_"+op;
  let params:Record<string,unknown>={p_token:token};
- if(op==="crm_request_fields"||op==="crm_request_fields_set"){
+ if(op==="crm_request_create_field_options"){
+  if(!isUuid(process_id)||!nullableUuid(department_id)||!nullableUuid(team_id))return invalid();
+  params={...params,p_process:process_id,p_department:department_id,p_team:team_id};
+ }else if(op==="crm_request_create_configured"){
+  const {version_id,initial_values}=payload as Record<string,unknown>;
+  if(!isUuid(operation_id)||!isUuid(process_id)||!isUuid(version_id)||!nullableUuid(department_id)||!nullableUuid(team_id)||typeof title!=="string"||!title.trim()||title.trim().length>200||typeof description!=="string"||description.length>20000||!employeeList(employee_ids)||(wip_reason!==null&&!reason(wip_reason)))return invalid();
+  if(initial_values===null||typeof initial_values!=="object"||Array.isArray(initial_values)||JSON.stringify(initial_values).length>524288)return invalid();
+  const entries=Object.entries(initial_values);
+  if(entries.length>100||entries.some(([k,v])=>!(/^[a-z][a-z0-9_]{0,62}$/).test(k)||(typeof v!=="string"&&typeof v!=="boolean")||(typeof v==="string"&&v.length>10000)))return invalid();
+  params={...params,p_operation_id:operation_id,p_process:process_id,p_department:department_id,p_team:team_id,p_title:title,p_description:description,p_employees:employee_ids,p_wip_reason:wip_reason===null?null:wip_reason.trim(),p_expected_version:version_id,p_initial_values:initial_values};
+ }else if(op==="crm_request_fields"||op==="crm_request_fields_set"){
   if(!isUuid(request_id))return invalid();
   params={...params,p_request:request_id};
   if(op==="crm_request_fields_set"){

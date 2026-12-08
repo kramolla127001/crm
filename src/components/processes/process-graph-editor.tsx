@@ -97,6 +97,10 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
           </label>
           {edge.completion_mode==="count"&&<label className="block text-sm">Необходимое количество подтверждений<Input type="number" min={1} max={100} step={1} value={edge.completion_count??""} onChange={e=>edgePatch(edge,{completion_count:e.target.value===""?null:Number(e.target.value)})}/></label>}
           {edge.completion_mode&&edge.completion_mode!=="none"&&<p className="text-xs text-muted-foreground">Подтверждения и право выполнять переход независимы. Изменение состава ответственных или содержания заявки сбрасывает текущие подтверждения.</p>}
+          {!!graph.fields?.length&&<div className="space-y-1">
+            <p className="text-sm font-medium">Обязательные поля для перехода</p>
+            {graph.fields.map(f=><label key={f.key} className="flex gap-2 text-sm"><input type="checkbox" checked={(edge.required_field_keys??[]).includes(f.key)} onChange={e=>edgePatch(edge,{required_field_keys:e.target.checked?[...(edge.required_field_keys??[]),f.key]:(edge.required_field_keys??[]).filter(k=>k!==f.key)})}/>{f.label}</label>)}
+          </div>}
           <div className="space-y-1">
             <p className="text-sm font-medium">Разрешённые роли</p>
             <div className="flex flex-wrap gap-3 text-sm">{choices.map(role => <label key={role.slug} className="flex items-center gap-1.5">

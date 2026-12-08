@@ -49,18 +49,22 @@ export function FieldEditor({page,disabled,onSave,onDirty,onEditing}:{page:Reque
   {page.items.map(f=>{
    const value=Object.hasOwn(draft,f.key)?draft[f.key]??null:f.value;
    const locked=disabled||!f.editable;
-   const shown=f.kind==="boolean"?(value===null?"":value?"true":"false"):typeof value==="string"?value:"";
-   return <div className="space-y-1" key={f.key}>
-    <label className="block text-sm">{f.label}
-     {f.kind==="multiline"?<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={10000} value={shown} disabled={locked} onChange={e=>edit(f,e.target.value||null)}/>:
-     f.kind==="boolean"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>edit(f,e.target.value===""?null:e.target.value==="true")}><option value="">Не заполнено</option><option value="true">Да</option><option value="false">Нет</option></select>:
-     f.kind==="select"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>edit(f,e.target.value||null)}><option value="">Не заполнено</option>{f.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>:
-     <Input className="mt-1" type={f.kind==="date"?"date":"text"} inputMode={f.kind==="integer"?"numeric":f.kind==="decimal"?"decimal":undefined} value={shown} maxLength={f.kind==="text"?500:f.kind==="date"?10:26} disabled={locked} onChange={e=>edit(f,e.target.value||null)}/>}
+   return <FieldControl key={f.key} f={f} value={value} disabled={locked} onChange={v=>edit(f,v)}/>;
+  })}
+  {changed&&<div className="flex gap-2"><Button type="button" disabled={disabled||!valid} onClick={()=>onSave(draft)}>Сохранить поля</Button><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setDraft({});onDirty(false);onEditing?.(false);}}>Отменить изменения</Button></div>}
+ </section>;
+}
+
+export function FieldControl({f,value,disabled:locked,required=false,onChange}:{f:RequestField;value:FieldValue;disabled:boolean;required?:boolean;onChange:(v:FieldValue)=>void}){
+ const shown=f.kind==="boolean"?(value===null?"":value?"true":"false"):typeof value==="string"?value:"";
+   return <div className="space-y-1" >
+    <label className="block text-sm">{f.label}{required?" *":""}
+     {f.kind==="multiline"?<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={10000} value={shown} disabled={locked} onChange={e=>onChange(e.target.value||null)}/>:
+     f.kind==="boolean"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>onChange(e.target.value===""?null:e.target.value==="true")}><option value="">Не заполнено</option><option value="true">Да</option><option value="false">Нет</option></select>:
+     f.kind==="select"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>onChange(e.target.value||null)}><option value="">Не заполнено</option>{f.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>:
+     <Input className="mt-1" type={f.kind==="date"?"date":"text"} inputMode={f.kind==="integer"?"numeric":f.kind==="decimal"?"decimal":undefined} value={shown} maxLength={f.kind==="text"?500:f.kind==="date"?10:26} disabled={locked} onChange={e=>onChange(e.target.value||null)}/>}
     </label>
     {!validFieldValue(f,value)&&<p role="alert" className="text-xs text-destructive">Некорректное значение.</p>}
     {!f.editable&&<p className="text-xs text-muted-foreground">Только просмотр</p>}
    </div>;
-  })}
-  {changed&&<div className="flex gap-2"><Button type="button" disabled={disabled||!valid} onClick={()=>onSave(draft)}>Сохранить поля</Button><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setDraft({});onDirty(false);onEditing?.(false);}}>Отменить изменения</Button></div>}
- </section>;
 }
