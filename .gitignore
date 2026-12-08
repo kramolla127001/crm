@@ -37,3 +37,6 @@ dist-ssr
 .vercel/
 .vercel/output/
 coverage/
+
+# Locally assembled preview release packages
+.release-preview/
