@@ -37,12 +37,16 @@ Deno 2.9.8 isolated adapter check and all three Deno response-contract test grou
 
 ## Release gates
 
-- [ ] Final full CI (no skipped regressions), SQL fixtures and both two-session last-slot races.
+- [x] Full CI at a124b43 (47873273953): all checks passed, including 1000 Vitest and Deno.
+- [ ] Repeat complete CI at cbd173e or later, including new actor revocation and concurrent lock assertions (47953019194).
 - [x] Target account/profile contention regression: CI 47872038323 complete, SQL races and all 1000 Vitest passed; target shared NOWAIT locks conflict safely with both legacy write orders.
-- [ ] Review broader legacy actor/session lifecycle concurrency before final rollout. No automatic clearing or release.
+- [ ] Canonical actor/session concurrency gate: new private crm_lock_mutation_actor guards create, edit, participant, assignment, handoff, board move and E1 admin mutation paths. No legacy auth rewrite, no automatic clearing or release; isolated actor account/profile/role/session contention tests pending.
 - [x] Rehearse exact five SQL candidates at e6fb9ae in Preview with rollback. Three WIP tables RLS and no direct CRUD, twelve service-only RPCs, no grants or seed rules, participant eligibility projection and shared NOWAIT guard verified; all additions absent after rollback. Advisor coverage complete: historical asset_versions versions_read auth_rls_initplan and pg_net extension_in_public warnings remain.
 - [x] Deno check of WIP adapter and isolated HTTP response contracts (mock RPC only, CI 47872408261).
-- [ ] Complete entry point Deno check. First run 47872887682 found one pre-existing TS18046 at product_suggest (data.query inferred as unknown array element); e4972b5 narrows validated string without semantic changes, final CI 47873109452 pending. Then authorized Preview smoke checks after separate deploy decision. Invalid session, malformed inputs, unavailable RPC, scope denial, stale revision, exact 409, no hidden bucket counts.
+- [x] Full Gateway entry point Deno check passed in 47873109452 and 47873273953. The product_suggest type-only repair is included in the selective delta.
+- [ ] Authorized Preview smoke checks after separate deploy decision. Invalid session, malformed inputs, unavailable RPC, scope denial, stale revision, exact 409, no hidden bucket counts.
 - [ ] Selective Preview SQL migration and gateway deployment only after gates; verify live bundle version/file contents and no onboarding.
 - [ ] Browser end-to-end acceptance using approved test accounts/data only. Never bypass blocked authentication tests or use real users as fixtures.
 - [ ] Confirm no Production or stable branch change. No automatic release on completion of CI.
+
+Latest SQL rehearsal (cbd173e, 2026-12-08): all five candidates with canonical actor guard applied in a transaction and rolled back. Verified eight expected mutation/administration function definitions reference the new guard, twelve RPCs service-only, no default grants or rule seeds, helper inaccessible to application roles; post-rollback all additions absent. No live session creation or auth attempt. This does not substitute for the pending two-session SQL tests. User clarified legacy mechanisms need not be retained; compatibility is a rollout boundary only, not a target requirement.
