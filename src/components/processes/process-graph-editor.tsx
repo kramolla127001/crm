@@ -42,7 +42,7 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Этапы процесса ({graph.stages.length}/32)</h2>
         {!readOnly && <Button type="button" variant="outline" disabled={graph.stages.length >= 32} onClick={() =>
-          onChange({ ...graph, stages: [...graph.stages, { id: crypto.randomUUID(), name: "Новый этап", is_initial: !graph.stages.length, is_terminal: false }] })
+          onChange({ ...graph, stages: [...graph.stages, { id: crypto.randomUUID(), name: "Новый этап", is_initial: !graph.stages.length, is_terminal: false, responsible_required: false }] })
         }>Добавить этап</Button>}
       </div>
       {!graph.stages.length && <p className="text-sm text-muted-foreground">Добавьте начальный и завершающий этапы.</p>}
@@ -52,7 +52,8 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
           <Input aria-label={"Название этапа " + (i + 1)} value={s.name} maxLength={120} onChange={e => stagePatch(s.id, { name: e.target.value })}/>
           <div className="flex flex-wrap gap-3 text-sm">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.is_initial} onChange={e => stagePatch(s.id, { is_initial: e.target.checked, is_terminal: e.target.checked ? false : s.is_terminal })}/>Начальный</label>
-            <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.is_terminal} onChange={e => stagePatch(s.id, { is_terminal: e.target.checked, is_initial: e.target.checked ? false : s.is_initial })}/>Завершающий</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.is_terminal} onChange={e => stagePatch(s.id, { is_terminal: e.target.checked, is_initial: e.target.checked ? false : s.is_initial, responsible_required: e.target.checked ? false : (s.responsible_required??false) })}/>Завершающий</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.responsible_required===true} disabled={readOnly||s.is_terminal} onChange={e=>stagePatch(s.id,{responsible_required:e.target.checked})}/>Ответственные обязательны</label>
           </div>
           {!readOnly && <div className="flex gap-2">
             <Button type="button" size="sm" variant="outline" disabled={i === 0} onClick={() => reorder(i, -1)} aria-label={"Поднять этап " + (i+1)}>↑</Button>

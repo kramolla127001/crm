@@ -3,8 +3,8 @@ export type RequestRow={id:string;number:string;title:string;process_id:string;p
 export type RequestPage={items:RequestRow[];next_before:string|null};
 export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null};
 export type CreatePage={items:CreateOption[];next_offset:number|null};
-export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;terminal?:boolean;blocked_reason:"description"|"participant"|null};
-export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;stage_responsible_id?:string|null;stage_responsible_name?:string|null;stage_responsible_needs_review?:boolean;can_assign_responsible?:boolean;can_view_wip_audit?:boolean;can_override_wip?:boolean;transitions:TransitionChoice[]};
+export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;terminal?:boolean;responsible_required?:boolean;blocked_reason:"description"|"participant"|null};
+export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;stage_responsible_id?:string|null;responsible_required?:boolean;stage_responsible_ids?:string[];stage_responsibles?:StageResponsible[];stage_responsible_name?:string|null;stage_responsible_needs_review?:boolean;can_assign_responsible?:boolean;can_view_wip_audit?:boolean;can_override_wip?:boolean;transitions:TransitionChoice[]};
 export const listRequests=(before:string|null=null)=>gateway<RequestPage>("crm_request_list",{limit:50,before});
 export const listCreationOptions=(offset=0)=>gateway<CreatePage>("crm_request_create_options",{limit:100,offset});
 export const getRequest=(request_id:string)=>gateway<RequestDetail>("crm_request_detail",{request_id});
@@ -44,3 +44,12 @@ export const handoffRequest=(request_id:string,revision:string,to_stage_id:strin
  gateway<HandoffResult>("crm_request_handoff",{request_id,revision,to_stage_id,confirmed,next_responsible_id,wip_reason});
 export const createRequestOverride=(option:CreateOption,title:string,description:string,operation_id:string,wip_reason:string)=>gateway<{id:string;number:string;revision:string;stage_id:string;replayed:boolean}>("crm_request_create_override",{
  operation_id,process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,title,description,wip_reason});
+
+export type StageResponsible={id:string;name:string;needs_review:boolean};
+export type MultiResponsibilityResult={id:string;revision:string;stage_responsible_ids:string[];changed:boolean};
+export type MultiHandoffResult={id:string;revision:string;stage_id:string;stage_responsible_ids:string[]};
+export type InitialResponsibilityPage={responsible_required:boolean;can_assign:boolean;can_override_wip:boolean;items:{id:string;name:string}[];next_offset:number|null};
+export const listInitialResponsibles=(option:CreateOption,offset=0)=>gateway<InitialResponsibilityPage>("crm_request_create_responsible_options",{process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,limit:50,offset});
+export const setStageResponsibles=(request_id:string,revision:string,employee_ids:string[],wip_reason:string|null=null)=>gateway<MultiResponsibilityResult>("crm_request_responsibles_set",{request_id,revision,employee_ids,wip_reason});
+export const handoffRequestMany=(request_id:string,revision:string,to_stage_id:string,confirmed:boolean,next_responsible_ids:string[],wip_reason:string|null=null)=>gateway<MultiHandoffResult>("crm_request_handoff_many",{request_id,revision,to_stage_id,confirmed,next_responsible_ids,wip_reason});
+export const createRequestWithResponsibles=(option:CreateOption,title:string,description:string,operation_id:string,employee_ids:string[],wip_reason:string|null=null)=>gateway<{id:string;number:string;revision:string;stage_id:string;stage_responsible_ids:string[];replayed:boolean}>("crm_request_create_with_responsibles",{operation_id,process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,title,description,employee_ids,wip_reason});

@@ -34,7 +34,7 @@ REVOKE ALL ON FUNCTION private.crm_normalize_responsibles(uuid[]) FROM PUBLIC,an
 -- terminal stages cannot commit with any responsible. Account deactivation
 -- retains the assignment and marks it for review, not a silent release.
 CREATE FUNCTION private.crm_responsible_cardinality_guard()
-RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=''
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
 DECLARE qid uuid; required boolean; terminal boolean; n integer;
 BEGIN
@@ -350,6 +350,7 @@ BEGIN
  IF v_existing.payload_digest IS DISTINCT FROM v_digest
  THEN RAISE EXCEPTION 'Creation operation payload mismatch' USING errcode='22023'; END IF;
  IF v_existing.receipt IS NOT NULL THEN
+  IF cardinality(v_ids)>0 AND (NOT private.crm_has_request_permission(p_token,'tasks.view_details',v_existing.request_id) OR NOT private.crm_has_request_permission(p_token,'tasks.assign',v_existing.request_id)) THEN RAISE EXCEPTION 'Initial assignment replay denied' USING errcode='42501'; END IF;
   IF p_wip_reason IS NOT NULL AND NOT private.crm_has_request_permission(p_token,'requests.wip_override',v_existing.request_id) THEN RAISE EXCEPTION 'Capacity override denied' USING errcode='42501'; END IF;
   RETURN v_existing.receipt||jsonb_build_object('replayed',true);
  END IF;
@@ -552,3 +553,49 @@ DROP FUNCTION private.crm_wip_check_entry_scoped(text,uuid,uuid,uuid,text);
 DROP TRIGGER crm_stage_responsible_nonterminal ON private.crm_requests;
 DROP FUNCTION private.crm_stage_responsible_guard();
 ALTER TABLE private.crm_requests DROP COLUMN stage_responsible_id;
+
+-- Prospective access is evaluated without creating a temporary request or
+-- assigning the actor. "created" is true for the prospective new author.
+CREATE FUNCTION private.crm_has_prospective_request_permission(p_token text,p_key text,p_process uuid,p_department uuid,p_team uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+ SELECT EXISTS(SELECT 1 FROM public.profiles p JOIN public.app_roles r ON r.slug=p.role AND r.active
+ JOIN private.e1_role_permissions rp ON rp.role_slug=r.slug AND rp.permission_key=p_key
+ JOIN private.e1_task_permission_scopes s ON s.role_slug=rp.role_slug AND s.permission_key=rp.permission_key
+ WHERE p.id=private.local_actor(p_token) AND p.active AND (
+ s.scope IN ('all','created')
+ OR (s.scope='department' AND EXISTS(SELECT 1 FROM private.e1_department_members m WHERE m.department_id=p_department AND m.user_id=p.id AND m.active))
+ OR (s.scope='team' AND EXISTS(SELECT 1 FROM private.e1_team_members m WHERE m.team_id=p_team AND m.user_id=p.id AND m.active))
+ OR (s.scope='process' AND EXISTS(SELECT 1 FROM private.e1_task_permission_processes g WHERE g.role_slug=rp.role_slug AND g.permission_key=rp.permission_key AND g.process_id=p_process))
+ ));
+$f$;
+REVOKE ALL ON FUNCTION private.crm_has_prospective_request_permission(text,text,uuid,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.local_crm_request_create_responsible_options(p_token text,p_process uuid,p_department uuid,p_team uuid,p_limit integer,p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_actor uuid; required boolean; v_version uuid; v_items jsonb:='[]'; v_next integer; v_can_assign boolean;
+BEGIN
+ v_actor:=private.local_actor(p_token);
+ IF v_actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
+ IF NOT private.crm_may_create_request(p_token,p_process,p_department,p_team) THEN RAISE EXCEPTION 'Request creation denied' USING errcode='42501'; END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 1000000 THEN RAISE EXCEPTION 'Invalid options page' USING errcode='22023'; END IF;
+ SELECT id INTO v_version FROM private.crm_process_versions WHERE process_id=p_process AND published_at IS NOT NULL ORDER BY version_no DESC LIMIT 1;
+ SELECT responsible_required INTO required FROM private.crm_process_stages WHERE version_id=v_version AND is_initial;
+ IF NOT FOUND OR NOT private.crm_validate_process_graph(v_version) THEN RAISE EXCEPTION 'Process not ready' USING errcode='55000'; END IF;
+ v_can_assign:=private.crm_has_prospective_request_permission(p_token,'tasks.view_details',p_process,p_department,p_team)
+ AND private.crm_has_prospective_request_permission(p_token,'tasks.assign',p_process,p_department,p_team);
+ IF v_can_assign THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',x.full_name) ORDER BY x.full_name,x.id),'[]'::jsonb) INTO v_items
+ FROM (SELECT p.id,p.full_name FROM public.profiles p JOIN public.app_roles r ON r.slug=p.role AND r.active AND NOT r.is_system
+ JOIN public.app_users u ON u.id=p.id AND NOT u.locked_permanently AND (u.locked_until IS NULL OR u.locked_until<=now())
+ WHERE p.active AND p.id<>v_actor AND p.role NOT IN ('superuser','pending')
+ AND (p_team IS NOT NULL AND EXISTS(SELECT 1 FROM private.e1_team_members m WHERE m.team_id=p_team AND m.user_id=p.id AND m.active)
+ OR p_team IS NULL AND (p_department IS NULL OR EXISTS(SELECT 1 FROM private.e1_department_members m WHERE m.department_id=p_department AND m.user_id=p.id AND m.active)))
+ ORDER BY p.full_name,p.id LIMIT p_limit+1 OFFSET p_offset) x;
+ IF jsonb_array_length(v_items)>p_limit THEN v_items:=v_items-p_limit;v_next:=p_offset+p_limit; END IF;
+ END IF;
+ RETURN jsonb_build_object('responsible_required',required,'can_assign',v_can_assign,'can_override_wip',private.crm_has_prospective_request_permission(p_token,'requests.wip_override',p_process,p_department,p_team),'items',v_items,'next_offset',v_next);
+END;
+$f$;
+REVOKE ALL ON FUNCTION public.local_crm_request_create_responsible_options(text,uuid,uuid,uuid,integer,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_request_create_responsible_options(text,uuid,uuid,uuid,integer,integer) TO service_role;

@@ -1,6 +1,6 @@
 import { gateway } from "../local-client";
 
-export type ProcessStage = { id: string; name: string; is_initial: boolean; is_terminal: boolean };
+export type ProcessStage = { id: string; name: string; is_initial: boolean; is_terminal: boolean; responsible_required?: boolean };
 export type ProcessTransition = {
   from_stage_id: string; to_stage_id: string;
   require_description: boolean; require_participant: boolean; require_confirmation: boolean;
@@ -64,7 +64,7 @@ export function graphProblems(graph: ProcessGraph): string[] {
   const terminalIds = new Set(terminal.map(s => s.id));
   const edgeKeys = new Set(transitions.map(e => e.from_stage_id + ":" + e.to_stage_id));
   if (ids.size !== stages.length || edgeKeys.size !== transitions.length ||
-    stages.some(s => !s.name.trim() || s.name.trim().length > 120 || (s.is_initial && s.is_terminal)) ||
+    stages.some(s => !s.name.trim() || s.name.trim().length > 120 || (s.is_terminal && (s.is_initial || s.responsible_required===true))) ||
     transitions.some(e => !ids.has(e.from_stage_id) || !ids.has(e.to_stage_id) ||
       e.from_stage_id === e.to_stage_id || terminalIds.has(e.from_stage_id))) {
     problems.push("Проверьте названия этапов и связи: дубликаты, петли и выход из конечного этапа недопустимы.");

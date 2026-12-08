@@ -28,3 +28,5 @@ export const handoffBoardCard=(input:BoardMoveCommand,next_responsible_id:string
 export type WipAuditEvent={revision:string;actor_name:string;reason:string;created_at:string;action:string};
 export type WipAuditPage={items:WipAuditEvent[];next_before:string|null};
 export const listRequestWipAudit=(request_id:string,before:string|null=null)=>gateway<WipAuditPage>("crm_request_wip_audit",{request_id,limit:50,before});
+
+export const handoffBoardCardMany=(input:BoardMoveCommand,next_responsible_ids:string[],wip_reason:string|null=null)=>gateway<import("./requests").MultiHandoffResult>("crm_board_handoff_many",{...input,next_responsible_ids,wip_reason});

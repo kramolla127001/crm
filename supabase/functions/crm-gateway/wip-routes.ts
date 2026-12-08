@@ -7,6 +7,7 @@ const operations=new Set([
  "crm_board_wip_warnings","crm_board_wip_warning_set","crm_request_responsible_set",
  "crm_request_handoff","crm_board_handoff","crm_request_create_override",
  "crm_request_transition_override","crm_board_move_override",
+ "crm_request_responsibles_set","crm_request_handoff_many","crm_board_handoff_many","crm_request_create_with_responsibles","crm_request_create_responsible_options",
 ]);
 type RpcError={code?:string;message?:string;details?:string};
 export type WipRpc=(name:string,params:Record<string,unknown>)=>PromiseLike<{data:unknown;error:RpcError|null}>;
@@ -14,6 +15,7 @@ const decimal=(v:unknown):v is string=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18
 const nullableUuid=(v:unknown):v is string|null=>v===null||isUuid(v);
 const boundedInt=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isInteger(v)&&v>=min&&v<=max;
 const capacity=(v:unknown):v is number=>boundedInt(v,1,1000000);
+const employeeList=(v:unknown):v is string[]=>Array.isArray(v)&&v.length<=100&&v.every(isUuid)&&new Set(v.map(x=>x.toLowerCase())).size===v.length;
 const reason=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>=1&&v.trim().length<=1000&&v.length<=4000;
 const invalid=()=>respond({error:"Проверьте параметры WIP и назначения."},400);
 
@@ -28,7 +30,7 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
   request_id,limit,offset,before,process_id,configuration_revision,rule_id,
   name,active,stage_ids,employee_id,scope,department_id,team_id,board_id,
   column_id,warning_limit,operation_id,title,description,wip_reason,
-  revision,to_stage_id,confirmed,next_responsible_id,source_column_id,target_column_id,
+  revision,to_stage_id,confirmed,next_responsible_id,source_column_id,target_column_id,employee_ids,next_responsible_ids,
  }=payload as Record<string,unknown>;
  const {capacity:cap}=payload as Record<string,unknown>;
  let rpcName="local_"+op;
@@ -36,6 +38,25 @@ export async function handleWipRoute(op:unknown,payload:unknown,token:string,rpc
  if(op==="crm_request_wip_audit"){
   if(!isUuid(request_id)||!boundedInt(limit,1,100)||(before!==null&&(!decimal(before)||before==="0")))return invalid();
   params={...params,p_request:request_id,p_limit:limit,p_before:before};
+ }else if(op==="crm_request_create_responsible_options"){
+  if(!isUuid(process_id)||!nullableUuid(department_id)||!nullableUuid(team_id)||!boundedInt(limit,1,100)||!boundedInt(offset,0,1000000))return invalid();
+  params={...params,p_process:process_id,p_department:department_id,p_team:team_id,p_limit:limit,p_offset:offset};
+ }else if(op==="crm_request_create_with_responsibles"){
+  if(!isUuid(operation_id)||!isUuid(process_id)||!nullableUuid(department_id)||!nullableUuid(team_id)||typeof title!=="string"||!title.trim()||title.trim().length>200||typeof description!=="string"||description.length>20000||!employeeList(employee_ids)||(wip_reason!==null&&!reason(wip_reason)))return invalid();
+  params={...params,p_operation_id:operation_id,p_process:process_id,p_department:department_id,p_team:team_id,p_title:title,p_description:description,p_employees:employee_ids,p_wip_reason:wip_reason===null?null:wip_reason.trim()};
+ }else if(op==="crm_request_responsibles_set"||op==="crm_request_handoff_many"||op==="crm_board_handoff_many"){
+  if(!isUuid(request_id)||!decimal(revision)||(wip_reason!==null&&!reason(wip_reason)))return invalid();
+  params={...params,p_request:request_id,p_expected_revision:revision,p_wip_reason:wip_reason===null?null:wip_reason.trim()};
+  if(op==="crm_request_responsibles_set"){
+   if(!employeeList(employee_ids))return invalid();params={...params,p_employees:employee_ids};
+  }else{
+   if(!isUuid(to_stage_id)||typeof confirmed!=="boolean"||!employeeList(next_responsible_ids))return invalid();
+   params={...params,p_to_stage:to_stage_id,p_confirmed:confirmed,p_next_responsibles:next_responsible_ids};
+   if(op==="crm_board_handoff_many"){
+    if(!isUuid(board_id)||!isUuid(source_column_id)||!isUuid(target_column_id))return invalid();
+    params={...params,p_board:board_id,p_source:source_column_id,p_target:target_column_id};
+   }
+  }
  }else if(op==="crm_wip_rules"){
   if(!nullableUuid(process_id)||!boundedInt(limit,1,100)||!boundedInt(offset,0,1000000))return invalid();
   params={...params,p_process:process_id,p_limit:limit,p_offset:offset};
