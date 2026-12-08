@@ -34,12 +34,38 @@ export function RequestFields({userId,requestId,revision,disabled,onSave,onDirty
 }
 /** The server supplies only authorized fields, already in the selected form order. */
 export function FieldSections<T extends RequestField>({items,renderField}:{items:T[];renderField:(field:T)=>ReactNode}){
- const groups=new Map<string,T[]>();
- for(const field of items){const name=field.section??"";const group=groups.get(name);if(group)group.push(field);else groups.set(name,[field]);}
- return <>{Array.from(groups,([name,fields])=><div key={name} className="space-y-2">
-  {(name||groups.size>1)&&<h5 className="text-sm font-semibold">{name||"Общие поля"}</h5>}
-  {fields.map(renderField)}
- </div>)}</>;
+ const [selected,setSelected]=useState<string|null>(null);
+ const tabs=new Map<string,{label:string;fields:T[]}>();
+ for(const field of items){
+  const key=field.tab_id??"";
+  const group=tabs.get(key);
+  if(group)group.fields.push(field);else tabs.set(key,{label:field.tab_label??"Общие поля",fields:[field]});
+ }
+ const explicit=items.some(f=>f.tab_id!==undefined);
+ const active=selected!==null&&tabs.has(selected)?selected:null;
+ const shown=Array.from(tabs).filter(([id])=>active===null||active===id);
+ function sections(fields:T[]){
+  const groups=new Map<string,{label:string;fields:T[]}>();
+  for(const field of fields){
+   const key=field.section_id!==undefined?"id:"+field.section_id:"label:"+(field.section??"");
+   const group=groups.get(key);
+   if(group)group.fields.push(field);else groups.set(key,{label:field.section??"",fields:[field]});
+  }
+  return Array.from(groups,([key,g])=><div key={key} className="space-y-2">
+   {(g.label||groups.size>1)&&<h5 className="text-sm font-semibold">{g.label||"Общие поля"}</h5>}
+   {g.fields.map(renderField)}
+  </div>);
+ }
+ return <div className="space-y-3">
+  {explicit&&tabs.size>1&&<div role="group" aria-label="Вкладки полей" className="flex flex-wrap gap-2">
+   <Button type="button" size="sm" variant={active===null?"default":"outline"} aria-pressed={active===null} onClick={()=>setSelected(null)}>Все поля</Button>
+   {Array.from(tabs,([id,t])=><Button key={id} type="button" size="sm" variant={active===id?"default":"outline"} aria-pressed={active===id} onClick={()=>setSelected(id)}>{t.label}</Button>)}
+  </div>}
+  {shown.map(([id,t])=><div key={id} className="space-y-3">
+   {explicit&&(id!==""||tabs.size>1)&&<h4 className="font-medium">{t.label}</h4>}
+   {sections(t.fields)}
+  </div>)}
+ </div>;
 }
 export function FieldEditor({page,disabled,onSave,onDirty,onEditing}:{page:RequestFieldsPage;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void;onEditing?:(dirty:boolean)=>void}){
  const [draft,setDraft]=useState<Record<string,FieldValue>>({});
