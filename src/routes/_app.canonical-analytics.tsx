@@ -7,7 +7,7 @@ import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {formatSystemTime} from "@/lib/api/system-settings";
-import {analyticsMonth,analyticsPeriodProblem,getAnalyticsOverview,getModuleAvailability,type AnalyticsOverview} from "@/lib/api/canonical-analytics";
+import {analyticsMonth,analyticsPeriodProblem,getAnalyticsOverview,getAnalyticsFlow,getModuleAvailability,formatFlowDuration,type AnalyticsOverview,type FlowAnalytics} from "@/lib/api/canonical-analytics";
 
 export const Route=createFileRoute("/_app/canonical-analytics")({component:AnalyticsPage});
 export function AnalyticsPage(){
@@ -24,18 +24,25 @@ function Workspace({userId,timezone}:{userId:string;timezone:string}){
 }
 function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
  const [draft,setDraft]=useState(()=>analyticsMonth(timezone)),[period,setPeriod]=useState(()=>analyticsMonth(timezone));
+ const [mode,setMode]=useState<"cohort"|"flow">("cohort");
  const problem=analyticsPeriodProblem(draft.from,draft.until);
- const result=useQuery({queryKey:["crm-analytics-overview",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsOverview(period.from,period.until),retry:false,staleTime:0,gcTime:0});
+ const result=useQuery({queryKey:["crm-analytics-overview",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsOverview(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="cohort"});
+ const flow=useQuery({queryKey:["crm-analytics-flow",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsFlow(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="flow"});
+ const active=mode==="cohort"?result:flow;
  return <div className="space-y-5">
   <PageHeader title="Универсальная аналитика"/>
-  <p className="text-sm text-muted-foreground">Только заявки, доступные вам по текущим серверным разрешениям. Период относится к дате создания; состояние этапов — на момент расчёта.</p>
-  <form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();if(!problem){if(period.from===draft.from&&period.until===draft.until)void result.refetch();else setPeriod({...draft});}}}>
+  <div className="flex flex-wrap gap-2" role="group" aria-label="Режим аналитики">
+   <Button type="button" variant={mode==="cohort"?"default":"outline"} aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>Когорта создания</Button>
+   <Button type="button" variant={mode==="flow"?"default":"outline"} aria-pressed={mode==="flow"} onClick={()=>setMode("flow")}>История переходов</Button>
+  </div>
+  <p className="text-sm text-muted-foreground">{mode==="cohort"?"Только заявки, доступные вам по текущим серверным разрешениям. Период относится к дате создания; состояние этапов — на момент расчёта.":"Только заявки с текущим доступом к карточке и истории. Период относится к моменту перехода. Длительности календарные, по закрытым посещениям этапов."}</p>
+  <form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();if(!problem){if(period.from===draft.from&&period.until===draft.until)void active.refetch();else setPeriod({...draft});}}}>
    <label className="text-sm">С даты<Input className="mt-1" type="date" value={draft.from} onChange={e=>setDraft(p=>({...p,from:e.target.value}))}/></label>
    <label className="text-sm">До даты (не включая)<Input className="mt-1" type="date" value={draft.until} onChange={e=>setDraft(p=>({...p,until:e.target.value}))}/></label>
-   <Button type="submit" disabled={!!problem||result.isFetching}>Рассчитать</Button>
+   <Button type="submit" disabled={!!problem||active.isFetching}>Рассчитать</Button>
   </form>
   {problem&&<p role="alert" className="text-sm text-destructive">{problem}</p>}
-  {result.isError?<ErrorState error={result.error} onRetry={()=>result.refetch()}/>:result.isFetching||!result.data?<LoadingState/>:<AnalyticsResults data={result.data}/>}
+  {mode==="cohort"?(result.isError?<ErrorState error={result.error} onRetry={()=>result.refetch()}/>:result.isFetching||!result.data?<LoadingState/>:<AnalyticsResults data={result.data}/>):(flow.isError?<ErrorState error={flow.error} onRetry={()=>flow.refetch()}/>:flow.isFetching||!flow.data?<LoadingState/>:<FlowResults data={flow.data}/>)}
  </div>;
 }
 export function AnalyticsResults({data}:{data:AnalyticsOverview}){
@@ -47,6 +54,18 @@ export function AnalyticsResults({data}:{data:AnalyticsOverview}){
   </section>
   <section className="space-y-2"><h2 className="font-semibold">Текущее распределение по этапам</h2>
    {!data.stage_distribution.length?<p role="status" className="text-sm text-muted-foreground">Нет доступных заявок за период.</p>:<div className="overflow-x-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-card text-left"><tr><th scope="col" className="p-2">Процесс / версия</th><th scope="col" className="p-2">Этап</th><th scope="col" className="p-2">Заявки</th></tr></thead><tbody>{data.stage_distribution.map(s=><tr key={s.version_id+":"+s.stage_id} className="border-t"><td className="p-2">{s.process_name} · v{s.version_no}</td><td className="p-2">{s.stage_name}{s.terminal?" (конечный)":""}</td><td className="p-2 tabular-nums">{s.count}</td></tr>)}</tbody></table></div>}
+  </section>
+ </div>;
+}
+
+export function FlowResults({data}:{data:FlowAnalytics}){
+ return <div className="space-y-5">
+  <p className="text-sm text-muted-foreground">Период переходов: {data.from} — {data.until} (не включая). {data.timezone}. Рассчитано: {formatSystemTime(data.as_of,data.timezone)}.</p>
+  {data.excluded_incomplete_requests!=="0"&&<p role="status" className="rounded-md border p-3 text-sm">Исключено заявок с неполной или противоречивой историей: {data.excluded_incomplete_requests}. Показатели не включают их переходы.</p>}
+  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[["Переходы за период",data.transitions],["Входы на конечные этапы",data.terminal_entries],["Среднее время от создания до конечного этапа",formatFlowDuration(data.lead_mean_seconds)],["Медианное время от создания до конечного этапа",formatFlowDuration(data.lead_median_seconds)]].map(([label,count])=><div key={label} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{count}</p></div>)}</div>
+  <section className="space-y-2"><h2 className="font-semibold">Длительность закрытых посещений этапов</h2>
+   <p className="text-sm text-muted-foreground">Полная календарная длительность каждого посещения, завершившегося за период; повторный вход учитывается отдельно. Открытые посещения не включены. Конечный этап не обязательно означает успешный результат.</p>
+   {!data.stage_visits.length?<p role="status">Нет доступных завершённых посещений.</p>:<div className="overflow-x-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-card text-left"><tr><th scope="col" className="p-2">Процесс / версия</th><th scope="col" className="p-2">Этап</th><th scope="col" className="p-2">Посещения</th><th scope="col" className="p-2">Среднее</th><th scope="col" className="p-2">Медиана</th></tr></thead><tbody>{data.stage_visits.map(s=><tr key={s.version_id+":"+s.stage_id} className="border-t"><td className="p-2">{s.process_name} · v{s.version_no}</td><td className="p-2">{s.stage_name}</td><td className="p-2 tabular-nums">{s.visits}</td><td className="p-2">{formatFlowDuration(s.mean_seconds)}</td><td className="p-2">{formatFlowDuration(s.median_seconds)}</td></tr>)}</tbody></table></div>}
   </section>
  </div>;
 }
