@@ -1,4 +1,4 @@
-# E3.6 selective Preview release checklist
+# E3.6–E3.7 selective Preview release checklist
 
 Status: PREPARATION ONLY. No deployment authorized by this document; gates must be satisfied. Do not use the whole development branch gateway.
 
@@ -16,6 +16,8 @@ Review exact committed candidates in order (not a migration history entry yet):
 3. board-wip-warning.candidate.sql
 4. stage-responsibility.candidate.sql
 5. wip-audit.candidate.sql
+6. multi-responsibility.candidate.sql
+7. transition-completion.candidate.sql
 
 Rehearse final exact sequence with rollback, inspect dependencies, RLS and function ACL. Preserve existing ordinary RPC signatures. No default role grants, rules or seed data. Require passing isolated SQL including concurrency, rule deactivation and responsibility lifecycle. Do not activate E5 employee onboarding. Record actual migration version and exact content in repository only when applied to Preview.
 
@@ -38,9 +40,9 @@ Deno 2.9.8 isolated adapter check and all three Deno response-contract test grou
 ## Release gates
 
 - [x] Full CI at a124b43 (47873273953): all checks passed, including 1000 Vitest and Deno.
-- [ ] Repeat complete CI at cbd173e or later, including new actor revocation and concurrent lock assertions (47953019194).
+- [x] Canonical actor guard CI 47953019194 and full multiple responsibility CI 47955145658 (1003/1003).
 - [x] Target account/profile contention regression: CI 47872038323 complete, SQL races and all 1000 Vitest passed; target shared NOWAIT locks conflict safely with both legacy write orders.
-- [ ] Canonical actor/session concurrency gate: new private crm_lock_mutation_actor guards create, edit, participant, assignment, handoff, board move and E1 admin mutation paths. No legacy auth rewrite, no automatic clearing or release; isolated actor account/profile/role/session contention tests pending.
+- [x] Canonical actor/session concurrency gate and multi-responsible last-slot race passed in 47955145658.
 - [x] Rehearse exact five SQL candidates at e6fb9ae in Preview with rollback. Three WIP tables RLS and no direct CRUD, twelve service-only RPCs, no grants or seed rules, participant eligibility projection and shared NOWAIT guard verified; all additions absent after rollback. Advisor coverage complete: historical asset_versions versions_read auth_rls_initplan and pg_net extension_in_public warnings remain.
 - [x] Deno check of WIP adapter and isolated HTTP response contracts (mock RPC only, CI 47872408261).
 - [x] Full Gateway entry point Deno check passed in 47873109452 and 47873273953. The product_suggest type-only repair is included in the selective delta.
@@ -50,3 +52,8 @@ Deno 2.9.8 isolated adapter check and all three Deno response-contract test grou
 - [ ] Confirm no Production or stable branch change. No automatic release on completion of CI.
 
 Latest SQL rehearsal (cbd173e, 2026-12-08): all five candidates with canonical actor guard applied in a transaction and rolled back. Verified eight expected mutation/administration function definitions reference the new guard, twelve RPCs service-only, no default grants or rule seeds, helper inaccessible to application roles; post-rollback all additions absent. No live session creation or auth attempt. This does not substitute for the pending two-session SQL tests. User clarified legacy mechanisms need not be retained; compatibility is a rollout boundary only, not a target requirement.
+
+## Current target supersedes older candidate pins (2026-12-08)
+- Do not deploy the former scalar responsibility candidate in isolation. Seven exact candidate files as of 94147937ac35a313c82b2cc8aa9804168c9a1253 rehearsed in Preview and rolled back. No live grants, rules, approvals or activation; all newly added structures absent after rollback. New permission requests.approve_transition explicit only. Changelog markdown inaccessible; PostgreSQL contracts verified by rollback.
+- Gateway selective module now at ad645aa; 15 allowlisted operations (singular assignment/handoff replaced, five plural/creation routes and approval_set added). rpc-errors.ts must include the exact P0001/CRM_COMPLETION_REQUIRED safe 409 mapping as well as CRM_WIP_LIMIT. Existing plain transition/board routes use safeRpcResponse. Keep same live v19 baseline/import/dispatch and 12-file bundle, no unrelated onboarding. Older pin above is historical only.
+- [ ] Final full CI after completion configuration, permission, board and concurrent approval tests. Build/typecheck/lint and Deno green at ad645aa; no final full SQL/UI acceptance yet. Validate latest source pin before any migration.

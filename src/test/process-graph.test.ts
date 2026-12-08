@@ -43,6 +43,13 @@ describe("Process graph editor model",()=>{
     next.transitions[0]!.allowed_roles.push("other");
     expect(graph.transitions[0]!.allowed_roles).toEqual(["operator"]);
   });
+  it("validates and clones transition completion conditions",()=>{
+    const configured:ProcessGraph={...graph,transitions:graph.transitions.map((e,i)=>i===0?{...e,completion_mode:"count",completion_count:2}:e)};
+    expect(graphProblems(configured)).toEqual([]);
+    const cloned=cloneProcessGraph(configured,()=>crypto.randomUUID());
+    expect(cloned.transitions[0]).toMatchObject({completion_mode:"count",completion_count:2});
+    for(const n of [null,0,101,1.5])expect(graphProblems({...configured,transitions:configured.transitions.map((e,i)=>i===0?{...e,completion_count:n}:e)})).not.toEqual([]);
+  });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
     await listProcessVersions(50);

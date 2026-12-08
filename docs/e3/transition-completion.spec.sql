@@ -81,3 +81,47 @@ BEGIN
  IF has_table_privilege('service_role','private.crm_request_transition_approvals','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('authenticated','private.crm_request_transition_approvals','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('anon','private.crm_request_transition_approvals','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Direct approval ACL'; END IF;
 END $test$;
 SELECT 'Configurable transition completion and approval lifecycle assertions passed' AS result;
+
+DO $extra$
+DECLARE rev bigint; staff uuid; role_id text; worker_a uuid; worker_b uuid; pr uuid; ver uuid; s uuid; a uuid; b uuid; e uuid; ids uuid[];
+ board uuid; c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();c3 uuid:=gen_random_uuid();c4 uuid:=gen_random_uuid();q uuid; v jsonb; op uuid; finish uuid:=gen_random_uuid();start_id uuid:=gen_random_uuid();
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ staff:=private.local_actor('published-access-staff');SELECT role INTO STRICT role_id FROM public.profiles WHERE id=staff;
+ SELECT employee_id INTO STRICT worker_a FROM private.crm_wip_rules WHERE name='Worker A capacity';
+ SELECT employee_id INTO STRICT worker_b FROM private.crm_wip_rules WHERE name='Worker B capacity';
+ ids:=ARRAY(SELECT x FROM unnest(ARRAY[worker_a,worker_b]) x ORDER BY x);
+ SELECT id INTO STRICT pr FROM private.e1_processes WHERE name='Completion fixture';
+ SELECT id INTO STRICT ver FROM private.crm_process_versions WHERE process_id=pr;
+ SELECT id INTO STRICT s FROM private.crm_process_stages WHERE version_id=ver AND is_initial;
+ SELECT id INTO STRICT a FROM private.crm_process_stages WHERE version_id=ver AND name='Work';
+ SELECT id INTO STRICT b FROM private.crm_process_stages WHERE version_id=ver AND name='Review';
+ SELECT id INTO STRICT e FROM private.crm_process_stages WHERE version_id=ver AND is_terminal;
+ v:=public.local_crm_board_save('fixture-token-3',rev,NULL,'Completion fixture board',true,
+ jsonb_build_array(jsonb_build_object('id',c1,'name','Start','stage_ids',jsonb_build_array(s)),jsonb_build_object('id',c2,'name','Work','stage_ids',jsonb_build_array(a)),jsonb_build_object('id',c3,'name','Review','stage_ids',jsonb_build_array(b)),jsonb_build_object('id',c4,'name','Done','stage_ids',jsonb_build_array(e))),ARRAY[role_id]);
+ board:=(v->>'id')::uuid;rev:=rev+1;
+ SET LOCAL ROLE service_role;
+ q:=(public.local_crm_request_create_with_responsibles('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Board approval fixture','',ids,NULL)->>'id')::uuid;
+ v:=public.local_crm_board_move_options('published-access-staff',board,q,c1,0);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'choices') x WHERE x->>'to_stage_id'=e::text AND x->>'blocked_reason'='completion' AND x#>>'{completion,required}'='1') THEN RAISE EXCEPTION 'Board missing quorum projection';END IF;
+ BEGIN PERFORM public.local_crm_board_move('published-access-staff',board,q,c1,c4,0,e,false);RAISE EXCEPTION 'Board bypassed quorum';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Transition approval quorum not reached' THEN RAISE;END IF;END;
+ PERFORM public.local_crm_request_transition_approval_set('completion-fixture-a',q,0,e,true);
+ BEGIN PERFORM public.local_crm_board_move('completion-fixture-a',board,q,c1,c4,1,e,false);RAISE EXCEPTION 'Approver acquired transition grant';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ v:=public.local_crm_board_move_options('published-access-staff',board,q,c1,1);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'choices') x WHERE x->>'to_stage_id'=e::text AND x->>'blocked_reason' IS NULL AND x#>>'{completion,ready}'='true') THEN RAISE EXCEPTION 'Board ready state missing';END IF;
+ PERFORM public.local_crm_board_move('published-access-staff',board,q,c1,c4,1,e,false);
+ q:=(public.local_crm_request_create_with_responsibles('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Completion race fixture','',ids,NULL)->>'id')::uuid;
+ RESET ROLE;
+ v:=public.local_crm_process_draft_save('fixture-token-3',rev,NULL,NULL,'Empty all quorum fixture',jsonb_build_object(
+ 'stages',jsonb_build_array(jsonb_build_object('id',start_id,'name','Start','is_initial',true,'is_terminal',false),jsonb_build_object('id',finish,'name','Done','is_initial',false,'is_terminal',true)),
+ 'transitions',jsonb_build_array(jsonb_build_object('from_stage_id',start_id,'to_stage_id',finish,'require_description',false,'require_participant',false,'require_confirmation',false,'allowed_roles',jsonb_build_array(role_id),'completion_mode','all','completion_count',null))));
+ op:=(v->>'process_id')::uuid;ver:=(v->>'version_id')::uuid;rev:=rev+1;
+ PERFORM public.local_crm_publish_process('fixture-token-3',rev,ver);
+ SET LOCAL ROLE service_role;
+ q:=(public.local_crm_request_create_once('published-access-staff',gen_random_uuid(),op,NULL,NULL,'Empty approval fixture','')->>'id')::uuid;
+ v:=public.local_crm_request_detail('published-access-staff',q);
+ IF v#>>'{transitions,0,completion,ready}' IS DISTINCT FROM 'false' OR v#>>'{transitions,0,completion,required}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Vacuous all quorum';END IF;
+ BEGIN PERFORM public.local_crm_request_transition_checked('published-access-staff',q,0,finish,false);RAISE EXCEPTION 'Empty all quorum passed';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Transition approval quorum not reached' THEN RAISE;END IF;END;
+ RESET ROLE;
+END $extra$;
+SELECT 'Completion board parity and non-vacuous all quorum assertions passed' AS result;
