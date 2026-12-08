@@ -14,7 +14,45 @@ export type FieldOption={id:string;label:string};
 export type FieldAccessMode="hidden"|"read"|"edit";
 export type StageFieldAccess={stage_id:string;role_slug:string;mode:FieldAccessMode};
 export type FieldDefinition={key:string;label:string;kind:FieldKind;options:FieldOption[];view_roles:string[];edit_roles:string[];required_at_create?:boolean;stage_access?:StageFieldAccess[];help_text?:string;detail_section?:string;create_section?:string|null;create_position?:number|null};
-export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[]; fields?:FieldDefinition[] };
+export type FormContext="detail"|"create";
+export type FormSection={id:string;label:string;field_keys:string[]};
+export type FormTab={id:string;label:string;sections:FormSection[]};
+export type FormLayout=Partial<Record<FormContext,FormTab[]>>;
+export type ProcessGraph = { stages: ProcessStage[]; transitions: ProcessTransition[]; fields?:FieldDefinition[];form_layout?:FormLayout };
+export function formLayoutProblems(layout:FormLayout|undefined,fields:FieldDefinition[]):string[]{
+ if(!layout)return [];
+ const keys=new Set(fields.map(f=>f.key));
+ const validId=(id:string)=>/^[a-z][a-z0-9_]{0,62}$/.test(id);
+ const validLabel=(label:string)=>label.trim().length>0&&label.trim().length<=120;
+ for(const context of ["detail","create"] as const){
+  const tabs=layout[context];if(tabs===undefined)continue;
+  const tabIds=new Set<string>(),sectionIds=new Set<string>(),assigned=new Set<string>();
+  if(tabs.length>20)return ["Не более 20 вкладок в форме."];
+  for(const tab of tabs){
+   if(!validId(tab.id)||!validLabel(tab.label)||tabIds.has(tab.id))return ["Проверьте названия и уникальность вкладок."];
+   tabIds.add(tab.id);
+   for(const section of tab.sections){
+    if(!validId(section.id)||!validLabel(section.label)||sectionIds.has(section.id))return ["Проверьте названия и уникальность секций."];
+    sectionIds.add(section.id);
+    for(const key of section.field_keys){
+     if(!keys.has(key)||assigned.has(key))return ["Поле может входить только в одну секцию каждой формы."];
+     assigned.add(key);
+    }
+   }
+  }
+  if(sectionIds.size>50)return ["Не более 50 секций в форме."];
+ }
+ return [];
+}
+export function pruneFormLayout(layout:FormLayout,fields:FieldDefinition[]):FormLayout{
+ const keys=new Set(fields.map(f=>f.key));
+ const next:FormLayout={};
+ for(const context of ["detail","create"] as const){
+  const tabs=layout[context];
+  if(tabs!==undefined)next[context]=tabs.map(t=>({...t,sections:t.sections.map(s=>({...s,field_keys:s.field_keys.filter(k=>keys.has(k))}))}));
+ }
+ return next;
+}
 export function effectiveFieldAccess(field:FieldDefinition,stageId:string,role:string):FieldAccessMode{
  return field.stage_access?.find(a=>a.stage_id===stageId&&a.role_slug===role)?.mode??(field.edit_roles.includes(role)?"edit":field.view_roles.includes(role)?"read":"hidden");
 }
@@ -65,6 +103,7 @@ export const saveTransitionAccess = (version_id:string, configuration_revision:s
 
 export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGraph {
   return {
+    ...(graph.form_layout!==undefined?{form_layout:graph.form_layout}:{}),
     ...(graph.fields!==undefined?{fields:graph.fields.map(f=>({...f,...(f.stage_access!==undefined?{stage_access:f.stage_access.filter(a=>a.stage_id!==id)}:{})}))}:{}),
     stages: graph.stages.filter(stage => stage.id !== id),
     transitions: graph.transitions.filter(edge => edge.from_stage_id !== id && edge.to_stage_id !== id),
@@ -73,6 +112,7 @@ export function removeProcessStage(graph: ProcessGraph, id: string): ProcessGrap
 export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () => crypto.randomUUID()): ProcessGraph {
   const ids = new Map(graph.stages.map(stage => [stage.id, newId()]));
   return {
+    ...(graph.form_layout!==undefined?{form_layout:pruneFormLayout(graph.form_layout,graph.fields??[])}:{}),
     ...(graph.fields!==undefined?{fields:graph.fields.map(f=>({...f,options:f.options.map(o=>({...o})),view_roles:[...f.view_roles],edit_roles:[...f.edit_roles],...(f.stage_access!==undefined?{stage_access:f.stage_access.map(a=>({...a,stage_id:ids.get(a.stage_id)!}))}:{})}))}:{}),
     stages: graph.stages.map(stage => ({ ...stage, id: ids.get(stage.id)! })),
     transitions: graph.transitions.map(edge => ({
@@ -85,7 +125,7 @@ export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () 
 /** Advisory client validation only. Server always revalidates on publication. */
 export function graphProblems(graph: ProcessGraph): string[] {
   const { stages, transitions } = graph;
-  const problems: string[] = fieldProblems(graph.fields??[],stages);
+  const problems: string[] = [...fieldProblems(graph.fields??[],stages),...formLayoutProblems(graph.form_layout,graph.fields??[])];
   const fieldKeys=new Set((graph.fields??[]).map(f=>f.key));
   if(transitions.some(e=>{const keys=e.required_field_keys??[];return keys.length>100||new Set(keys).size!==keys.length||keys.some(k=>!fieldKeys.has(k));})) problems.push("Условия переходов ссылаются на отсутствующие или повторяющиеся поля.");
   if (stages.length < 2 || stages.length > 32) problems.push("Необходимо от 2 до 32 этапов.");
