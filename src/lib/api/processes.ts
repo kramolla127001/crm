@@ -97,9 +97,9 @@ export function conditionContradictions(conditions:FieldCondition[],fields:Field
   if(f.kind==="integer"||f.kind==="decimal"||f.kind==="date"){
    const convert=(v:string)=>f.kind==="date"?BigInt(Date.parse(v+"T00:00:00Z")/86400000):scaledDecimal(v);
    const step=f.kind==="integer"?1000000n:1n;
-   let lo:bigint|undefined,hi:bigint|undefined;
-   const lower=(v:bigint)=>{if(lo===undefined||v>lo)lo=v;};
-   const upper=(v:bigint)=>{if(hi===undefined||v<hi)hi=v;};
+   const bounds:{lo?:bigint;hi?:bigint}={};
+   const lower=(v:bigint)=>{if(bounds.lo===undefined||v>bounds.lo)bounds.lo=v;};
+   const upper=(v:bigint)=>{if(bounds.hi===undefined||v<bounds.hi)bounds.hi=v;};
    const excluded=new Set<bigint>();
    for(const c of rules){
     if(typeof c.value!=="string")continue;
@@ -112,8 +112,8 @@ export function conditionContradictions(conditions:FieldCondition[],fields:Field
     else if(c.op==="lte")upper(v);
     else if(c.op==="between"&&typeof c.upper==="string"){lower(v);upper(convert(c.upper));}
    }
-   if(lo!==undefined&&hi!==undefined){
-    const l:bigint=lo,h:bigint=hi;
+   if(bounds.lo!==undefined&&bounds.hi!==undefined){
+    const l=bounds.lo,h=bounds.hi;
     const removed=BigInt([...excluded].filter(v=>v>=l&&v<=h).length);
     if(l>h||(h-l)/step+1n<=removed)issues.push(f.label+": несовместимые числовые или календарные границы.");
    }
