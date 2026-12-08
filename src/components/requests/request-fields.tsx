@@ -1,0 +1,64 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ErrorState,LoadingState } from "@/components/common";
+import { getRequestFields,type FieldValue,type RequestField,type RequestFieldsPage } from "@/lib/api/requests";
+import { LocalApiError } from "@/lib/local-client";
+
+export function validFieldValue(f:RequestField,v:FieldValue):boolean{
+ if(v===null)return true;
+ if(f.kind==="boolean")return typeof v==="boolean";
+ if(typeof v!=="string")return false;
+ if(f.kind==="text")return v.length<=500&&!!v.trim()&&!/[\x00-\x1f\x7f]/.test(v);
+ if(f.kind==="multiline")return v.length<=10000&&!!v.trim();
+ if(f.kind==="integer")return /^-?(0|[1-9][0-9]{0,17})$/.test(v)&&v!=="-0";
+ if(f.kind==="decimal")return /^-?(0|[1-9][0-9]{0,17})([.][0-9]{1,6})?$/.test(v)&&!(/^-0([.]0+)?$/).test(v);
+ if(f.kind==="select")return f.options.some(o=>o.id===v);
+ if(f.kind==="date"){
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)||v.startsWith("0000"))return false;
+  const d=new Date(v+"T00:00:00Z");
+  return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
+ }
+ return false;
+}
+type Props={userId:string;requestId:string;revision:string;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void};
+export function RequestFields({userId,requestId,revision,disabled,onSave,onDirty}:Props){
+ const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision],queryFn:()=>getRequestFields(requestId),retry:false,staleTime:0,gcTime:0});
+ // Never render cached field values while permissions are being rechecked.
+ if(query.isError){if(query.error instanceof LocalApiError&&query.error.status===503)return null;return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;}
+ if(query.isPending||query.isFetching)return <LoadingState/>;
+ if(query.data.revision!==revision)return <p role="alert" className="text-sm">Поля изменились. Обновите заявку.</p>;
+ return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty}/>;
+}
+export function FieldEditor({page,disabled,onSave,onDirty}:{page:RequestFieldsPage;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void}){
+ const [draft,setDraft]=useState<Record<string,FieldValue>>({});
+ const keys=Object.keys(draft);
+ const changed=keys.length>0;
+ const valid=keys.every(k=>{const f=page.items.find(x=>x.key===k);return !!f&&f.editable&&validFieldValue(f,draft[k]??null);});
+ function edit(f:RequestField,v:FieldValue){
+  if(disabled||!f.editable)return;
+  const next={...draft};if(v===f.value)delete next[f.key];else next[f.key]=v;
+  setDraft(next);onDirty(Object.keys(next).length>0);
+ }
+ if(!page.items.length)return null;
+ return <section className="space-y-3 rounded-md border p-3" aria-label="Пользовательские поля">
+  <h4 className="font-medium">Пользовательские поля</h4>
+  {page.items.map(f=>{
+   const value=Object.hasOwn(draft,f.key)?draft[f.key]??null:f.value;
+   const locked=disabled||!f.editable;
+   const shown=f.kind==="boolean"?(value===null?"":value?"true":"false"):typeof value==="string"?value:"";
+   return <div className="space-y-1" key={f.key}>
+    <label className="block text-sm">{f.label}
+     {f.kind==="multiline"?<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={10000} value={shown} disabled={locked} onChange={e=>edit(f,e.target.value||null)}/>:
+     f.kind==="boolean"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>edit(f,e.target.value===""?null:e.target.value==="true")}><option value="">Не заполнено</option><option value="true">Да</option><option value="false">Нет</option></select>:
+     f.kind==="select"?<select className="mt-1 block w-full rounded-md border bg-background p-2" value={shown} disabled={locked} onChange={e=>edit(f,e.target.value||null)}><option value="">Не заполнено</option>{f.options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>:
+     <Input className="mt-1" type={f.kind==="date"?"date":"text"} inputMode={f.kind==="integer"?"numeric":f.kind==="decimal"?"decimal":undefined} value={shown} maxLength={f.kind==="text"?500:f.kind==="date"?10:26} disabled={locked} onChange={e=>edit(f,e.target.value||null)}/>}
+    </label>
+    {!validFieldValue(f,value)&&<p role="alert" className="text-xs text-destructive">Некорректное значение.</p>}
+    {!f.editable&&<p className="text-xs text-muted-foreground">Только просмотр</p>}
+   </div>;
+  })}
+  {changed&&<div className="flex gap-2"><Button type="button" disabled={disabled||!valid} onClick={()=>onSave(draft)}>Сохранить поля</Button><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setDraft({});onDirty(false);}}>Отменить изменения</Button></div>}
+ </section>;
+}

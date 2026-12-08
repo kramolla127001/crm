@@ -9,10 +9,11 @@ import { RequestHandoff } from "@/components/requests/request-handoff";
 import { TransitionCompletion } from "@/components/requests/transition-completion";
 import { StageResponsibility } from "@/components/requests/stage-responsibility";
 import { ResponsiblePicker,type ResponsibleChoice } from "@/components/requests/responsible-picker";
+import { RequestFields } from "@/components/requests/request-fields";
 import { RequestActivity } from "@/components/requests/request-activity";
 import { LocalApiError } from "@/lib/local-client";
 import { prepareCreateMultiAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
-import { listRequests,listCreationOptions,getRequest,createRequestWithResponsibles,listInitialResponsibles,editRequestDescription,transitionRequest,setParticipant,setStageResponsibles,handoffRequestMany,setTransitionApproval,
+import { listRequests,listCreationOptions,getRequest,createRequestWithResponsibles,listInitialResponsibles,editRequestDescription,transitionRequest,setParticipant,setStageResponsibles,handoffRequestMany,setTransitionApproval,setRequestFields,type FieldValue,
  optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
 export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
@@ -40,6 +41,7 @@ function Workspace({userId}:{userId:string}){
   running.current=true;setBusy(true);setError("");setNotice("");
   try{await fn();await client.invalidateQueries({queryKey:["canonical-requests",userId]});
    await client.invalidateQueries({queryKey:["canonical-request-detail",userId]});
+   await client.invalidateQueries({queryKey:["canonical-request-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-create-options",userId]});
    await client.invalidateQueries({queryKey:["canonical-initial-responsibles",userId]});
    await client.invalidateQueries({queryKey:["canonical-participants",userId]});
@@ -105,6 +107,7 @@ function Workspace({userId}:{userId:string}){
   {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
    {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
+    onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch);setNotice("Поля сохранены.");})}
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
     onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}
     onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsibles(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственные за этап изменены.");})}
@@ -141,17 +144,20 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
   <Button type="submit" disabled={disabled||!ready||!title.trim()}>Создать заявку</Button>
  </form>;
 }
-function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,onHandoff,onApproval,onParticipant}:{value:RequestDetail;userId:string;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string[],reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string[],reason:string|null)=>void;onApproval:(stage:string,approved:boolean)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
+function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,onHandoff,onApproval,onParticipant,onFields}:{value:RequestDetail;userId:string;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string[],reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string[],reason:string|null)=>void;onApproval:(stage:string,approved:boolean)=>void;onFields:(patch:Record<string,FieldValue>)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
  const [description,setDescription]=useState(value.description);
- const dirty=description!==value.description;
+ const [fieldsDirty,setFieldsDirty]=useState(false);
+ const descriptionDirty=description!==value.description;
+ const dirty=descriptionDirty||fieldsDirty;
  return <div className="space-y-3">
   <h3 className="font-semibold">№ {value.number} · {value.title}</h3>
   <p className="text-sm text-muted-foreground">{value.process_name} / {value.stage_name}{value.terminal?" (завершена)":""}</p>
-  <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled||!value.can_edit_description} onChange={e=>setDescription(e.target.value)}/></label>
-  {value.can_edit_description&&<Button variant="outline" disabled={disabled||!dirty} onClick={()=>onSave(description)}>Сохранить описание</Button>}
+  <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled||fieldsDirty||!value.can_edit_description} onChange={e=>setDescription(e.target.value)}/></label>
+  {value.can_edit_description&&<Button variant="outline" disabled={disabled||fieldsDirty||!descriptionDirty} onClick={()=>onSave(description)}>Сохранить описание</Button>}
+  <RequestFields userId={userId} requestId={value.id} revision={value.revision} disabled={disabled||descriptionDirty} onDirty={setFieldsDirty} onSave={patch=>{setFieldsDirty(false);onFields(patch);}}/>
   <TransitionCompletion value={value} disabled={disabled||dirty} onApproval={onApproval}/>
   <h4 className="text-sm font-medium">Доступные переходы</h4>
-  {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните описание.</p>}
+  {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните или отмените изменения описания и полей.</p>}
   {!value.transitions.length&&<p className="text-sm text-muted-foreground">Нет разрешённых переходов на текущем этапе.</p>}
   <div className="flex flex-wrap gap-2">{value.transitions.map(t=><div key={t.to_stage_id} className="space-y-1">
    <Button variant="outline" disabled={disabled||dirty||!!t.blocked_reason||t.responsible_required===true} onClick={()=>{if(t.require_confirmation&&!window.confirm("Выполнить переход: "+t.name+"?"))return;onTransition(t.to_stage_id,t.require_confirmation);}}>{t.name}</Button>
