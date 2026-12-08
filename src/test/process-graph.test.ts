@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneProcessGraph, effectiveFieldAccess, fieldConditionProblems, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
+import { cloneProcessGraph, effectiveFieldAccess, fieldConditionProblems, transitionConditionProblems, transitionFeasibility, workflowFeasibilityWarnings, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
 import { gateway } from "@/lib/local-client";
 
 vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
@@ -116,6 +116,31 @@ describe("Process graph editor model",()=>{
     (cloned.transitions[0]!.field_conditions![0]!.value as string[]).push("b");
     expect(original.transitions[0]!.field_conditions![0]!.value).toEqual(["a"]);
     expect(graphProblems({...original,fields:fields.filter(f=>f.key!=="category")})).not.toEqual([]);
+  });
+  it("detects provable contradictions and only removes impossible edges from advisory reachability",()=>{
+    const fields:NonNullable<ProcessGraph["fields"]>=[
+      {key:"budget",label:"Budget",kind:"decimal",options:[],view_roles:[],edit_roles:[]},
+      {key:"flag",label:"Flag",kind:"boolean",options:[],view_roles:[],edit_roles:[]},
+      {key:"category",label:"Category",kind:"select",options:[{id:"a",label:"A"},{id:"b",label:"B"}],view_roles:[],edit_roles:[]},
+    ];
+    const edge:ProcessGraph["transitions"][number]={...graph.transitions[0]!,allowed_roles:["operator"],field_conditions:[{field_key:"budget",op:"gte",value:"9007199254740993.125"}],field_condition_groups:[
+      [{field_key:"budget",op:"lt",value:"9007199254740993.125"}],
+      [{field_key:"flag",op:"eq",value:false}],
+    ]};
+    expect(transitionConditionProblems(edge,fields)).toEqual([]);
+    expect(transitionFeasibility(edge,fields).alternatives.map(a=>a.length)).toEqual([1,0]);
+    expect(transitionFeasibility(edge,fields).impossible).toBe(false);
+    const impossible={...edge,field_condition_groups:[edge.field_condition_groups![0]!]};
+    expect(transitionFeasibility(impossible,fields).impossible).toBe(true);
+    expect(transitionFeasibility({...edge,required_field_keys:["flag"],field_conditions:[{field_key:"flag",op:"absent"}]},fields).impossible).toBe(true);
+    expect(transitionFeasibility({...edge,field_conditions:[],field_condition_groups:[[{field_key:"category",op:"in",value:["a"]},{field_key:"category",op:"eq",value:"b"}]]},fields).impossible).toBe(true);
+    expect(transitionConditionProblems({...edge,field_condition_groups:[[]]},fields)).not.toEqual([]);
+    const g:ProcessGraph={...graph,fields,transitions:graph.transitions.map((e,i)=>i===0?impossible:{...e,allowed_roles:["operator"]})};
+    expect(workflowFeasibilityWarnings(g).length).toBeGreaterThan(0);
+    const copy=cloneProcessGraph({...g,transitions:[{...edge,field_condition_groups:[[{field_key:"category",op:"in",value:["a"]}]]}]});
+    (copy.transitions[0]!.field_condition_groups![0]![0]!.value as string[]).push("b");
+    expect(copy.transitions[0]!.field_condition_groups![0]![0]!.value).toEqual(["a","b"]);
+    expect(edge.field_condition_groups![0]![0]!.value).toBe("9007199254740993.125");
   });
   it("uses explicit RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
