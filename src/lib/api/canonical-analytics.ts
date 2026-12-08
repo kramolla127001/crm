@@ -22,7 +22,8 @@ export function analyticsMonth(timezone:string,now=new Date()):{from:string;unti
  return {from:new Date(Date.UTC(year,month-1,1)).toISOString().slice(0,10),until:new Date(Date.UTC(year,month,1)).toISOString().slice(0,10)};
 }
 
-export type FlowAnalytics={timezone:string;from:string;until:string;as_of:string;transitions:string;terminal_entries:string;lead_mean_seconds:string|null;lead_median_seconds:string|null;excluded_incomplete_requests:string;stage_visits:{process_id:string;process_name:string;version_id:string;version_no:number;stage_id:string;stage_name:string;visits:string;mean_seconds:string;median_seconds:string}[]};
+export type FlowDurationMode={time_mode:"calendar"|"working";terminals:string;lead_measured:string;cycle_measured:string;lead_mean_seconds:string|null;lead_median_seconds:string|null;cycle_mean_seconds:string|null;cycle_median_seconds:string|null;process_sla_measured:string;process_sla_breached:string};
+export type FlowAnalytics={timezone:string;from:string;until:string;as_of:string;transitions:string;terminal_entries:string;outcomes:Record<"success"|"failure"|"cancelled"|"other"|"unclassified",string>;duration_by_mode:FlowDurationMode[];excluded_incomplete_requests:string;stage_visits:{process_id:string;process_name:string;version_id:string;version_no:number;stage_id:string;stage_name:string;time_mode:"calendar"|"working";visits:string;measured_visits:string;total_seconds:string|null;mean_seconds:string|null;median_seconds:string|null;sla_measured:string;sla_breached:string}[]};
 export const getAnalyticsFlow=(from:string,until:string,process_id:string|null=null)=>gateway<FlowAnalytics>("crm_analytics_flow",{from,until,process_id});
 export function formatFlowDuration(seconds:string|null):string{
  if(seconds===null)return "—";
