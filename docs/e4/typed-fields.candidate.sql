@@ -106,7 +106,7 @@ BEGIN
   IF jsonb_array_length(f->'options')<>(SELECT count(DISTINCT x->>'id') FROM jsonb_array_elements(f->'options') x)
    OR jsonb_array_length(f->'view_roles')<>(SELECT count(DISTINCT x) FROM jsonb_array_elements(f->'view_roles') x)
    OR jsonb_array_length(f->'edit_roles')<>(SELECT count(DISTINCT x) FROM jsonb_array_elements(f->'edit_roles') x)
-   OR NOT (f->'view_roles' @> f->'edit_roles')
+   OR NOT ((f->'view_roles') @> (f->'edit_roles'))
   THEN RAISE EXCEPTION 'Duplicate field option or invalid role selection' USING errcode='22023'; END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(f->'view_roles') LOOP
    IF jsonb_typeof(r) IS DISTINCT FROM 'string' OR NOT EXISTS(SELECT 1 FROM public.app_roles WHERE slug=r#>>'{}' AND active AND NOT is_system)
@@ -120,7 +120,7 @@ BEGIN
   v_key:=f->>'key';v_kind:=f->>'kind';
   INSERT INTO private.crm_field_definitions(version_id,field_key,label,kind,position,options) VALUES(p_version,v_key,btrim(f->>'label'),v_kind,pos,f->'options');
   INSERT INTO private.crm_field_role_access(version_id,field_key,role_slug,can_edit)
-  SELECT p_version,v_key,x,(f->'edit_roles' ? x) FROM jsonb_array_elements_text(f->'view_roles') x;
+  SELECT p_version,v_key,x,((f->'edit_roles') ? x) FROM jsonb_array_elements_text(f->'view_roles') x;
   pos:=pos+1;
  END LOOP;
 END;
