@@ -55,25 +55,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Invalid settings fields' USING errcode='22023'; END IF;
  v_name:=btrim(p_settings->>'app_name'); v_zone:=p_settings->>'timezone'; v_nav:=p_settings->'navigation';
  IF length(v_name) NOT BETWEEN 1 AND 80 OR v_name ~ '[[:cntrl:]]' OR length(v_zone) NOT BETWEEN 1 AND 100
- OR NOT (v_zone='UTC' OR v_zone ~ '^[A-Za-z_+-]+(/[A-Za-z0-9_+-]+)+(p_token text,p_expected_revision bigint,p_settings jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $f$
-DECLARE v_actor uuid; v_name text; v_zone text; v_nav jsonb; v_old jsonb; v_new jsonb; v_revision bigint;
-BEGIN
- v_actor:=private.e1_admin_guard(p_token,p_expected_revision);
- p_settings:=private.crm_normalize_system_settings(p_settings);
- v_name:=p_settings->>'app_name';v_zone:=p_settings->>'timezone';v_nav:=p_settings->'navigation';
- v_old:=private.crm_system_settings_snapshot();
- UPDATE private.crm_system_settings SET app_name=v_name,timezone=v_zone,show_legacy_tasks=(v_nav->>'legacy_tasks')::boolean,show_catalog=(v_nav->>'catalog')::boolean,show_storage=(v_nav->>'storage')::boolean,show_analytics=(v_nav->>'analytics')::boolean WHERE singleton;
- v_new:=private.crm_system_settings_snapshot();
- v_revision:=p_expected_revision;
- IF v_new IS DISTINCT FROM v_old THEN v_revision:=private.e1_admin_record(v_actor,'system.settings.save','system',v_old,v_new);END IF;
- RETURN v_new||jsonb_build_object('configuration_revision',v_revision::text);
-END;
-$f$;
-REVOKE ALL ON FUNCTION public.local_crm_system_settings_save(text,bigint,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.local_crm_system_settings_save(text,bigint,jsonb) TO service_role;
-)
+ OR NOT (v_zone='UTC' OR v_zone ~ '^[A-Za-z_+-]+(/[A-Za-z0-9_+-]+)+$')
  OR v_zone LIKE 'posix/%' OR v_zone LIKE 'right/%'
  OR NOT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=v_zone)
  THEN RAISE EXCEPTION 'Invalid name or timezone' USING errcode='22023';END IF;
