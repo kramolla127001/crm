@@ -23,6 +23,27 @@ const archive=git(["archive","--format=tar",source,...guard.archive_paths]);
 mkdirSync(out,{recursive:false});
 execFileSync("tar",["-xf","-","-C",out],{input:archive,maxBuffer:128*1024*1024});
 for(const [path,data] of files)writeFileSync(join(out,path),data);
+// TypeScript includes regression tests that import shared Gateway helpers.
+// Include precisely the selective bundle, never the unapproved full Gateway.
+const gateway=m[phase].gateway;
+const gatewayDir=join(out,"supabase/functions/crm-gateway");
+mkdirSync(gatewayDir,{recursive:true});
+for(const [name,hash] of Object.entries(gateway.source_blobs)){
+ const data=git(["show",source+":supabase/functions/crm-gateway/"+name]);
+ if(blob(data)!==hash)throw Error("Gateway test dependency mismatch: "+name);
+ let selected=data;
+ if(name==="index.ts"){
+  const s=data.toString("utf8");
+  const start=s.indexOf("    // Owner-bound account lifecycle.");
+  const end=s.indexOf('    if (op === "crm_org_get"',start);
+  if(start<0||end<=start)throw Error("Invalid onboarding exclusion");
+  selected=Buffer.from(s.slice(0,start)+s.slice(end),"utf8");
+  if(blob(selected)!==gateway.selected_index_blob)throw Error("Selected Gateway index mismatch");
+ }
+ if(/\bcrm_employee_(?:create|active_set)\b/.test(selected.toString("utf8")))throw Error("Unexpected employee lifecycle route");
+ writeFileSync(join(gatewayDir,name),selected,{flag:"wx"});
+}
+
 if(!readFileSync(join(out,"src/lib/api/organization.ts"),"utf8").includes("employeeOnboardingEnabled:boolean=false"))throw Error("Guard not disabled");
-writeFileSync(join(out,"RELEASE_SOURCE.json"),JSON.stringify({phase,source,guard_source:guard.guard_source,guard_files:guard.guard_files,deployment_authorized:false},null,2)+"\n");
+writeFileSync(join(out,"RELEASE_SOURCE.json"),JSON.stringify({phase,source,guard_source:guard.guard_source,guard_files:guard.guard_files,gateway_test_dependencies:gateway.source_blobs,selected_gateway_index_blob:gateway.selected_index_blob,deployment_authorized:false},null,2)+"\n");
 console.log("Prepared "+phase+" source "+source+" with pinned inactive E5 guard, not deployed.");
