@@ -13,12 +13,11 @@ const enabled: EffectivePermissionContext = {
 };
 
 describe("Transitional permission registry", () => {
-  it("preserves the 79 existing keys, four catalog capabilities and workflow capabilities without duplicates", () => {
+  it("preserves required business capabilities without freezing the registry size", () => {
     const keys = PERMISSION_CATALOG.map(item => item.key);
-    expect(keys).toHaveLength(88);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual([...keys].sort());
-    for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete"]) {
+    for (const key of ["catalog.view", "catalog.create", "catalog.edit", "catalog.delete", "tasks.create", "tasks.view_details", "tasks.edit_description", "requests.transition", "requests.edit_fields", "requests.approve_transition", "requests.wip_override", "requests.wip_audit_view"]) {
       expect(isRegisteredPermission(key)).toBe(true);
     }
     for (const item of PERMISSION_CATALOG) {
