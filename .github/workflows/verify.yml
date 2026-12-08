@@ -300,6 +300,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0 # exact immutable release source pins
       - uses: denoland/setup-deno@v2.0.5
         with:
           deno-version: '2.9.8'
@@ -310,3 +311,20 @@ jobs:
       - name: Full Gateway source Deno check (including existing dependencies)
         # Typecheck only; never execute the deployed entry point or supply secrets.
         run: deno check --no-config --no-lock supabase/functions/crm-gateway/index.ts
+
+      - name: Assemble offline selective Preview release
+        run: |
+          node scripts/prepare-preview-release.mjs "$RUNNER_TEMP/crm-preview-release"
+          cd "$RUNNER_TEMP/crm-preview-release"
+          sha256sum -c SHA256SUMS
+      - name: Typecheck exact selective E3 and E4 Gateway bundles
+        run: |
+          deno check --no-config --no-lock "$RUNNER_TEMP/crm-preview-release/e3/gateway/index.ts"
+          deno check --no-config --no-lock "$RUNNER_TEMP/crm-preview-release/e4/gateway/index.ts"
+      - name: Store verified offline release package (not deployed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: crm-preview-e3-e4-preparation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/crm-preview-release
+          if-no-files-found: error
+          retention-days: 7
