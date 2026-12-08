@@ -1,7 +1,7 @@
 \ir form-layout.candidate.sql
 DO $test$
 DECLARE rev bigint; actor uuid; role_id text; hidden_role text; pr uuid; ver uuid;
- st uuid:=gen_random_uuid(); fin uuid:=gen_random_uuid(); q uuid; v jsonb; graph jsonb; fields jsonb;
+ st uuid:=gen_random_uuid(); fin uuid:=gen_random_uuid(); q uuid; v jsonb; graph jsonb; fields jsonb; error_detail text;
 BEGIN
  SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
  actor:=private.local_actor('published-access-staff');
@@ -26,7 +26,7 @@ BEGIN
  SET LOCAL ROLE service_role;
  v:=public.local_crm_request_create_field_options('published-access-staff',pr,NULL,NULL);
  IF v->>'blocked'<>'false' OR jsonb_array_length(v->'items')<>2 OR v#>>'{items,0,key}'<>'second' OR v#>>'{items,0,section}'<>'Results' OR v#>>'{items,1,section}'<>'Admission' OR v#>>'{items,1,help_text}'<>'Visible help' OR v#>>'{items,1,required}'<>'true' OR v::text LIKE '%Private%' THEN RAISE EXCEPTION 'Creation layout projection';END IF;
- BEGIN PERFORM public.local_crm_request_create_configured('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Missing required layout field','',ARRAY[]::uuid[],NULL,ver,'{}');RAISE EXCEPTION 'Layout bypassed required field';EXCEPTION WHEN raise_exception THEN IF SQLERRM='Layout bypassed required field' THEN RAISE;END IF;END;
+ BEGIN PERFORM public.local_crm_request_create_configured('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Missing required layout field','',ARRAY[]::uuid[],NULL,ver,'{}');RAISE EXCEPTION 'Layout bypassed required field';EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS error_detail=PG_EXCEPTION_DETAIL;IF error_detail IS DISTINCT FROM 'CRM_REQUIRED_FIELDS' THEN RAISE;END IF;END;
  q:=(public.local_crm_request_create_configured('published-access-staff',gen_random_uuid(),pr,NULL,NULL,'Layout fixture request','',ARRAY[]::uuid[],NULL,ver,'{"first":"hello","second":false}')->>'id')::uuid;
  v:=public.local_crm_request_fields('published-access-staff',q);
  IF jsonb_array_length(v->'items')<>2 OR v#>>'{items,0,key}'<>'first' OR v#>>'{items,0,section}'<>'Details' OR v#>>'{items,1,section}'<>'Results' OR v#>>'{items,1,value}'<>'false' OR v::text LIKE '%Private%' THEN RAISE EXCEPTION 'Detail layout projection';END IF;
