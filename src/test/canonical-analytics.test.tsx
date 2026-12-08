@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import {cleanup,render,screen} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
-import {analyticsPeriodProblem,analyticsMonth,getAnalyticsOverview,getModuleAvailability,setAnalyticsEnabled,type AnalyticsOverview} from "@/lib/api/canonical-analytics";
-import {AnalyticsResults} from "@/routes/_app.canonical-analytics";
+import {analyticsPeriodProblem,analyticsMonth,getAnalyticsOverview,getModuleAvailability,setAnalyticsEnabled,type AnalyticsOverview,type FlowAnalytics} from "@/lib/api/canonical-analytics";
+import {AnalyticsResults,FlowResults} from "@/routes/_app.canonical-analytics";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 vi.mock("@tanstack/react-router",()=>({createFileRoute:()=> (options:unknown)=>options,Link:()=>null}));
@@ -31,4 +31,14 @@ describe("canonical cohort analytics",()=>{
   expect(screen.getByText("Custom stage")).toBeInTheDocument();
   expect(screen.getAllByText("9007199254740993")).toHaveLength(4);
  });
+});
+
+it("separates working and calendar durations and exposes unclassified outcomes",()=>{
+ const mode={terminals:"1",lead_measured:"1",cycle_measured:"0",lead_mean_seconds:"3600",lead_median_seconds:"3600",cycle_mean_seconds:null,cycle_median_seconds:null,process_sla_measured:"1",process_sla_breached:"0"};
+ const data:FlowAnalytics={timezone:"UTC",from:"2026-01-05",until:"2026-01-06",as_of:"2026-01-06T00:00:00Z",transitions:"2",terminal_entries:"2",outcomes:{success:"1",failure:"0",cancelled:"0",other:"0",unclassified:"1"},duration_by_mode:[{...mode,time_mode:"calendar"},{...mode,time_mode:"working"}],excluded_incomplete_requests:"0",stage_visits:[]};
+ render(<FlowResults data={data}/>);
+ expect(screen.getByText("Календарное время")).toBeInTheDocument();
+ expect(screen.getByText("Рабочее время")).toBeInTheDocument();
+ expect(screen.getByText("Не классифицировано")).toBeInTheDocument();
+ expect(screen.getAllByText(/Cycle Time: 0 \/ 1/)).toHaveLength(2);
 });
