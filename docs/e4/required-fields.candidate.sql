@@ -449,6 +449,21 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION private.crm_request_handoff_many(text,uuid,bigint,uuid,boolean,text,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Show only missing fields already visible to this request viewer. Hidden
+-- requirements still block the transition, but no hidden key, label or count
+-- is returned.
+CREATE FUNCTION private.crm_visible_missing_required_fields(p_request uuid,p_keys text[],p_actor uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('key',d.field_key,'label',d.label) ORDER BY d.position),'[]'::jsonb)
+ FROM private.crm_requests q JOIN private.crm_field_definitions d ON d.version_id=q.version_id
+ JOIN private.crm_field_role_access a ON a.version_id=d.version_id AND a.field_key=d.field_key
+ JOIN public.profiles p ON p.role=a.role_slug AND p.id=p_actor
+ WHERE q.id=p_request AND d.field_key=ANY(p_keys)
+ AND NOT EXISTS(SELECT 1 FROM private.crm_request_field_values x WHERE x.request_id=q.id AND x.field_key=d.field_key)
+$f$;
+REVOKE ALL ON FUNCTION private.crm_visible_missing_required_fields(uuid,text[],uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE OR REPLACE FUNCTION public.local_crm_request_detail(p_token text,p_request uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
@@ -472,6 +487,7 @@ BEGIN
  WHERE e.version_id=q.version_id AND e.from_stage_id=q.stage_id AND e.completion_mode<>'none'),'[]'::jsonb) ELSE '[]'::jsonb END,
  'transitions',CASE WHEN v.published_at IS NOT NULL AND NOT s.is_terminal AND private.crm_has_request_permission(p_token,'requests.transition',q.id) THEN
  coalesce((SELECT jsonb_agg(jsonb_build_object('to_stage_id',e.to_stage_id,'name',dest.name,'terminal',dest.is_terminal,'responsible_required',dest.responsible_required,'require_confirmation',e.require_confirmation,'completion',private.crm_completion_status(q.id,e.to_stage_id,v_actor),
+ 'missing_required_fields',private.crm_visible_missing_required_fields(q.id,e.required_field_keys,v_actor),
  'blocked_reason',CASE WHEN e.require_description AND btrim(q.description)='' THEN 'description'
  WHEN e.require_participant AND NOT EXISTS(SELECT 1 FROM private.crm_request_participants x
  JOIN public.profiles ep ON ep.id=x.user_id AND ep.active JOIN public.app_roles er ON er.slug=ep.role AND er.active

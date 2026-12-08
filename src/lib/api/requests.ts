@@ -5,7 +5,7 @@ export type CreateOption={process_id:string;process_name:string;department_id:st
 export type CreatePage={items:CreateOption[];next_offset:number|null};
 export type CompletionStatus={mode:"none"|"one"|"all"|"count";required:number;confirmed:number;responsible_count:number;ready:boolean;my_approved:boolean;can_approve:boolean};
 export type CompletionOption={to_stage_id:string;name:string;completion:CompletionStatus};
-export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;terminal?:boolean;responsible_required?:boolean;completion?:CompletionStatus;blocked_reason:"description"|"participant"|"completion"|"fields"|null};
+export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;terminal?:boolean;responsible_required?:boolean;completion?:CompletionStatus;missing_required_fields?:{key:string;label:string}[];blocked_reason:"description"|"participant"|"completion"|"fields"|null};
 export type RequestDetail=RequestRow&{description:string;priority:string;version_id:string;can_edit_description:boolean;responsible_required?:boolean;stage_responsible_ids?:string[];stage_responsibles?:StageResponsible[];can_assign_responsible?:boolean;can_view_wip_audit?:boolean;can_override_wip?:boolean;completion_options?:CompletionOption[];transitions:TransitionChoice[]};
 export const listRequests=(before:string|null=null)=>gateway<RequestPage>("crm_request_list",{limit:50,before});
 export const listCreationOptions=(offset=0)=>gateway<CreatePage>("crm_request_create_options",{limit:100,offset});

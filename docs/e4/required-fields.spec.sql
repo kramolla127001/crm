@@ -43,14 +43,14 @@ BEGIN
  v:=public.local_crm_request_fields('published-access-staff',q);
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'items') x WHERE x->>'key'='reviewed' AND x->'value'='false'::jsonb) THEN RAISE EXCEPTION 'False not persisted';END IF;
  v:=public.local_crm_board_move_options('published-access-staff',board,q,c1,0);
- IF v#>>'{choices,0,blocked_reason}' IS DISTINCT FROM 'fields' THEN RAISE EXCEPTION 'Board missing field restriction';END IF;
+ IF v#>>'{choices,0,blocked_reason}' IS DISTINCT FROM 'fields' OR v#>>'{choices,0,missing_required_fields,0,key}' IS DISTINCT FROM 'result' THEN RAISE EXCEPTION 'Board missing field restriction';END IF;
  BEGIN PERFORM public.local_crm_board_move('published-access-staff',board,q,c1,c2,0,work,false);RAISE EXCEPTION 'Board bypass';EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS d=PG_EXCEPTION_DETAIL;IF d IS DISTINCT FROM 'CRM_REQUIRED_FIELDS' THEN RAISE;END IF;END;
  BEGIN PERFORM public.local_crm_request_transition_checked_override('published-access-staff',q,0,work,false,'No bypass');RAISE EXCEPTION 'Override bypass';EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS d=PG_EXCEPTION_DETAIL;IF d IS DISTINCT FROM 'CRM_REQUIRED_FIELDS' THEN RAISE;END IF;END;
  BEGIN PERFORM public.local_crm_request_fields_set('published-access-staff',q,0,jsonb_build_object('result',chr(9)||chr(10)));RAISE EXCEPTION 'Whitespace accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  PERFORM public.local_crm_request_fields_set('published-access-staff',q,0,'{"result":"Ready","reference":null}');
  PERFORM public.local_crm_board_move('published-access-staff',board,q,c1,c2,1,work,false);
  v:=public.local_crm_request_detail('published-access-staff',q);
- IF v#>>'{transitions,0,blocked_reason}' IS DISTINCT FROM 'fields' OR v::text LIKE '%Hidden fixture label%' OR v::text LIKE '%"secret"%' THEN RAISE EXCEPTION 'Hidden transition condition disclosure';END IF;
+ IF v#>>'{transitions,0,blocked_reason}' IS DISTINCT FROM 'fields' OR v::text LIKE '%Hidden fixture label%' OR v::text LIKE '%"secret"%' OR v#>'{transitions,0,missing_required_fields}' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Hidden transition condition disclosure';END IF;
  BEGIN PERFORM public.local_crm_request_transition_checked('published-access-staff',q,2,fin,false);RAISE EXCEPTION 'Hidden requirement bypass';EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS d=PG_EXCEPTION_DETAIL;IF d IS DISTINCT FROM 'CRM_REQUIRED_FIELDS' THEN RAISE;END IF;END;
  -- Revoke field edit and ensure creation options do not expose definitions.
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,role_id,'requests.edit_fields',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
