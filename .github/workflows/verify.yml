@@ -54,6 +54,7 @@ jobs:
           test "$ready" = 1
           docker cp docs/e1 "$name:/tmp/e1"
           docker cp docs/e3 "$name:/tmp/e3"
+          docker cp docs/e4 "$name:/tmp/e4"
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres \
             -d crm_e1_isolated_test -f /tmp/e1/permission-core.spec.sql
           # Two independent database sessions contend for one available WIP slot.
@@ -260,6 +261,7 @@ jobs:
           test "$(docker exec "$name" psql "${psql_args[@]}" -Atc "SELECT count(*) FROM private.crm_requests WHERE id='$approval_q' AND revision=2 AND stage_id<>'$approval_target'")" = 1
           rm -f "$a_log" "$b_log"
           echo "Concurrent approval revision and non-automatic transition assertions passed"
+          docker exec "$name" psql "${psql_args[@]}" -f /tmp/e4/typed-fields.spec.sql
       - name: test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
