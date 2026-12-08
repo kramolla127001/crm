@@ -14,7 +14,7 @@ import { useMe } from "@/hooks/use-auth";
 import { LocalApiError } from "@/lib/local-client";
 import {
   cloneProcessGraph, createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishProcessVersion, saveProcessDraft, saveTransitionAccess,
-  fieldProblems,formLayoutProblems,pruneFormLayout,type ProcessGraph, type ProcessSnapshot, type ProcessPage,
+  fieldProblems,fieldConditionProblems,formLayoutProblems,pruneFormLayout,type ProcessGraph, type ProcessSnapshot, type ProcessPage,
 } from "@/lib/api/processes";
 
 export const Route = createFileRoute("/_app/processes")({ component: ProcessesPage });
@@ -133,7 +133,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
           {editor.published ? <Button type="button" disabled={busy||mustReload} onClick={()=>{
             setEditor({...editor,versionId:null,versionNo:null,published:false,graph:cloneProcessGraph(editor.graph),savedGraph:null});setNotice("");setError("");
           }}>Новая версия из копии</Button> : <>
-            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0} onClick={()=>void run(async()=>{
+            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0||editor.graph.transitions.some(e=>fieldConditionProblems(e.field_conditions??[],editor.graph.fields??[]).length>0)} onClick={()=>void run(async()=>{
               const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
                 name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
               setEditor(fromSnapshot(s));setNotice("Черновик сохранён.");
@@ -193,7 +193,7 @@ function Workspace({ ownerId }: { ownerId: string }) {
           await saveWipRule(input);setMustReload(true);setEditor(fromSnapshot(await getProcessVersion(id)));setMustReload(false);setNotice("Правило WIP сохранено.");void versions.refetch();
         },true);}}/>}
       {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} stages={editor.graph.stages} roles={page?.eligible_roles??[]} readOnly={editor.published||busy||mustReload}
-        onChange={fields=>{const removesRequired=editor.graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)));if(removesRequired&&!window.confirm("Удаление поля также удалит его из условий переходов. Продолжить?"))return;setEditor(old=>old?{...old,graph:{...old.graph,fields,...(old.graph.form_layout!==undefined?{form_layout:pruneFormLayout(old.graph.form_layout,fields)}:{}),transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old);}}/>}
+        onChange={fields=>{if(editor.graph.transitions.some(e=>(e.field_conditions??[]).some(c=>!fields.some(f=>f.key===c.field_key)))){setError("Сначала удалите условия переходов, которые ссылаются на это поле.");return;}const removesRequired=editor.graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)));if(removesRequired&&!window.confirm("Удаление поля также удалит его из условий переходов. Продолжить?"))return;setEditor(old=>old?{...old,graph:{...old.graph,fields,...(old.graph.form_layout!==undefined?{form_layout:pruneFormLayout(old.graph.form_layout,fields)}:{}),transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old);}}/>}
       {editor.graph.form_layout!==undefined&&<FormLayoutEditor layout={editor.graph.form_layout} fields={editor.graph.fields??[]} roles={page?.eligible_roles??[]} stages={editor.graph.stages} readOnly={editor.published||busy||mustReload} onChange={form_layout=>setEditor(old=>old?{...old,graph:{...old.graph,form_layout}}:old)}/>}
       <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={page?.eligible_roles??[]}
         readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph}:old)}/>
