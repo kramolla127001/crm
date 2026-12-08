@@ -11,7 +11,7 @@ describe("organization administration",()=>{
   vi.mocked(gateway).mockClear();
   expect(employeeOnboardingEnabled).toBe(false);
   await expect(createEmployeeAccount("fixture","Synthetic fixture","not-a-live-secret","0")).rejects.toThrow("не включено");
-  await expect(setEmployeeActive("fixture",true,"0")).rejects.toThrow("не включено");
+  await expect(setEmployeeActive("fixture",true,"0")).rejects.toThrow("Активация сотрудников не включена в текущий релиз.");
   expect(gateway).not.toHaveBeenCalled();
  });
  it("keeps team and department membership independent",()=>{
