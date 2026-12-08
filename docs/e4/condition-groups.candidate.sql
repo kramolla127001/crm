@@ -120,6 +120,7 @@ BEGIN
   THEN RAISE EXCEPTION 'Invalid completion condition' USING errcode='22023'; END IF;
   IF coalesce(v_e->>'completion_mode','none')='count' AND (v_e->>'completion_count')::integer>100 THEN RAISE EXCEPTION 'Invalid completion condition' USING errcode='22023'; END IF;
   IF v_e ? 'required_field_keys' THEN PERFORM private.crm_normalize_required_field_keys(v_e->'required_field_keys'); END IF;
+  IF v_e ? 'field_condition_groups' AND jsonb_typeof(v_e->'field_condition_groups') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Invalid condition groups' USING errcode='22023'; END IF;
   IF jsonb_array_length(v_e->'allowed_roles')>256 THEN RAISE EXCEPTION 'Too many roles' USING errcode='22023'; END IF;
   FOR v_role IN SELECT value FROM jsonb_array_elements(v_e->'allowed_roles') LOOP
    IF jsonb_typeof(v_role) IS DISTINCT FROM 'string'
