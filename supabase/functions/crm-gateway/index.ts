@@ -447,11 +447,11 @@ Deno.serve(async (req) => {
       if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
-    if (op === "crm_analytics_catalog" || op === "crm_analytics_overview") {
+    if (op === "crm_analytics_catalog" || op === "crm_analytics_overview" || op === "crm_analytics_flow") {
       const validDate=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
-      if(op==="crm_analytics_overview"&&(!validDate(data.from)||!validDate(data.until)||(data.process_id!==null&&!isUuid(data.process_id))))
+      if(op!=="crm_analytics_catalog"&&(!validDate(data.from)||!validDate(data.until)||(data.process_id!==null&&!isUuid(data.process_id))))
         return respond({error:"Некорректный период или процесс."},400);
-      const {data:result,error}=await admin.rpc(op==="crm_analytics_catalog"?"local_crm_analytics_catalog":"local_crm_analytics_overview",
+      const {data:result,error}=await admin.rpc(op==="crm_analytics_catalog"?"local_crm_analytics_catalog":op==="crm_analytics_flow"?"local_crm_analytics_flow":"local_crm_analytics_overview",
         op==="crm_analytics_catalog"?{p_token:token}:{p_token:token,p_from:data.from,p_until:data.until,p_process:data.process_id});
       if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Универсальная аналитика ещё не подключена.",code:"E6_NOT_AVAILABLE"},503);
       if(error?.code==="22023"||error?.code==="22008"||error?.code==="22007")return respond({error:"Уточните период или выберите меньше этапов."},422);
