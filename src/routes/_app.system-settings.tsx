@@ -36,7 +36,7 @@ function Workspace({ownerId}:{ownerId:string}){
   catch(e){setError(e instanceof Error?e.message:"Не удалось обновить настройки.");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
- if(!query.data)return query.isPending?<LoadingState/>:<ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
+ if(query.isError||!query.data)return query.isPending?<LoadingState/>:<ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
  return <div className="space-y-4">
   <PageHeader title="Системные настройки"/>
   <Button asChild variant="outline"><Link to="/settings">К настройкам</Link></Button>
