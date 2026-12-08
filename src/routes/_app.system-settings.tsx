@@ -6,6 +6,7 @@ import {Input} from "@/components/ui/input";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
 import {getAdminSystemSettings,saveSystemSettings,settingsDraft,systemSettingsProblem,NAVIGATION_MODULES,formatSystemTime,type AdminSystemSettings,type SystemSettings,type NavigationModule} from "@/lib/api/system-settings";
+import {getModuleAdmin,setAnalyticsEnabled,type ModuleAdmin} from "@/lib/api/canonical-analytics";
 export const Route=createFileRoute("/_app/system-settings")({component:SystemSettingsPage});
 export function SystemSettingsPage(){
  const me=useMe();
@@ -44,7 +45,45 @@ function Workspace({ownerId}:{ownerId:string}){
   {notice&&<p role="status">{notice}</p>}
   {reload&&<Button disabled={busy} variant="outline" onClick={()=>void refresh()}>Обновить перед повторным сохранением</Button>}
   <SettingsEditor key={query.data.configuration_revision+":"+JSON.stringify(query.data)} snapshot={query.data} disabled={busy||reload||query.isFetching} onSave={s=>void save(s,query.data!.configuration_revision)}/>
+  <ModuleEditor ownerId={ownerId} disabled={busy||reload||query.isFetching} onChanged={()=>void refresh()}/>
  </div>;
+}
+function ModuleEditor({ownerId,disabled,onChanged}:{ownerId:string;disabled:boolean;onChanged:()=>void}){
+ const client=useQueryClient();
+ const key=["crm-module-admin",ownerId];
+ const query=useQuery({queryKey:key,queryFn:getModuleAdmin,retry:false,staleTime:0,refetchOnWindowFocus:false,gcTime:0});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[reload,setReload]=useState(false);
+ const running=useRef(false);
+ async function change(snapshot:ModuleAdmin){
+  if(disabled||running.current||reload)return;
+  running.current=true;setBusy(true);setError("");
+  try{
+   const next=await setAnalyticsEnabled(!snapshot.canonical_analytics,snapshot.configuration_revision);
+   await client.cancelQueries({queryKey:key});client.setQueryData(key,next);
+   await client.invalidateQueries({queryKey:["crm-module-availability",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-analytics-overview",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-admin-audit",ownerId]});
+   onChanged();
+  }catch(e){setError(e instanceof Error?e.message:"Не удалось изменить доступность.");setReload(true);}
+  finally{running.current=false;setBusy(false);}
+ }
+ async function refresh(){
+  if(running.current)return;
+  running.current=true;setBusy(true);setError("");
+  try{const next=await getModuleAdmin();await client.cancelQueries({queryKey:key});client.setQueryData(key,next);setReload(false);}
+  catch(e){setError(e instanceof Error?e.message:"Не удалось обновить настройки.");setReload(true);}
+  finally{running.current=false;setBusy(false);}
+ }
+ return <section className="max-w-3xl space-y-3 rounded-lg border bg-card p-4">
+  <h2 className="font-semibold">Серверная доступность модулей</h2>
+  <p className="text-sm text-muted-foreground">Отключение новой аналитики блокирует её серверные запросы для всех пользователей. Права и данные сохраняются. Прежние модули пока управляются только через видимость меню.</p>
+  {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+  {query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:!query.data?<LoadingState/>:<div className="flex flex-wrap items-center gap-3">
+   <span>Универсальная аналитика: {query.data.canonical_analytics?"включена":"отключена"}</span>
+   <Button variant="outline" type="button" disabled={disabled||busy||reload||query.isFetching} onClick={()=>void change(query.data!)}>{query.data.canonical_analytics?"Отключить":"Включить"}</Button>
+  </div>}
+  {reload&&<Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить доступность</Button>}
+ </section>;
 }
 const labels:Record<NavigationModule,string>={legacy_tasks:"Прежние заявки",catalog:"Каталог товаров",storage:"Хранилище",analytics:"Прежняя аналитика"};
 export function SettingsEditor({snapshot,disabled,onSave}:{snapshot:AdminSystemSettings;disabled:boolean;onSave:(s:SystemSettings)=>void}){
