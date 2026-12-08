@@ -58,7 +58,7 @@ REVOKE ALL ON FUNCTION private.crm_initial_fields_apply(text,uuid,jsonb) FROM PU
 CREATE FUNCTION public.local_crm_request_create_field_options(p_token text,p_process uuid,p_department uuid,p_team uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
-DECLARE actor uuid; v_version uuid; role_id text; can_edit boolean; blocked boolean; items jsonb;
+DECLARE actor uuid; v_version uuid; role_id text; v_can_edit boolean; blocked boolean; items jsonb;
 BEGIN
  actor:=private.local_actor(p_token);
  IF actor IS NULL THEN RAISE EXCEPTION 'Session expired' USING errcode='28000'; END IF;
@@ -66,13 +66,13 @@ BEGIN
  SELECT id INTO v_version FROM private.crm_process_versions WHERE process_id=p_process AND published_at IS NOT NULL ORDER BY version_no DESC LIMIT 1;
  IF v_version IS NULL OR NOT private.crm_validate_process_graph(v_version) THEN RAISE EXCEPTION 'Process not ready' USING errcode='55000'; END IF;
  SELECT role INTO role_id FROM public.profiles WHERE id=actor;
- can_edit:=private.crm_has_prospective_request_permission(p_token,'tasks.view_details',p_process,p_department,p_team)
+ v_can_edit:=private.crm_has_prospective_request_permission(p_token,'tasks.view_details',p_process,p_department,p_team)
  AND private.crm_has_prospective_request_permission(p_token,'requests.edit_fields',p_process,p_department,p_team);
  SELECT EXISTS(SELECT 1 FROM private.crm_field_definitions d WHERE d.version_id=v_version AND d.required_at_create AND
- (NOT can_edit OR NOT EXISTS(SELECT 1 FROM private.crm_field_role_access a WHERE a.version_id=d.version_id AND a.field_key=d.field_key AND a.role_slug=role_id AND a.can_edit))) INTO blocked;
+ (NOT v_can_edit OR NOT EXISTS(SELECT 1 FROM private.crm_field_role_access a WHERE a.version_id=d.version_id AND a.field_key=d.field_key AND a.role_slug=role_id AND a.can_edit))) INTO blocked;
  SELECT coalesce(jsonb_agg(jsonb_build_object('key',d.field_key,'label',d.label,'kind',d.kind,'options',d.options,'required',d.required_at_create,'editable',true,'value',NULL) ORDER BY d.position),'[]'::jsonb) INTO items
  FROM private.crm_field_definitions d JOIN private.crm_field_role_access a ON a.version_id=d.version_id AND a.field_key=d.field_key AND a.role_slug=role_id AND a.can_edit
- WHERE d.version_id=v_version AND can_edit;
+ WHERE d.version_id=v_version AND v_can_edit;
  RETURN jsonb_build_object('version_id',v_version,'blocked',blocked,'items',items);
 END;
 $f$;
