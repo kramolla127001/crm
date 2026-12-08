@@ -2,8 +2,8 @@
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {useState} from "react";
-import {FieldConditionsEditor} from "@/components/processes/field-conditions-editor";
-import type {FieldCondition,FieldDefinition} from "@/lib/api/processes";
+import {FieldConditionsEditor,TransitionConditionGroupsEditor} from "@/components/processes/field-conditions-editor";
+import type {FieldCondition,FieldDefinition,ProcessTransition} from "@/lib/api/processes";
 afterEach(cleanup);
 const fields:FieldDefinition[]=[
  {key:"budget",label:"Бюджет",kind:"decimal",options:[],view_roles:[],edit_roles:[]},
@@ -47,5 +47,22 @@ describe("typed field condition editor",()=>{
   expect(screen.getByLabelText("Значение условия 1")).toBeDisabled();
   expect(screen.queryByRole("button",{name:"Удалить условие"})).not.toBeInTheDocument();
   expect(changed).not.toHaveBeenCalled();
+ });
+});
+
+describe("grouped transition conditions",()=>{
+ it("adds a nonempty alternative without rewriting mandatory conditions",()=>{
+  const changed=vi.fn();
+  const edge:ProcessTransition={from_stage_id:"a",to_stage_id:"b",require_description:false,require_participant:false,require_confirmation:false,allowed_roles:["operator"],field_conditions:[{field_key:"budget",op:"gte",value:"1"}]};
+  function GroupEditor(){
+   const [current,setCurrent]=useState(edge);
+   return <TransitionConditionGroupsEditor fields={fields} edge={current} readOnly={false} onChange={patch=>{setCurrent(old=>({...old,...patch}));changed(patch);}}/>;
+  }
+  render(<GroupEditor/>);
+  fireEvent.click(screen.getByRole("button",{name:"Добавить альтернативную группу"}));
+  expect(changed).toHaveBeenLastCalledWith({field_condition_groups:[[{field_key:"budget",op:"present"}]]});
+  expect(screen.getAllByLabelText("Операция условия 1")[0]).toHaveValue("gte");
+  fireEvent.click(screen.getAllByRole("button",{name:"Удалить условие"})[1]!);
+  expect(screen.getByText("Группа альтернативных условий не может быть пустой.")).toBeInTheDocument();
  });
 });
