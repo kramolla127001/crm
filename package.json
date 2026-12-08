@@ -12,6 +12,9 @@
     "lint:quality": "eslint . --rule 'prettier/prettier: off' --rule 'react-refresh/only-export-components: off' --max-warnings 0",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:canonical": "node scripts/run-test-profile.mjs canonical",
+    "test:legacy": "node scripts/run-test-profile.mjs legacy",
+    "test:inventory": "node scripts/check-test-inventory.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
