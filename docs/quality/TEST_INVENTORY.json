@@ -38,6 +38,11 @@
       "status": "retain"
     },
     {
+      "path": "src/test/analytics-policy.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
       "path": "src/test/app-routing.test.tsx",
       "group": "shared-or-mixed",
       "status": "retain"
@@ -931,6 +936,11 @@
     },
     {
       "path": "docs/e6/analytics-overview.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e6/analytics-policy.spec.sql",
       "group": "staged-canonical",
       "status": "retain"
     }
