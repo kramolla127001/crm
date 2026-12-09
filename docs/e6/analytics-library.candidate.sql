@@ -279,7 +279,30 @@ $f$;
 REVOKE ALL ON FUNCTION public.local_crm_analytics_library_archive(text,uuid,bigint,boolean) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_archive(text,uuid,bigint,boolean) TO service_role;
 
-CREATE FUNCTION public.local_crm_analytics_library_run(p_token text,p_id uuid,p_revision bigint,p_tile text DEFAULT NULL)
+-- Dashboard filters are temporary, never modify a definition or its grants.
+CREATE FUNCTION private.crm_dashboard_filter_config(cfg jsonb,filters jsonb)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=''
+AS $f$
+BEGIN
+ IF filters IS NULL THEN RETURN cfg;END IF;
+ IF jsonb_typeof(filters) IS DISTINCT FROM 'object' OR pg_column_size(filters)>1024 OR (filters-ARRAY['period','from','until','process_id'])<>'{}'::jsonb THEN
+  RAISE EXCEPTION 'Invalid dashboard filters' USING errcode='22023';END IF;
+ IF filters?'period' THEN
+  IF jsonb_typeof(filters->'period') IS DISTINCT FROM 'string' OR filters->>'period' NOT IN ('fixed','current_month','previous_month','last_7_days','last_30_days') THEN RAISE EXCEPTION 'Invalid dashboard period' USING errcode='22023';END IF;
+  IF filters->>'period'='fixed' THEN
+   IF jsonb_typeof(filters->'from') IS DISTINCT FROM 'string' OR jsonb_typeof(filters->'until') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'Invalid dashboard dates' USING errcode='22023';END IF;
+  ELSIF filters?'from' OR filters?'until' THEN RAISE EXCEPTION 'Unexpected dashboard dates' USING errcode='22023';END IF;
+ ELSIF filters?'from' OR filters?'until' THEN RAISE EXCEPTION 'Missing dashboard period' USING errcode='22023';END IF;
+ IF filters?'process_id' THEN
+  IF jsonb_typeof(filters->'process_id') IS DISTINCT FROM 'string' OR filters->>'process_id' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN RAISE EXCEPTION 'Invalid dashboard process' USING errcode='22023';END IF;
+  IF cfg->>'process_id' IS NOT NULL AND cfg->>'process_id'<>filters->>'process_id' THEN RAISE EXCEPTION 'Dashboard process conflicts with tile' USING errcode='22023';END IF;
+ END IF;
+ RETURN cfg||filters;
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.crm_dashboard_filter_config(jsonb,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.local_crm_analytics_library_run(p_token text,p_id uuid,p_revision bigint,p_tile text DEFAULT NULL,p_filters jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
 DECLARE actor uuid:=private.crm_report_actor(p_token); r private.crm_analytics_library%ROWTYPE; cfg jsonb;
@@ -290,8 +313,10 @@ BEGIN
  IF r.kind='report' AND p_tile IS NULL THEN cfg:=r.definition;
  ELSIF r.kind='dashboard' AND p_tile IS NOT NULL THEN SELECT t->'config' INTO cfg FROM jsonb_array_elements(r.definition->'tiles') t WHERE t->>'id'=p_tile;END IF;
  IF cfg IS NULL THEN RAISE EXCEPTION 'Invalid tile' USING errcode='22023';END IF;
+ IF p_filters IS NOT NULL AND r.kind<>'dashboard' THEN RAISE EXCEPTION 'Filters require a dashboard' USING errcode='22023';END IF;
+ cfg:=private.crm_dashboard_filter_config(cfg,p_filters);
  RETURN jsonb_build_object('config',cfg,'result',public.local_crm_report_run(p_token,cfg));
 END;
 $f$;
-REVOKE ALL ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text) TO service_role;
+REVOKE ALL ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb) TO service_role;

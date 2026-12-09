@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from "vitest";
-import {personalAudience,audienceProblem,changeAudienceMode,copyLibraryDefinition,isDashboard,definitionProblem,moveDashboardTile,listAnalyticsLibrary,getAudienceOptions,saveLibraryItem,archiveLibraryItem,runLibraryItem,type DashboardDefinition,type LibraryItem} from "@/lib/api/analytics-library";
+import {dashboardProcessConflict,personalAudience,audienceProblem,changeAudienceMode,copyLibraryDefinition,isDashboard,definitionProblem,moveDashboardTile,listAnalyticsLibrary,getAudienceOptions,saveLibraryItem,archiveLibraryItem,runLibraryItem,type DashboardDefinition,type LibraryItem} from "@/lib/api/analytics-library";
 import {operationScopeLabel} from "@/lib/api/role-admin";
 import type {ReportConfig} from "@/lib/api/analytics-reports";
 import {gateway} from "@/lib/local-client";
@@ -38,6 +38,12 @@ describe("analytics library",()=>{
   await saveLibraryItem("dashboard"," Example ",dashboard,item.audience!,item);
   expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_save",{id:"library",revision:"9007199254740993",kind:"dashboard",name:"Example",definition:dashboard,audience:item.audience});
   await runLibraryItem(item,"a");expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_run",{id:"library",revision:"9007199254740993",tile:"a"});
+  const filters={period:"last_7_days" as const,process_id:"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"};
+  await runLibraryItem(item,"a",filters);expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_run",{id:"library",revision:"9007199254740993",tile:"a",filters});
+  expect(dashboardProcessConflict(cfg,filters)).toBe(false);
+  expect(dashboardProcessConflict({...cfg,process_id:filters.process_id},filters)).toBe(false);
+  expect(dashboardProcessConflict({...cfg,process_id:"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},filters)).toBe(true);
+  expect(cfg.process_id).toBeNull();
   await archiveLibraryItem(item,true);expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_archive",{id:"library",revision:"9007199254740993",archived:true});
  });
  it("distinguishes publication capability from request scope",()=>{

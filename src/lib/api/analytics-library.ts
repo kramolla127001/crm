@@ -1,5 +1,5 @@
 import {gateway} from "../local-client";
-import {reportConfigProblem,reportNameProblem,type ReportConfig,type ReportResult} from "./analytics-reports";
+import {reportConfigProblem,reportNameProblem,type ReportConfig,type ReportPeriod,type ReportResult} from "./analytics-reports";
 export type LibraryKind="report"|"dashboard";
 export type AudienceMode="personal"|"all"|"selected";
 export type AudienceGroup="roles"|"teams"|"departments";
@@ -36,4 +36,6 @@ export const listAnalyticsLibrary=(after:string|null=null)=>gateway<LibraryPage>
 export const getAudienceOptions=(kind:LibraryKind)=>gateway<AudienceOptions>("crm_analytics_audience_options",{kind});
 export const saveLibraryItem=(kind:LibraryKind,name:string,definition:LibraryDefinition,audience:AnalyticsAudience,item:LibraryItem|null)=>gateway<LibraryItem>("crm_analytics_library_save",{id:item?.id??null,revision:item?.revision??null,kind,name:name.trim(),definition,audience});
 export const archiveLibraryItem=(item:LibraryItem,archived:boolean)=>gateway<LibraryItem>("crm_analytics_library_archive",{id:item.id,revision:item.revision,archived});
-export const runLibraryItem=(item:LibraryItem,tile:string|null=null)=>gateway<{config:ReportConfig;result:ReportResult}>("crm_analytics_library_run",{id:item.id,revision:item.revision,tile});
+export type DashboardFilters={period?:ReportPeriod;from?:string;until?:string;process_id?:string};
+export function dashboardProcessConflict(config:ReportConfig,filters:DashboardFilters):boolean{return !!filters.process_id&&config.process_id!==null&&config.process_id!==filters.process_id;}
+export const runLibraryItem=(item:LibraryItem,tile:string|null=null,filters:DashboardFilters={})=>gateway<{config:ReportConfig;result:ReportResult}>("crm_analytics_library_run",{id:item.id,revision:item.revision,tile,...(Object.keys(filters).length?{filters}:{})});

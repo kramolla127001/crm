@@ -456,12 +456,12 @@ Deno.serve(async (req) => {
           (op==="crm_analytics_audience_options"&&!validKind)||
           (op==="crm_analytics_library_save"&&(!validKind||typeof data.name!=="string"||data.name.length>120||!object(data.definition,65536)||!object(data.audience,16384)||!((data.id===null&&data.revision===null)||(isUuid(data.id)&&validRevision(data.revision)))))||
           (op==="crm_analytics_library_archive"&&(!isUuid(data.id)||!validRevision(data.revision)||typeof data.archived!=="boolean"))||
-          (op==="crm_analytics_library_run"&&(!isUuid(data.id)||!validRevision(data.revision)||(data.tile!==null&&(typeof data.tile!=="string"||!/^[A-Za-z0-9_-]{1,64}$/.test(data.tile))))))
+          (op==="crm_analytics_library_run"&&(!isUuid(data.id)||!validRevision(data.revision)||(data.filters!==undefined&&!object(data.filters,1024))||(data.tile!==null&&(typeof data.tile!=="string"||!/^[A-Za-z0-9_-]{1,64}$/.test(data.tile))))))
         return respond({error:"Некорректная конфигурация библиотеки аналитики."},400);
       const rpcName=op==="crm_analytics_library_list"?"local_crm_analytics_library_list":op==="crm_analytics_audience_options"?"local_crm_analytics_audience_options":op==="crm_analytics_library_save"?"local_crm_analytics_library_save":op==="crm_analytics_library_archive"?"local_crm_analytics_library_archive":"local_crm_analytics_library_run";
       const params=op==="crm_analytics_library_list"?{p_token:token,p_after:data.after}:op==="crm_analytics_audience_options"?{p_token:token,p_kind:data.kind}:
        op==="crm_analytics_library_save"?{p_token:token,p_id:data.id,p_revision:data.revision,p_kind:data.kind,p_name:data.name,p_definition:data.definition,p_audience:data.audience}:
-       op==="crm_analytics_library_archive"?{p_token:token,p_id:data.id,p_revision:data.revision,p_archived:data.archived}:{p_token:token,p_id:data.id,p_revision:data.revision,p_tile:data.tile};
+       op==="crm_analytics_library_archive"?{p_token:token,p_id:data.id,p_revision:data.revision,p_archived:data.archived}:{p_token:token,p_id:data.id,p_revision:data.revision,p_tile:data.tile,...(data.filters===undefined?{}:{p_filters:data.filters})};
       const {data:result,error}=await admin.rpc(rpcName,params);
       if(error?.code==="PGRST202"||error?.code==="42883"||error?.code==="55000")return respond({error:"Библиотека аналитики ещё не подключена полностью.",code:"E6_NOT_AVAILABLE"},503);
       if(error?.code==="40001"||error?.code==="23505")return respond({error:"Конфигурация изменилась или название уже используется. Обновите список.",code:"REPORT_CONFLICT"},409);

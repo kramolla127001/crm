@@ -58,6 +58,13 @@ BEGIN
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,publisher_role,'analytics.publish_dashboards',ARRAY['all'],ARRAY[]::uuid[]);rev:=rev+1;
  dash_row:=public.local_crm_analytics_library_save('fixture-token-6',did,0,'dashboard','Personal dashboard',dash,selected_a);
  IF dash_row->>'revision'<>'1' OR public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1')#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Published dashboard';END IF;
+ v:=public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1','{"period":"fixed","from":"2026-01-06","until":"2026-01-07"}');
+ IF v#>>'{result,metrics,created}' IS DISTINCT FROM '0' OR v#>>'{config,from}' IS DISTINCT FROM '2026-01-06' THEN RAISE EXCEPTION 'Dashboard date override';END IF;
+ IF public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1',jsonb_build_object('process_id',pr))#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Matching process filter';END IF;
+ BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1',jsonb_build_object('process_id',outside_pr));RAISE EXCEPTION 'Conflicting process accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1','{"metrics":["open_now"]}');RAISE EXCEPTION 'Metric injection';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',rid,0,NULL,'{"period":"current_month"}');RAISE EXCEPTION 'Report filter accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ IF public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1')#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Temporary filter changed template';END IF;
  BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',did,0,'tile1');RAISE EXCEPTION 'Stale dashboard revision';EXCEPTION WHEN serialization_failure THEN NULL;END;
  BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',did,1,'unknown');RAISE EXCEPTION 'Unknown tile';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,publisher_role,'analytics.publish_reports',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
@@ -75,6 +82,6 @@ BEGIN
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,publisher_role,'analytics.publish_dashboards',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
  RESET ROLE;
  IF (SELECT count(*) FROM private.crm_analytics_publication_events WHERE item_id IN(rid,did))<>6 OR NOT EXISTS(SELECT 1 FROM private.crm_analytics_publication_events WHERE item_id=rid AND action='withdraw') THEN RAISE EXCEPTION 'Atomic metadata publication audit';END IF;
- IF has_table_privilege('service_role','private.crm_analytics_library','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('service_role','private.crm_analytics_publication_events','SELECT,INSERT,UPDATE,DELETE') OR has_function_privilege('authenticated','public.local_crm_analytics_library_run(text,uuid,bigint,text)','EXECUTE') THEN RAISE EXCEPTION 'Library ACL';END IF;
+ IF has_table_privilege('service_role','private.crm_analytics_library','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('service_role','private.crm_analytics_publication_events','SELECT,INSERT,UPDATE,DELETE') OR has_function_privilege('authenticated','public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Library ACL';END IF;
 END $test$;
 SELECT 'E6 separate publication grants, role/team/department audience, independent data scope, revision and publication lifecycle assertions passed' AS result;

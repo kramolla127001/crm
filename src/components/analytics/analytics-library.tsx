@@ -4,8 +4,9 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {LoadingState,ErrorState} from "@/components/common";
 import {ReportResults} from "./report-builder";
-import {defaultReport,listReports,reportNameProblem,reportPeriodLabel,metricLabels,type ReportConfig} from "@/lib/api/analytics-reports";
-import {archiveLibraryItem,audienceGroups,audienceProblem,changeAudienceMode,copyLibraryDefinition,copyReportConfig,definitionProblem,getAudienceOptions,isDashboard,listAnalyticsLibrary,moveDashboardTile,personalAudience,runLibraryItem,saveLibraryItem,type AnalyticsAudience,type AudienceMode,type DashboardTile,type LibraryDefinition,type LibraryItem,type LibraryKind} from "@/lib/api/analytics-library";
+import {defaultReport,listReports,listReportProcesses,reportNameProblem,reportPeriodLabel,reportPeriods,metricLabels,type ReportPeriod,type ReportConfig} from "@/lib/api/analytics-reports";
+import {analyticsMonth,analyticsPeriodProblem} from "@/lib/api/canonical-analytics";
+import {dashboardProcessConflict,type DashboardFilters,archiveLibraryItem,audienceGroups,audienceProblem,changeAudienceMode,copyLibraryDefinition,copyReportConfig,definitionProblem,getAudienceOptions,isDashboard,listAnalyticsLibrary,moveDashboardTile,personalAudience,runLibraryItem,saveLibraryItem,type AnalyticsAudience,type AudienceMode,type DashboardTile,type LibraryDefinition,type LibraryItem,type LibraryKind} from "@/lib/api/analytics-library";
 
 export function AnalyticsLibrary({userId,timezone}:{userId:string;timezone:string}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]),after=cursors.at(-1)??null;
@@ -85,14 +86,37 @@ export function AnalyticsLibrary({userId,timezone}:{userId:string;timezone:strin
    <Button type="button" disabled={locked||!!problem||(audience.mode!=="personal"&&!canPublish)} onClick={()=>void mutate("save")}>{audience.mode==="personal"?"Сохранить личный шаблон":"Сохранить и опубликовать"}</Button>
   </section>}
   {!stale&&selected?.owned&&<Button type="button" variant="outline" disabled={locked||(selected.archived&&selected.shared&&!canPublish)} onClick={()=>void mutate(selected.archived?"restore":"archive")}>{selected.archived?"Восстановить":"Архивировать"}</Button>}
-  {!page.isFetching&&!stale&&selected&&!selected.archived&&<LibraryPreview key={selected.id+":"+selected.revision} item={selected} userId={userId}/>}
+  {!page.isFetching&&!stale&&selected&&!selected.archived&&<LibraryPreview key={selected.id+":"+selected.revision} item={selected} userId={userId} timezone={timezone}/>}
  </div>;
 }
-function LibraryPreview({item,userId}:{item:LibraryItem;userId:string}){
- return <section className="space-y-3"><h2 className="font-semibold">{item.name} · сохранённая версия</h2><p className="text-sm text-muted-foreground">Каждый блок рассчитывается отдельно по вашим правам. Несохранённые изменения не участвуют.</p><div className="grid gap-3 lg:grid-cols-2">{isDashboard(item.definition)?item.definition.tiles.map(t=><div key={t.id} className={t.width==="full"?"lg:col-span-2":""}><LibraryTile item={item} tile={t.id} title={t.title} userId={userId}/></div>):<div className="lg:col-span-2"><LibraryTile item={item} tile={null} title={item.name} userId={userId}/></div>}</div></section>;
+function LibraryPreview({item,userId,timezone}:{item:LibraryItem;userId:string;timezone:string}){
+ const dashboard=isDashboard(item.definition);
+ const [period,setPeriod]=useState<ReportPeriod|"tile">("tile");
+ const [dates,setDates]=useState(()=>analyticsMonth(timezone));
+ const [process,setProcess]=useState("");
+ const [cursors,setCursors]=useState<(string|null)[]>([null]),after=cursors.at(-1)??null;
+ const options=useQuery({queryKey:["crm-report-processes",userId,after],queryFn:()=>listReportProcesses(after),enabled:dashboard,retry:false,staleTime:0,gcTime:0});
+ const [applied,setApplied]=useState<DashboardFilters>({});
+ const problem=period==="fixed"?analyticsPeriodProblem(dates.from,dates.until):null;
+ const processItems=options.isError?[]:options.data?.items??[];
+ const draft:DashboardFilters={...(period==="tile"?{}:period==="fixed"?{period,...dates}:{period}),...(process?{process_id:process}:{})};
+ const dirty=JSON.stringify(draft)!==JSON.stringify(applied);
+ function reset(){setPeriod("tile");setDates(analyticsMonth(timezone));setProcess("");setApplied({});}
+ return <section className="space-y-3"><h2 className="font-semibold">{item.name} · сохранённая версия</h2><p className="text-sm text-muted-foreground">Каждый блок рассчитывается отдельно по вашим правам. Несохранённые изменения шаблона не участвуют.</p>
+ {dashboard&&<div className="space-y-3 rounded-lg border bg-card p-3"><h3 className="font-medium">Общие фильтры дашборда</h3>
+ <p className="text-sm text-muted-foreground">Временный период заменяет период блока; процесс сужает его выборку. Блоки с другим закреплённым процессом не рассчитываются. Шаблон не изменяется.</p>
+ <label className="block text-sm">Общий период<select className="mt-1 block w-full rounded-md border bg-background p-2" value={period} onChange={e=>setPeriod(e.target.value as ReportPeriod|"tile")}><option value="tile">Период каждого блока</option>{Object.entries(reportPeriods).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
+ {period==="fixed"&&<div className="flex flex-wrap gap-3"><label className="text-sm">С даты<Input type="date" value={dates.from} onChange={e=>setDates(d=>({...d,from:e.target.value}))}/></label><label className="text-sm">До даты (не включая)<Input type="date" value={dates.until} onChange={e=>setDates(d=>({...d,until:e.target.value}))}/></label></div>}
+ <label className="block text-sm">Общий бизнес-процесс<select className="mt-1 block w-full rounded-md border bg-background p-2" value={process} disabled={options.isFetching||options.isError} onChange={e=>setProcess(e.target.value)}><option value="">Процесс каждого блока</option>{process&&!processItems.some(p=>p.id===process)&&<option value={process}>Выбранный процесс (вне текущей страницы или области доступа)</option>}{processItems.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+ <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={options.isFetching||cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>Предыдущие процессы</Button><Button type="button" variant="outline" size="sm" disabled={options.isFetching||options.isError||!options.data?.next_after} onClick={()=>{const next=options.data?.next_after;if(next)setCursors(c=>[...c,next]);}}>Следующие процессы</Button></div>
+ {options.isError&&<ErrorState error={options.error} onRetry={()=>options.refetch()}/>}
+ {problem&&<p role="alert">{problem}</p>}
+ <div className="flex gap-2"><Button type="button" disabled={!!problem||!dirty||(!!process&&(options.isError||options.isFetching))} onClick={()=>setApplied(draft)}>Применить фильтры</Button><Button type="button" variant="outline" onClick={reset}>Сбросить фильтры</Button></div>
+ {dirty&&<p role="status">Примените изменения, чтобы рассчитать блоки с новыми фильтрами.</p>}</div>}
+ {!dirty&&<div className="grid gap-3 lg:grid-cols-2" key={JSON.stringify(applied)}>{isDashboard(item.definition)?item.definition.tiles.map(t=><div key={t.id} className={t.width==="full"?"lg:col-span-2":""}>{dashboardProcessConflict(t.config,applied)?<div className="rounded-lg border bg-card p-3"><h3 className="font-medium">{t.title}</h3><p className="text-sm text-muted-foreground">Закреплённый процесс блока не совпадает с общим фильтром.</p></div>:<LibraryTile item={item} tile={t.id} title={t.title} userId={userId} filters={applied}/>}</div>):<div className="lg:col-span-2"><LibraryTile item={item} tile={null} title={item.name} userId={userId} filters={{}}/></div>}</div>}</section>;
 }
-function LibraryTile({item,tile,title,userId}:{item:LibraryItem;tile:string|null;title:string;userId:string}){
+function LibraryTile({item,tile,title,userId,filters}:{item:LibraryItem;tile:string|null;title:string;userId:string;filters:DashboardFilters}){
  const [enabled,setEnabled]=useState(false);
- const result=useQuery({queryKey:["crm-analytics-library-run",userId,item.id,item.revision,tile],queryFn:()=>runLibraryItem(item,tile),enabled,retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:false});
+ const result=useQuery({queryKey:["crm-analytics-library-run",userId,item.id,item.revision,tile,filters],queryFn:()=>runLibraryItem(item,tile,filters),enabled,retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:false});
  return <div className="space-y-3 rounded-lg border bg-card p-3"><h3 className="font-medium">{title}</h3><Button type="button" variant="outline" disabled={result.isFetching} onClick={()=>{if(enabled)void result.refetch();else setEnabled(true);}}>Рассчитать блок</Button>{enabled&&(result.isError?<ErrorState error={result.error} onRetry={()=>result.refetch()}/>:result.isFetching||!result.data?<LoadingState/>:<ReportResults config={result.data.config} data={result.data.result}/>)}</div>;
 }
