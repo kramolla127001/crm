@@ -350,6 +350,13 @@ jobs:
           node scripts/prepare-e3-e6-rehearsal.mjs "$RUNNER_TEMP/crm-e3-e6-rehearsal"
           cd "$RUNNER_TEMP/crm-e3-e6-rehearsal"
           sha256sum -c SHA256SUMS
+      - name: Assemble pinned E3-E6 release candidate (offline)
+        run: |
+          node scripts/prepare-e3-e6-release-candidate.mjs "$RUNNER_TEMP/crm-e3-e6-release"
+          cd "$RUNNER_TEMP/crm-e3-e6-release"
+          sha256sum -c SHA256SUMS
+      - name: Typecheck exact selected E3-E6 Gateway
+        run: deno check --no-config --no-lock "$RUNNER_TEMP/crm-e3-e6-release/frontend/supabase/functions/crm-gateway/index.ts"
       - name: Typecheck exact selective E3 and E4 Gateway bundles
         run: |
           deno check --no-config --no-lock "$RUNNER_TEMP/crm-preview-release/e3/gateway/index.ts"

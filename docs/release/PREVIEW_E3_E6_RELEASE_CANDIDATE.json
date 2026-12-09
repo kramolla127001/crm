@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "purpose": "offline candidate only; not release approval or deployment",
+  "deployment_authorized": false,
+  "source": "6bc2e73a91179d61babb5a21cb379a0bb71d3908",
+  "target": {
+    "project_ref": "viyntuqohngjqdtdlnhg",
+    "branch": "preview",
+    "baseline_commit": "b97fd3fc01aedddc432de13987d82bf861fa0b05",
+    "migration_count": 28,
+    "last_migration": "20261207111909",
+    "gateway_version": 19,
+    "gateway_bundle_sha256": "38f9b0936eae19d68367c7522eb0b5d3d681eacd987ac1e492cf09f86a272767",
+    "verify_jwt": false
+  },
+  "source_pins": [
+    {
+      "path": "docs/release/PREVIEW_E3_E4_MANIFEST.json",
+      "blob": "045f81058af3185a6737532de2851c9180ea92c8"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E6_REHEARSAL.json",
+      "blob": "a19414091d8c8baa7e72588901582dc66da6d4c3"
+    },
+    {
+      "path": "scripts/prepare-e3-e6-rehearsal.mjs",
+      "blob": "5b9b884cc7ac261e86730c4e6ef688a9f572b2d7"
+    },
+    {
+      "path": "scripts/prepare-preview-release.mjs",
+      "blob": "b38ad10d439da089b7a76e071db2e780f7fb9920"
+    }
+  ],
+  "gateway": {
+    "source_blobs": {
+      "index.ts": "4bc5f67296a58ab11eca9893845b426b4f3a229a",
+      "image-processing.ts": "bf1c5a83a5025575833462f2510f0af93d5dd159",
+      "image-validation.ts": "0d6b635819721232f31b65e326410999885d8b39",
+      "login-security.ts": "70575d25b8cfc1d577646d10c7f83a25224b5724",
+      "uuid-validation.ts": "f7b834683ade5e21972c86b617883a183bc5e669",
+      "stylist-library.ts": "7dd5368c2ce30c8305ad7caa30c2df3cdff8e6ac",
+      "stylist-library-category.ts": "32011a582fbec0522b096d98caa4a4afd2c21710",
+      "stylist-library-paths.ts": "a2ec3c3d58167e8bbe275d4229db0feac0fe8adc",
+      "asset-storage-location.ts": "8e96e92a45f75b1e9a38f894ea27f75a74e22791",
+      "http.ts": "ec2f53ddfb51e9782949f7cc7bb3de4034092136",
+      "rpc-errors.ts": "4dfb66576bf67d2645df09892aec0cfa8bf2f6a0",
+      "wip-routes.ts": "e19c97345867ef3e356588669e0dd22a60898150",
+      "analytics-routes.ts": "defacc8e98df718101530fce2b71f42738498811"
+    },
+    "e4_selected_index_blob": "e8c04db733d084f743c607ed4c00880ef3b84783",
+    "e4_source": "726b4e41dc7d565aecd9f0bd42632980ccb88885",
+    "config_blob": "7203b28dcd9925af0a084355ec23b6cbe988d2b9",
+    "wip_routes": 19,
+    "analytics_routes": 15,
+    "e5_routes": 7,
+    "excluded": [
+      "crm_employee_create",
+      "crm_employee_active_set"
+    ]
+  },
+  "frontend": {
+    "archive_paths": [
+      "package.json",
+      "bun.lock",
+      "bunfig.toml",
+      "components.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "vitest.config.ts",
+      "eslint.config.js",
+      "vercel.json",
+      "public",
+      "src"
+    ],
+    "guard_files": [
+      {
+        "path": "src/lib/api/organization.ts",
+        "blob": "6dca9222a57c9fd892b0cef1c477ad0b907f68d6"
+      },
+      {
+        "path": "src/routes/_app.organization.tsx",
+        "blob": "e407c794aa4ab7f863b94d2d1fe1fcc3c6c80681"
+      },
+      {
+        "path": "src/test/organization-admin.test.ts",
+        "blob": "f3a6af0d252098506ea2f9e17bb656d64ca3083c"
+      }
+    ]
+  },
+  "evidence": {
+    "ci_run": 48318809299,
+    "ci_conclusion": "failure",
+    "accepted": false,
+    "full_browser_verified": false
+  }
+}
