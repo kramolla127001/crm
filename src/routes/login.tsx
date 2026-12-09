@@ -28,7 +28,7 @@ function LoginPage() {
   const [notice,setNotice] = useState<LoginNotice | null>(null);
 
   useEffect(() => {
-    if (ready && session) void navigate({ to: "/tasks" });
+    if (ready && session) void navigate({ to: "/requests" });
   }, [ready, session, navigate]);
 
   const submit = async (event: FormEvent) => {
@@ -37,7 +37,7 @@ function LoginPage() {
     setNotice(null);
     try {
       await signInLocal(login,password);
-      await navigate({ to: "/tasks" });
+      await navigate({ to: "/requests" });
     } catch (cause) {
       setNotice(loginNotice(cause instanceof LocalApiError ? {
         message:cause.message,
