@@ -1,5 +1,6 @@
 import {TransitionConditionGroupsEditor} from "@/components/processes/field-conditions-editor";
 import { useState } from "react";
+import { BoardGraphCanvas } from "@/components/boards/board-graph-canvas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,9 +41,10 @@ export function ProcessGraphEditor({ graph, onChange, roles, readOnly }: Props) 
     onChange({ ...graph, stages: next });
   }
   return <div className="space-y-5">
+    <BoardGraphCanvas graph={graph} onChange={onChange} readOnly={readOnly}/>
     <section className="space-y-3 rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Этапы процесса ({graph.stages.length}/32)</h2>
+        <h2 className="font-semibold">Колонки доски ({graph.stages.length}/32)</h2>
         {!readOnly && <Button type="button" variant="outline" disabled={graph.stages.length >= 32} onClick={() =>
           onChange({ ...graph, stages: [...graph.stages, { id: crypto.randomUUID(), name: "Новый этап", is_initial: !graph.stages.length, is_terminal: false, responsible_required: false }] })
         }>Добавить этап</Button>}
