@@ -2,7 +2,7 @@
 import {cleanup,render,screen} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {ReportResults} from "@/components/analytics/report-builder";
-import {defaultReport,reportConfigProblem,reportNameProblem,reportPeriodLabel,moveReportMetric,switchReportMode,saveReport,archiveReport,listReportProcesses,runReport,type ReportConfig,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
+import {drilldownBucket,runDrilldown,defaultReport,reportConfigProblem,reportNameProblem,reportPeriodLabel,moveReportMetric,switchReportMode,saveReport,archiveReport,listReportProcesses,runReport,type ReportConfig,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 vi.mock("@/components/common",()=>({ErrorState:()=>null,LoadingState:()=>null}));
@@ -46,6 +46,12 @@ describe("personal analytics reports",()=>{
   const relative={...cfg,period:"last_30_days"} as const;
   await runReport(relative);
   expect(gateway).toHaveBeenLastCalledWith("crm_report_run",{config:relative});
+  await runDrilldown(relative,{from:"2026-02-01",until:"2026-03-01",timezone:"UTC"},"created",{});
+  expect(gateway).toHaveBeenLastCalledWith("crm_report_drilldown",{config:{...relative,period:"fixed",from:"2026-02-01",until:"2026-03-01"},timezone:"UTC",metric:"created",bucket:{},after:null});
+  expect(drilldownBucket("created_by_day","count",{day:"2026-01-01"})).toEqual({day:"2026-01-01"});
+  expect(drilldownBucket("by_team","terminal_now",{group_id:null})).toEqual({group_id:null,state:"terminal_now"});
+  expect(drilldownBucket("by_team","group_name",{group_id:null})).toBeNull();
+  expect(drilldownBucket("process_sla","breached")).toBeNull();
  });
  it("renders selected metrics in requested order without coercing exact counts",()=>{
   const config={...cfg,metrics:["created_by_day","created"] as ReportConfig["metrics"]};

@@ -40,3 +40,14 @@ export const saveReport=(name:string,config:ReportConfig,report:SavedReport|null
 export const archiveReport=(report:SavedReport,archived:boolean)=>gateway<SavedReport>("crm_report_archive_set",{report_id:report.id,revision:report.revision,archived});
 export const listReportProcesses=(after:string|null=null)=>gateway<{items:ProcessOption[];next_after:string|null}>("crm_report_processes",{after});
 export const runReport=(config:ReportConfig)=>gateway<ReportResult>("crm_report_run",{config});
+
+export type DrilldownBucket=Record<string,string|null>;
+export type DrilldownPage={items:{id:string;number:string;created_at:string}[];next_after:string|null;as_of:string};
+export function drilldownBucket(metric:ReportMetric,column:string,row?:Record<string,string|number|boolean|null>):DrilldownBucket|null{
+ if(!row)return (["created","open_now","terminal_now"] as string[]).includes(metric)?{}:null;
+ if(metric==="created_by_day"&&column==="count"&&typeof row.day==="string")return {day:row.day};
+ if(metric==="stage_distribution"&&column==="count"&&typeof row.process_id==="string"&&typeof row.version_id==="string"&&typeof row.stage_id==="string")return {process_id:row.process_id,version_id:row.version_id,stage_id:row.stage_id};
+ if((["by_process","by_department","by_team"] as string[]).includes(metric)&&(["created","open_now","terminal_now"] as string[]).includes(column)&&(row.group_id===null||typeof row.group_id==="string"))return {group_id:row.group_id,state:column};
+ return null;
+}
+export const runDrilldown=(config:ReportConfig,result:Pick<ReportResult,"from"|"until"|"timezone">,metric:ReportMetric,bucket:DrilldownBucket,after:string|null=null)=>gateway<DrilldownPage>("crm_report_drilldown",{config:{...config,from:result.from,until:result.until,period:"fixed"},timezone:result.timezone,metric,bucket,after});

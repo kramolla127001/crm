@@ -273,3 +273,58 @@ END;
 $f$;
 REVOKE ALL ON FUNCTION public.local_crm_report_run(text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.local_crm_report_run(text,jsonb) TO service_role;
+
+-- Live cohort drill-down: explicit reporting permission AND card visibility.
+-- Only a fixed minimal identity projection; no dynamic fields, history, titles or descriptions.
+CREATE FUNCTION public.local_crm_report_drilldown(p_token text,p_config jsonb,p_zone text,p_metric text,p_bucket jsonb,p_after uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE actor uuid:=private.crm_report_actor(p_token); zone text; period tstzrange; a date; b date; pr uuid;
+ day_filter date; group_id uuid; version_filter uuid; stage_filter uuid; process_filter uuid; state_filter text; result jsonb;
+BEGIN
+ PERFORM private.crm_validate_report_config(p_config);
+ IF p_config->>'mode'<>'cohort' OR coalesce(p_config->>'period','fixed')<>'fixed'
+ OR p_metric IS NULL OR NOT (p_config->'metrics'?p_metric) OR jsonb_typeof(p_bucket) IS DISTINCT FROM 'object' OR pg_column_size(p_bucket)>1024 THEN
+  RAISE EXCEPTION 'Invalid drilldown' USING errcode='22023';END IF;
+ SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
+ IF p_zone IS DISTINCT FROM zone THEN RAISE EXCEPTION 'Reporting timezone changed' USING errcode='40001';END IF;
+ a:=(p_config->>'from')::date;b:=(p_config->>'until')::date;pr:=(p_config->>'process_id')::uuid;
+ period:=private.crm_analytics_period(a,b,zone);
+ IF p_metric IN ('created','open_now','terminal_now') THEN
+  IF p_bucket<>'{}'::jsonb THEN RAISE EXCEPTION 'Invalid total bucket' USING errcode='22023';END IF;
+  state_filter:=p_metric;
+ ELSIF p_metric='created_by_day' THEN
+  IF (p_bucket-'day')<>'{}'::jsonb OR jsonb_typeof(p_bucket->'day') IS DISTINCT FROM 'string' OR p_bucket->>'day' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RAISE EXCEPTION 'Invalid day bucket' USING errcode='22023';END IF;
+  day_filter:=(p_bucket->>'day')::date;
+  IF day_filter<a OR day_filter>=b THEN RAISE EXCEPTION 'Day outside period' USING errcode='22023';END IF;
+  period:=private.crm_analytics_period(day_filter,day_filter+1,zone);
+ ELSIF p_metric='stage_distribution' THEN
+  IF NOT(p_bucket?&ARRAY['process_id','version_id','stage_id']) OR (p_bucket-ARRAY['process_id','version_id','stage_id'])<>'{}'::jsonb
+  OR EXISTS(SELECT 1 FROM jsonb_each(p_bucket) x WHERE jsonb_typeof(x.value)<>'string' OR x.value#>>'{}' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') THEN RAISE EXCEPTION 'Invalid stage bucket' USING errcode='22023';END IF;
+  process_filter:=(p_bucket->>'process_id')::uuid;version_filter:=(p_bucket->>'version_id')::uuid;stage_filter:=(p_bucket->>'stage_id')::uuid;
+ ELSIF p_metric IN ('by_process','by_department','by_team') THEN
+  IF NOT(p_bucket?&ARRAY['group_id','state']) OR (p_bucket-ARRAY['group_id','state'])<>'{}'::jsonb
+  OR jsonb_typeof(p_bucket->'state') IS DISTINCT FROM 'string' OR p_bucket->>'state' NOT IN ('created','open_now','terminal_now')
+  OR (p_bucket->'group_id'<>'null'::jsonb AND (jsonb_typeof(p_bucket->'group_id') IS DISTINCT FROM 'string' OR p_bucket->>'group_id' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) THEN RAISE EXCEPTION 'Invalid dimension bucket' USING errcode='22023';END IF;
+  group_id:=(p_bucket->>'group_id')::uuid;state_filter:=p_bucket->>'state';
+ ELSE RAISE EXCEPTION 'Unsupported drilldown metric' USING errcode='22023';END IF;
+ WITH page AS MATERIALIZED (
+  SELECT q.id,q.number,q.created_at FROM private.crm_requests q JOIN private.crm_process_stages s ON s.id=q.stage_id AND s.version_id=q.version_id
+  WHERE q.created_at>=lower(period) AND q.created_at<upper(period) AND (pr IS NULL OR q.process_id=pr)
+   AND (p_after IS NULL OR q.id>p_after)
+   AND (state_filter IS NULL OR state_filter='created' OR (state_filter='open_now' AND NOT s.is_terminal) OR (state_filter='terminal_now' AND s.is_terminal))
+   AND (p_metric<>'stage_distribution' OR (q.process_id=process_filter AND q.version_id=version_filter AND q.stage_id=stage_filter))
+   AND (p_metric<>'by_process' OR q.process_id IS NOT DISTINCT FROM group_id)
+   AND (p_metric<>'by_department' OR q.department_id IS NOT DISTINCT FROM group_id)
+   AND (p_metric<>'by_team' OR q.team_id IS NOT DISTINCT FROM group_id)
+   AND private.crm_has_request_permission_for_user(actor,'analytics.canonical_view',q.id)
+   AND private.crm_has_request_permission_for_user(actor,'tasks.view_details',q.id)
+  ORDER BY q.id LIMIT 51
+ ), items AS (SELECT * FROM page ORDER BY id LIMIT 50)
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object('id',id,'number',number::text,'created_at',created_at) ORDER BY id),'[]'::jsonb),
+  'next_after',CASE WHEN (SELECT count(*) FROM page)>50 THEN (SELECT id FROM items ORDER BY id DESC LIMIT 1) ELSE NULL END,'as_of',statement_timestamp()) INTO result FROM items;
+ RETURN result;
+END;
+$f$;
+REVOKE ALL ON FUNCTION public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,uuid) TO service_role;

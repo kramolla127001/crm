@@ -469,19 +469,20 @@ Deno.serve(async (req) => {
       return error?safeRpcResponse(error):respond({data:result});
     }
     // E6 personal report definitions; fixed RPC mapping, server owns actor/scope.
-    if (op === "crm_reports_list" || op === "crm_report_save" || op === "crm_report_archive_set" || op === "crm_report_processes" || op === "crm_report_run") {
+    if (op === "crm_reports_list" || op === "crm_report_save" || op === "crm_report_archive_set" || op === "crm_report_processes" || op === "crm_report_run" || op === "crm_report_drilldown") {
       const revision=data.revision;
       const validRevision=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
       const validConfig=!!data.config&&typeof data.config==="object"&&!Array.isArray(data.config)&&JSON.stringify(data.config).length<=8192;
       if ((op==="crm_report_run"&&!validConfig)||
+          (op==="crm_report_drilldown"&&(!validConfig||typeof data.timezone!=="string"||data.timezone.length>128||typeof data.metric!=="string"||data.metric.length>64||!data.bucket||typeof data.bucket!=="object"||Array.isArray(data.bucket)||JSON.stringify(data.bucket).length>1024||(data.after!==null&&!isUuid(data.after))))||
           (op==="crm_report_save"&&(!validConfig||typeof data.name!=="string"||data.name.length>120||!((data.report_id===null&&revision===null)||(isUuid(data.report_id)&&validRevision(revision)))))||
           (op==="crm_report_archive_set"&&(!isUuid(data.report_id)||!validRevision(revision)||typeof data.archived!=="boolean"))||
           (op==="crm_report_processes"&&data.after!==null&&!isUuid(data.after)))
         return respond({error:"Некорректная конфигурация отчёта."},400);
-      const rpcName=op==="crm_reports_list"?"local_crm_reports_list":op==="crm_report_save"?"local_crm_report_save":op==="crm_report_archive_set"?"local_crm_report_archive_set":op==="crm_report_processes"?"local_crm_report_processes":"local_crm_report_run";
+      const rpcName=op==="crm_reports_list"?"local_crm_reports_list":op==="crm_report_save"?"local_crm_report_save":op==="crm_report_archive_set"?"local_crm_report_archive_set":op==="crm_report_processes"?"local_crm_report_processes":op==="crm_report_drilldown"?"local_crm_report_drilldown":"local_crm_report_run";
       const params=op==="crm_report_save"?{p_token:token,p_report:data.report_id,p_revision:revision,p_name:data.name,p_config:data.config}:
         op==="crm_report_archive_set"?{p_token:token,p_report:data.report_id,p_revision:revision,p_archived:data.archived}:
-        op==="crm_report_processes"?{p_token:token,p_after:data.after}:op==="crm_report_run"?{p_token:token,p_config:data.config}:{p_token:token};
+        op==="crm_report_processes"?{p_token:token,p_after:data.after}:op==="crm_report_run"?{p_token:token,p_config:data.config}:op==="crm_report_drilldown"?{p_token:token,p_config:data.config,p_zone:data.timezone,p_metric:data.metric,p_bucket:data.bucket,p_after:data.after}:{p_token:token};
       const {data:result,error}=await admin.rpc(rpcName,params);
       if(error?.code==="PGRST202"||error?.code==="42883"||error?.code==="55000")return respond({error:"Конструктор отчётов ещё не подключён полностью.",code:"E6_NOT_AVAILABLE"},503);
       if(error?.code==="40001"||error?.code==="23505")return respond({error:"Отчёт изменился или название уже используется. Обновите список.",code:"REPORT_CONFLICT"},409);

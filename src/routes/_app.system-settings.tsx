@@ -67,6 +67,7 @@ function ModuleEditor({ownerId,disabled,onChanged}:{ownerId:string;disabled:bool
    await client.invalidateQueries({queryKey:["crm-personal-reports",ownerId]});
    await client.invalidateQueries({queryKey:["crm-report-processes",ownerId]});
    await client.invalidateQueries({queryKey:["crm-report-run",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-report-drilldown",ownerId]});
    await client.invalidateQueries({queryKey:["crm-analytics-library",ownerId]});
    await client.invalidateQueries({queryKey:["crm-analytics-audience",ownerId]});
    await client.invalidateQueries({queryKey:["crm-analytics-library-run",ownerId]});
