@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "purpose": "offline rehearsal only; not release approval or deployment",
+  "baseline": {
+    "branch": "preview",
+    "migration_count": 28,
+    "last_migration": "20261207111909",
+    "project_ref": "viyntuqohngjqdtdlnhg",
+    "postgres_version": "17.12"
+  },
+  "phases": [
+    {
+      "phase": "e3",
+      "source": "80ecd4f45e520e77e4893e6e1cf39ebaccf17129",
+      "sql": [
+        {
+          "path": "docs/e3/workflow-wip.candidate.sql",
+          "blob": "745a957f47aa99a0bb97784b278a7bdd6402f927"
+        },
+        {
+          "path": "docs/e3/workflow-wip-integration.candidate.sql",
+          "blob": "f2d17e090c6a241df91ba77d1bcdeda80e5d5d18"
+        },
+        {
+          "path": "docs/e3/board-wip-warning.candidate.sql",
+          "blob": "0d2ef3752358c636135be919c0b094d2c65ed1f4"
+        },
+        {
+          "path": "docs/e3/stage-responsibility.candidate.sql",
+          "blob": "1b8507470c320563f6a53b91618648b817fbea96"
+        },
+        {
+          "path": "docs/e3/wip-audit.candidate.sql",
+          "blob": "37720187b3612b7fcd2a46445cbe7e3e5772c74a"
+        },
+        {
+          "path": "docs/e3/multi-responsibility.candidate.sql",
+          "blob": "f7f8c5bfcdc1c9a0f539ea9ab194451537526f4f"
+        },
+        {
+          "path": "docs/e3/transition-completion.candidate.sql",
+          "blob": "dc8fd63bed04c7b8c8efb04779ef55660b5ec246"
+        }
+      ]
+    },
+    {
+      "phase": "e4",
+      "source": "726b4e41dc7d565aecd9f0bd42632980ccb88885",
+      "sql": [
+        {
+          "path": "docs/e4/typed-fields.candidate.sql",
+          "blob": "6aa21b40d40e54b2aa50b35c6580e2b66c404f10"
+        },
+        {
+          "path": "docs/e4/required-fields.candidate.sql",
+          "blob": "d1e64bf1dba01b83c152812bd7be3ce0346f7549"
+        },
+        {
+          "path": "docs/e4/stage-field-access.candidate.sql",
+          "blob": "760ab846aeab876851e01593051c85ba3c5d284f"
+        },
+        {
+          "path": "docs/e4/form-layout.candidate.sql",
+          "blob": "956f7699f1742048e53178cf082c476c6f6b42c2"
+        },
+        {
+          "path": "docs/e4/form-tabs.candidate.sql",
+          "blob": "ae5c58368a667019a9a02b53524ec1872a4dda32"
+        },
+        {
+          "path": "docs/e4/field-conditions.candidate.sql",
+          "blob": "dd0700bf0e4a09a6bfd8d1065878de7cd6d54597"
+        },
+        {
+          "path": "docs/e4/condition-groups.candidate.sql",
+          "blob": "241c4f6aa2dc28873dcdea233d5498da9ec07ae0"
+        }
+      ]
+    },
+    {
+      "phase": "e5",
+      "source": "5a9c46c1db477ab66c62b1f17844700788c83691",
+      "sql": [
+        {
+          "path": "docs/e5/admin-audit.candidate.sql",
+          "blob": "61ec76e40644bceef9440d1124cd4e926d8f8c0f"
+        },
+        {
+          "path": "docs/e5/system-settings.candidate.sql",
+          "blob": "7a7f953eb1fcd3d1f3e4f5c6f0a1144ad11f239c"
+        },
+        {
+          "path": "docs/e5/module-availability.candidate.sql",
+          "blob": "6cd9f874b6cd85b25329e636cafbe3dc32c53463"
+        }
+      ]
+    },
+    {
+      "phase": "e6",
+      "source": "5a9c46c1db477ab66c62b1f17844700788c83691",
+      "sql": [
+        {
+          "path": "docs/e6/analytics-overview.candidate.sql",
+          "blob": "6516c89febf42581be1c1942c83451c5aa9c7300"
+        },
+        {
+          "path": "docs/e6/analytics-flow.candidate.sql",
+          "blob": "ec473d92abe0789d2d469062502d42499c04397e"
+        },
+        {
+          "path": "docs/e6/independent-analytics.candidate.sql",
+          "blob": "155e39414e7917f13ec0273e03d99414d5c11e39"
+        },
+        {
+          "path": "docs/e6/analytics-policy.candidate.sql",
+          "blob": "19449024f98e89b884a1e05ae81bf9d21db89285"
+        },
+        {
+          "path": "docs/e6/analytics-policy-flow.candidate.sql",
+          "blob": "86a6d72ffce4bdca0b1b040c3112089206d5cd49"
+        },
+        {
+          "path": "docs/e6/report-builder.candidate.sql",
+          "blob": "28edf87fbdb3cbd2ffe5d6b55310b9e0a965c1e0"
+        },
+        {
+          "path": "docs/e6/analytics-library.candidate.sql",
+          "blob": "b0949aee078416d366aca4eddaca902d41d3b7d7"
+        }
+      ]
+    }
+  ]
+}

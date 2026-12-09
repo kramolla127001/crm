@@ -335,6 +335,11 @@ jobs:
           node scripts/prepare-preview-release.mjs "$RUNNER_TEMP/crm-preview-release"
           cd "$RUNNER_TEMP/crm-preview-release"
           sha256sum -c SHA256SUMS
+      - name: Verify combined E3-E6 SQL rehearsal package (offline, no execution)
+        run: |
+          node scripts/prepare-e3-e6-rehearsal.mjs "$RUNNER_TEMP/crm-e3-e6-rehearsal"
+          cd "$RUNNER_TEMP/crm-e3-e6-rehearsal"
+          sha256sum -c SHA256SUMS
       - name: Typecheck exact selective E3 and E4 Gateway bundles
         run: |
           deno check --no-config --no-lock "$RUNNER_TEMP/crm-preview-release/e3/gateway/index.ts"
