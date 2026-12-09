@@ -975,6 +975,11 @@
       "path": "scripts/compare-preview-baseline.test.mjs",
       "group": "release-tooling",
       "status": "retain"
+    },
+    {
+      "path": "docs/e6/analytics-gateway.deno.test.ts",
+      "group": "canonical-gateway",
+      "status": "retain"
     }
   ]
 }

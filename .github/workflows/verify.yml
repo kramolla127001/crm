@@ -324,6 +324,10 @@ jobs:
         run: deno check --no-config supabase/functions/crm-gateway/wip-routes.ts docs/e3/wip-gateway.deno.test.ts
       - name: WIP Gateway isolated HTTP response contracts
         run: deno test --no-config docs/e3/wip-gateway.deno.test.ts
+      - name: Analytics Gateway isolated HTTP contracts
+        run: |
+          deno check --no-config supabase/functions/crm-gateway/analytics-routes.ts docs/e6/analytics-gateway.deno.test.ts
+          deno test --no-config docs/e6/analytics-gateway.deno.test.ts
       - name: Full Gateway source Deno check (including existing dependencies)
         # Typecheck only; never execute the deployed entry point or supply secrets.
         run: deno check --no-config --no-lock supabase/functions/crm-gateway/index.ts
