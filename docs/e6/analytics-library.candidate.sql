@@ -139,10 +139,10 @@ BEGIN
   total:=total+jsonb_array_length(a->k);
   IF (SELECT count(DISTINCT value) FROM jsonb_array_elements(a->k))<>jsonb_array_length(a->k) THEN RAISE EXCEPTION 'Duplicate audience member' USING errcode='22023';END IF;
   FOR v IN SELECT value FROM jsonb_array_elements(a->k) LOOP
-   IF jsonb_typeof(v) IS DISTINCT FROM 'string' OR NOT CASE k
+   IF jsonb_typeof(v) IS DISTINCT FROM 'string' OR NOT (CASE k
     WHEN 'roles' THEN EXISTS(SELECT 1 FROM public.app_roles r WHERE r.slug=v#>>'{}' AND r.active AND NOT r.is_system)
     WHEN 'teams' THEN EXISTS(SELECT 1 FROM private.e1_teams t JOIN private.e1_departments d ON d.id=t.department_id AND d.active WHERE t.id::text=v#>>'{}' AND t.active)
-    ELSE EXISTS(SELECT 1 FROM private.e1_departments d WHERE d.id::text=v#>>'{}' AND d.active) END
+    ELSE EXISTS(SELECT 1 FROM private.e1_departments d WHERE d.id::text=v#>>'{}' AND d.active) END)
    THEN RAISE EXCEPTION 'Invalid audience member' USING errcode='22023';END IF;
   END LOOP;
  END LOOP;
