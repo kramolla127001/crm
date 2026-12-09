@@ -287,11 +287,20 @@ BEGIN
  ELSIF p_metric='outcomes' THEN
   IF (p_bucket-'outcome')<>'{}'::jsonb OR jsonb_typeof(p_bucket->'outcome') IS DISTINCT FROM 'string' OR p_bucket->>'outcome' NOT IN ('success','failure','cancelled','other','unclassified') THEN RAISE EXCEPTION 'Invalid outcome bucket' USING errcode='22023';END IF;
   outcome_filter:=p_bucket->>'outcome';
- ELSIF p_metric='stage_visits' THEN
+ ELSIF p_metric IN ('process_sla','duration_by_mode') THEN
+  IF NOT(p_bucket?&ARRAY['time_mode','count']) OR (p_bucket-ARRAY['time_mode','count'])<>'{}'::jsonb
+  OR jsonb_typeof(p_bucket->'time_mode') IS DISTINCT FROM 'string' OR p_bucket->>'time_mode' NOT IN ('calendar','working')
+  OR jsonb_typeof(p_bucket->'count') IS DISTINCT FROM 'string'
+  OR (p_metric='process_sla' AND p_bucket->>'count' NOT IN ('measured','breached'))
+  OR (p_metric='duration_by_mode' AND p_bucket->>'count' NOT IN ('terminals','lead_measured','cycle_measured')) THEN RAISE EXCEPTION 'Invalid completion bucket' USING errcode='22023';END IF;
+  mode_filter:=p_bucket->>'time_mode';count_filter:=p_bucket->>'count';
+ ELSIF p_metric IN ('stage_visits','stage_sla') THEN
   IF NOT(p_bucket?&ARRAY['process_id','version_id','stage_id','time_mode','count']) OR (p_bucket-ARRAY['process_id','version_id','stage_id','time_mode','count'])<>'{}'::jsonb
   OR EXISTS(SELECT 1 FROM jsonb_each(p_bucket) x WHERE x.key IN ('process_id','version_id','stage_id') AND (jsonb_typeof(x.value)<>'string' OR x.value#>>'{}' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
   OR jsonb_typeof(p_bucket->'time_mode') IS DISTINCT FROM 'string' OR p_bucket->>'time_mode' NOT IN ('calendar','working')
-  OR jsonb_typeof(p_bucket->'count') IS DISTINCT FROM 'string' OR p_bucket->>'count' NOT IN ('visits','measured_visits') THEN RAISE EXCEPTION 'Invalid visit bucket' USING errcode='22023';END IF;
+  OR jsonb_typeof(p_bucket->'count') IS DISTINCT FROM 'string'
+  OR (p_metric='stage_visits' AND p_bucket->>'count' NOT IN ('visits','measured_visits'))
+  OR (p_metric='stage_sla' AND p_bucket->>'count' NOT IN ('measured','breached')) THEN RAISE EXCEPTION 'Invalid visit bucket' USING errcode='22023';END IF;
   process_filter:=(p_bucket->>'process_id')::uuid;version_filter:=(p_bucket->>'version_id')::uuid;stage_filter:=(p_bucket->>'stage_id')::uuid;mode_filter:=p_bucket->>'time_mode';count_filter:=p_bucket->>'count';
  ELSE RAISE EXCEPTION 'Unsupported flow drilldown metric' USING errcode='22023';END IF;
  WITH ids AS MATERIALIZED (
@@ -345,20 +354,35 @@ BEGIN
   JOIN private.crm_process_stages d ON d.version_id=v.version_id AND d.id::text=v.to_stage_id
  ), stage_groups AS (
   SELECT DISTINCT process_id,version_id,stage_id,stage_name,time_mode FROM measured
+ ), detail_values AS MATERIALIZED (
+  -- Lead and cycle use exactly the aggregate completion definitions. Never round before comparison.
+  SELECT m.*,
+   CASE WHEN p_metric='process_sla' OR (p_metric='duration_by_mode' AND count_filter<>'cycle_measured')
+    THEN private.crm_policy_seconds(m.policy,m.created_at,m.departed)
+    WHEN p_metric='duration_by_mode' THEN private.crm_policy_seconds(m.policy,m.cycle_started,m.departed)
+    ELSE m.seconds END AS actual_seconds,
+   CASE WHEN p_metric='process_sla' THEN (m.policy->>'process_sla_minutes')::numeric*60
+    WHEN p_metric='stage_sla' THEN m.target_seconds ELSE NULL END AS sla_target
+  FROM measured m WHERE (p_metric NOT IN ('process_sla','duration_by_mode') OR (m.terminal AND m.time_mode=mode_filter))
  ), page AS MATERIALIZED (
-  SELECT m.id,e.id AS event_id,q.number,q.created_at,m.event_revision,m.stage_name,m.to_stage_name,m.entered,m.departed,m.time_mode,m.seconds
-  FROM measured m JOIN private.crm_request_events e ON e.request_id=m.id AND e.revision=m.event_revision AND e.action='request.transitioned'
+  SELECT m.id,e.id AS event_id,q.number,q.created_at,m.event_revision,m.stage_name,m.to_stage_name,m.entered,m.departed,m.time_mode,m.seconds,m.actual_seconds,m.sla_target
+  FROM detail_values m JOIN private.crm_request_events e ON e.request_id=m.id AND e.revision=m.event_revision AND e.action='request.transitioned'
   JOIN private.crm_requests q ON q.id=m.id
   WHERE (p_after IS NULL OR e.id>p_after)
    AND (p_metric NOT IN ('terminal_entries','outcomes') OR m.terminal)
    AND (p_metric<>'outcomes' OR coalesce(m.policy->'outcomes'->>m.to_stage_id,'unclassified')=outcome_filter)
-   AND (p_metric<>'stage_visits' OR (m.process_id=process_filter AND m.version_id=version_filter AND m.stage_id=stage_filter::text AND m.time_mode=mode_filter AND (count_filter='visits' OR m.seconds IS NOT NULL)))
+   AND (p_metric NOT IN ('stage_visits','stage_sla') OR (m.process_id=process_filter AND m.version_id=version_filter AND m.stage_id=stage_filter::text AND m.time_mode=mode_filter))
+   AND (p_metric<>'stage_visits' OR count_filter='visits' OR m.seconds IS NOT NULL)
+   AND (p_metric<>'duration_by_mode' OR count_filter='terminals' OR m.actual_seconds IS NOT NULL)
+   AND (p_metric NOT IN ('process_sla','stage_sla') OR (m.actual_seconds IS NOT NULL AND m.sla_target IS NOT NULL AND (count_filter='measured' OR m.actual_seconds>m.sla_target)))
    AND private.crm_has_request_permission_for_user(p_actor,'analytics.canonical_view',m.id)
    AND private.crm_has_request_permission_for_user(p_actor,'tasks.view_details',m.id)
    AND private.crm_has_request_permission_for_user(p_actor,'history.view',m.id)
   ORDER BY e.id LIMIT 51
  ), items AS (SELECT * FROM page ORDER BY event_id LIMIT 50)
- SELECT jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object('id',id,'number',number::text,'created_at',created_at,'event_id',event_id::text,'event_revision',event_revision::text,'stage_name',stage_name,'to_stage_name',to_stage_name,'entered',entered,'departed',departed,'time_mode',time_mode,'seconds',round(seconds,3)::text) ORDER BY event_id),'[]'::jsonb),
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object('id',id,'number',number::text,'created_at',created_at,'event_id',event_id::text,'event_revision',event_revision::text,'stage_name',stage_name,'to_stage_name',to_stage_name,'entered',entered,'departed',departed,'time_mode',time_mode,'seconds',round(seconds,3)::text)
+  || CASE WHEN p_metric IN ('process_sla','stage_sla') THEN jsonb_build_object('actual_seconds',actual_seconds::text,'target_seconds',sla_target::text,'overrun_seconds',greatest(0,actual_seconds-sla_target)::text,'sla_breached',actual_seconds>sla_target)
+    WHEN p_metric='duration_by_mode' THEN jsonb_build_object('actual_seconds',actual_seconds::text) ELSE '{}'::jsonb END ORDER BY event_id),'[]'::jsonb),
   'next_after',CASE WHEN (SELECT count(*) FROM page)>50 THEN (SELECT event_id::text FROM items ORDER BY event_id DESC LIMIT 1) ELSE NULL END,'as_of',cutoff),
   (SELECT count(*) FROM stage_groups),(SELECT count(*) FROM ids),
   (EXISTS(SELECT 1 FROM histories WHERE total>10000) OR (SELECT exceeded FROM work_budget))

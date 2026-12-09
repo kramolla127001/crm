@@ -1,6 +1,6 @@
 \ir report-builder.candidate.sql
 DO $test$
-DECLARE rev bigint; reporter text; other_role text; pr uuid; outside_pr uuid; reporting_zone text; prior_history_scopes text[]; prior_history_processes uuid[]; cfg jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
+DECLARE rev bigint; reporter text; other_role text; pr uuid; outside_pr uuid; reporting_zone text; prior_history_scopes text[]; prior_history_processes uuid[]; cfg jsonb; flow_result jsonb; group_row jsonb; bucket jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
 BEGIN
  SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
  SELECT timezone INTO STRICT reporting_zone FROM private.crm_system_settings WHERE singleton;
@@ -77,6 +77,24 @@ BEGIN
  IF jsonb_array_length(v->'items')<>1 THEN RAISE EXCEPTION 'Terminal detail';END IF;
  v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["outcomes"]}',reporting_zone,'outcomes','{"outcome":"success"}',NULL);
  IF jsonb_array_length(v->'items')<>1 THEN RAISE EXCEPTION 'Outcome detail';END IF;
+ -- Parity against the same actor's aggregate for the fully visible four-transition fixture.
+ flow_result:=public.local_crm_report_run('published-access-staff',flow_cfg||'{"metrics":["process_sla","stage_sla","duration_by_mode"]}');
+ v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg,reporting_zone,'process_sla','{"time_mode":"working","count":"breached"}',NULL);
+ IF jsonb_array_length(v->'items')::text IS DISTINCT FROM flow_result#>>'{metrics,process_sla,0,breached}'
+ OR (v#>>'{items,0,actual_seconds}')::numeric IS DISTINCT FROM 25200::numeric OR (v#>>'{items,0,target_seconds}')::numeric IS DISTINCT FROM 21600::numeric
+ OR (v#>>'{items,0,overrun_seconds}')::numeric IS DISTINCT FROM 3600::numeric OR v#>'{items,0,sla_breached}' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'Process SLA detail parity';END IF;
+ v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg,reporting_zone,'process_sla','{"time_mode":"working","count":"measured"}',NULL);
+ IF jsonb_array_length(v->'items')::text IS DISTINCT FROM flow_result#>>'{metrics,process_sla,0,measured}' THEN RAISE EXCEPTION 'Process measured parity';END IF;
+ FOR group_row IN SELECT x FROM jsonb_array_elements(flow_result#>'{metrics,stage_sla}') x LOOP
+  bucket:=jsonb_build_object('process_id',group_row->'process_id','version_id',group_row->'version_id','stage_id',group_row->'stage_id','time_mode',group_row->'time_mode');
+  v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["stage_sla"]}',reporting_zone,'stage_sla',bucket||'{"count":"measured"}',NULL);
+  IF jsonb_array_length(v->'items')::text IS DISTINCT FROM group_row->>'measured' THEN RAISE EXCEPTION 'Stage measured parity';END IF;
+  v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["stage_sla"]}',reporting_zone,'stage_sla',bucket||'{"count":"breached"}',NULL);
+  IF jsonb_array_length(v->'items')::text IS DISTINCT FROM group_row->>'breached' OR EXISTS(SELECT 1 FROM jsonb_array_elements(v->'items') x WHERE x->>'sla_breached'<>'true' OR (x->>'actual_seconds')::numeric<=(x->>'target_seconds')::numeric) THEN RAISE EXCEPTION 'Stage breach parity';END IF;
+ END LOOP;
+ v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["duration_by_mode"]}',reporting_zone,'duration_by_mode','{"time_mode":"working","count":"cycle_measured"}',NULL);
+ IF jsonb_array_length(v->'items')::text IS DISTINCT FROM flow_result#>>'{metrics,duration_by_mode,0,cycle_measured}' OR (v#>>'{items,0,actual_seconds}')::numeric IS DISTINCT FROM 18000::numeric THEN RAISE EXCEPTION 'Cycle detail parity';END IF;
+ BEGIN PERFORM public.local_crm_report_drilldown('published-access-staff',flow_cfg,reporting_zone,'process_sla','{"time_mode":"working","count":"breached","target_seconds":0}',NULL);RAISE EXCEPTION 'SLA target override accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,other_role,'history.view',prior_history_scopes,prior_history_processes);rev:=rev+1;
  r:=public.local_crm_report_save('fixture-token-6',report_id,0,'Renamed fixture',flow_cfg);
  IF r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Revision increment';END IF;
