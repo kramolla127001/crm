@@ -274,7 +274,102 @@ $f$;
 REVOKE ALL ON FUNCTION public.local_crm_report_run(text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.local_crm_report_run(text,jsonb) TO service_role;
 
--- Live cohort drill-down: explicit reporting permission AND card visibility.
+-- Same reconstruction, cutoff, candidate and budget rules as policy-flow aggregation.
+-- Keep these CTEs in sync with analytics-policy-flow.candidate.sql; no new event store.
+CREATE FUNCTION private.crm_report_flow_drilldown(p_token text,p_actor uuid,period tstzrange,p_process uuid,p_metric text,p_bucket jsonb,p_after uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+DECLARE cutoff timestamptz:=statement_timestamp(); result jsonb; groups bigint; candidates bigint; oversized boolean;
+ process_filter uuid; version_filter uuid; stage_filter uuid; mode_filter text; count_filter text; outcome_filter text;
+BEGIN
+ IF p_metric IN ('transitions','terminal_entries') THEN
+  IF p_bucket<>'{}'::jsonb THEN RAISE EXCEPTION 'Invalid flow total bucket' USING errcode='22023';END IF;
+ ELSIF p_metric='outcomes' THEN
+  IF (p_bucket-'outcome')<>'{}'::jsonb OR jsonb_typeof(p_bucket->'outcome') IS DISTINCT FROM 'string' OR p_bucket->>'outcome' NOT IN ('success','failure','cancelled','other','unclassified') THEN RAISE EXCEPTION 'Invalid outcome bucket' USING errcode='22023';END IF;
+  outcome_filter:=p_bucket->>'outcome';
+ ELSIF p_metric='stage_visits' THEN
+  IF NOT(p_bucket?&ARRAY['process_id','version_id','stage_id','time_mode','count']) OR (p_bucket-ARRAY['process_id','version_id','stage_id','time_mode','count'])<>'{}'::jsonb
+  OR EXISTS(SELECT 1 FROM jsonb_each(p_bucket) x WHERE x.key IN ('process_id','version_id','stage_id') AND (jsonb_typeof(x.value)<>'string' OR x.value#>>'{}' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
+  OR jsonb_typeof(p_bucket->'time_mode') IS DISTINCT FROM 'string' OR p_bucket->>'time_mode' NOT IN ('calendar','working')
+  OR jsonb_typeof(p_bucket->'count') IS DISTINCT FROM 'string' OR p_bucket->>'count' NOT IN ('visits','measured_visits') THEN RAISE EXCEPTION 'Invalid visit bucket' USING errcode='22023';END IF;
+  process_filter:=(p_bucket->>'process_id')::uuid;version_filter:=(p_bucket->>'version_id')::uuid;stage_filter:=(p_bucket->>'stage_id')::uuid;mode_filter:=p_bucket->>'time_mode';count_filter:=p_bucket->>'count';
+ ELSE RAISE EXCEPTION 'Unsupported flow drilldown metric' USING errcode='22023';END IF;
+ WITH ids AS MATERIALIZED (
+  SELECT q.id AS request_id FROM private.crm_requests q
+  WHERE (p_process IS NULL OR q.process_id=p_process)
+   AND EXISTS(SELECT 1 FROM private.crm_request_events e WHERE e.request_id=q.id AND e.action='request.transitioned'
+     AND e.created_at>=lower(period) AND e.created_at<upper(period) AND e.created_at<=cutoff)
+   AND private.crm_has_request_permission(p_token,'analytics.canonical_view',q.id)
+  LIMIT 1001
+ ), eligible AS MATERIALIZED (
+  SELECT q.id,q.process_id,q.version_id,q.created_at,q.stage_id,q.revision,i.id AS initial_stage,v.analytics_policy AS policy
+  FROM ids JOIN private.crm_requests q ON q.id=ids.request_id
+  JOIN private.crm_process_versions v ON v.id=q.version_id AND v.process_id=q.process_id
+  JOIN private.crm_process_stages i ON i.version_id=q.version_id AND i.is_initial
+ ), work_budget AS MATERIALIZED (
+  SELECT CASE WHEN (SELECT count(*) FROM ids)>1000 THEN true
+   WHEN coalesce(sum(CASE WHEN policy->>'time_mode'='working' THEN greatest(0,ceil(extract(epoch FROM cutoff-created_at)/86400))+2 ELSE 0 END),0)>100000 THEN true
+   ELSE private.crm_flow_event_budget_exceeded(coalesce(array_agg(id),ARRAY[]::uuid[])) END AS exceeded
+  FROM eligible
+ ), histories AS MATERIALIZED (
+  SELECT q.*,h.total,h.min_rev,h.max_rev,h.valid_creation,h.valid_stages,h.flow_count,h.events
+  FROM (SELECT * FROM eligible WHERE NOT (SELECT exceeded FROM work_budget)) q
+  CROSS JOIN LATERAL (
+   SELECT count(*) AS total,min(e.revision) AS min_rev,max(e.revision) AS max_rev,
+    count(*) FILTER(WHERE e.revision=0 AND e.action='request.created')=1 AS valid_creation,
+    coalesce(bool_and(CASE WHEN e.action='request.transitioned' THEN EXISTS(
+     SELECT 1 FROM private.crm_process_transitions t WHERE t.version_id=q.version_id AND t.from_stage_id::text=e.changed_fields->>'from_stage_id' AND t.to_stage_id::text=e.changed_fields->>'to_stage_id'
+    ) ELSE true END),true) AS valid_stages,
+    count(*) FILTER(WHERE e.action='request.transitioned') AS flow_count,
+    coalesce(jsonb_agg(jsonb_build_object('revision',e.revision,'from',e.changed_fields->>'from_stage_id','to',e.changed_fields->>'to_stage_id','at',e.created_at) ORDER BY e.revision) FILTER(WHERE e.action='request.transitioned' AND e.revision<=q.revision),'[]'::jsonb) AS events
+   FROM (SELECT * FROM private.crm_request_events x WHERE x.request_id=q.id ORDER BY x.revision LIMIT 10001) e
+  ) h
+ ), reconstructed AS MATERIALIZED (
+  SELECT h.*,CASE WHEN h.total-1=h.revision AND h.min_rev=0 AND h.max_rev=h.revision AND h.valid_creation AND h.valid_stages AND h.total<=10000
+   THEN private.crm_flow_intervals(h.initial_stage::text,h.stage_id::text,h.created_at,h.events,cutoff) ELSE NULL END AS intervals
+  FROM histories h WHERE NOT (SELECT exceeded FROM work_budget)
+ ), cycle_starts AS MATERIALIZED (
+  SELECT r.*, (SELECT min((a->>'entered')::timestamptz) FROM jsonb_array_elements(r.intervals) a WHERE a->>'stage_id'=r.policy->>'cycle_start_stage_id') AS cycle_started
+  FROM reconstructed r
+ ), visits AS MATERIALIZED (
+  SELECT r.id,r.process_id,r.version_id,r.created_at,r.policy,r.cycle_started,(a->>'revision')::bigint AS event_revision,a->>'stage_id' AS stage_id,a->>'to_stage_id' AS to_stage_id,
+   (a->>'entered')::timestamptz AS entered,(a->>'departed')::timestamptz AS departed
+  FROM cycle_starts r CROSS JOIN LATERAL jsonb_array_elements(r.intervals) a
+  WHERE (a->>'departed')::timestamptz>=lower(period) AND (a->>'departed')::timestamptz<upper(period)
+ ), measured AS MATERIALIZED (
+  SELECT v.*,s.name AS stage_name,d.name AS to_stage_name,d.is_terminal AS terminal,
+    coalesce(v.policy->>'time_mode','calendar') AS time_mode,
+    private.crm_policy_seconds(v.policy,v.entered,v.departed) AS seconds,
+    (v.policy->'stage_sla_minutes'->>v.stage_id)::numeric*60 AS target_seconds
+  FROM visits v JOIN private.crm_process_stages s ON s.version_id=v.version_id AND s.id::text=v.stage_id
+  JOIN private.crm_process_stages d ON d.version_id=v.version_id AND d.id::text=v.to_stage_id
+ ), stage_groups AS (
+  SELECT DISTINCT process_id,version_id,stage_id,stage_name,time_mode FROM measured
+ ), page AS MATERIALIZED (
+  SELECT m.id,e.id AS event_id,q.number,q.created_at,m.event_revision,m.stage_name,m.to_stage_name,m.entered,m.departed,m.time_mode,m.seconds
+  FROM measured m JOIN private.crm_request_events e ON e.request_id=m.id AND e.revision=m.event_revision AND e.action='request.transitioned'
+  JOIN private.crm_requests q ON q.id=m.id
+  WHERE (p_after IS NULL OR e.id>p_after)
+   AND (p_metric NOT IN ('terminal_entries','outcomes') OR m.terminal)
+   AND (p_metric<>'outcomes' OR coalesce(m.policy->'outcomes'->>m.to_stage_id,'unclassified')=outcome_filter)
+   AND (p_metric<>'stage_visits' OR (m.process_id=process_filter AND m.version_id=version_filter AND m.stage_id=stage_filter::text AND m.time_mode=mode_filter AND (count_filter='visits' OR m.seconds IS NOT NULL)))
+   AND private.crm_has_request_permission_for_user(p_actor,'analytics.canonical_view',m.id)
+   AND private.crm_has_request_permission_for_user(p_actor,'tasks.view_details',m.id)
+   AND private.crm_has_request_permission_for_user(p_actor,'history.view',m.id)
+  ORDER BY e.id LIMIT 51
+ ), items AS (SELECT * FROM page ORDER BY event_id LIMIT 50)
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object('id',id,'number',number::text,'created_at',created_at,'event_id',event_id,'event_revision',event_revision::text,'stage_name',stage_name,'to_stage_name',to_stage_name,'entered',entered,'departed',departed,'time_mode',time_mode,'seconds',round(seconds,3)::text) ORDER BY event_id),'[]'::jsonb),
+  'next_after',CASE WHEN (SELECT count(*) FROM page)>50 THEN (SELECT event_id FROM items ORDER BY event_id DESC LIMIT 1) ELSE NULL END,'as_of',cutoff),
+  (SELECT count(*) FROM stage_groups),(SELECT count(*) FROM ids),
+  (EXISTS(SELECT 1 FROM histories WHERE total>10000) OR (SELECT exceeded FROM work_budget))
+ INTO result,groups,candidates,oversized FROM items;
+ IF groups>200 OR candidates>1000 OR oversized THEN RAISE EXCEPTION 'Select narrower analytics filters' USING errcode='22023';END IF;
+ RETURN result;
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.crm_report_flow_drilldown(text,uuid,tstzrange,uuid,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- Live cohort or flow drill-down: explicit reporting and card visibility.
 -- Only a fixed minimal identity projection; no dynamic fields, history, titles or descriptions.
 CREATE FUNCTION public.local_crm_report_drilldown(p_token text,p_config jsonb,p_zone text,p_metric text,p_bucket jsonb,p_after uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
@@ -283,13 +378,14 @@ DECLARE actor uuid:=private.crm_report_actor(p_token); zone text; period tstzran
  day_filter date; group_id uuid; version_filter uuid; stage_filter uuid; process_filter uuid; state_filter text; result jsonb;
 BEGIN
  PERFORM private.crm_validate_report_config(p_config);
- IF p_config->>'mode'<>'cohort' OR coalesce(p_config->>'period','fixed')<>'fixed'
+ IF coalesce(p_config->>'period','fixed')<>'fixed'
  OR p_metric IS NULL OR NOT (p_config->'metrics'?p_metric) OR jsonb_typeof(p_bucket) IS DISTINCT FROM 'object' OR pg_column_size(p_bucket)>1024 THEN
   RAISE EXCEPTION 'Invalid drilldown' USING errcode='22023';END IF;
  SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
  IF p_zone IS DISTINCT FROM zone THEN RAISE EXCEPTION 'Reporting timezone changed' USING errcode='40001';END IF;
  a:=(p_config->>'from')::date;b:=(p_config->>'until')::date;pr:=(p_config->>'process_id')::uuid;
  period:=private.crm_analytics_period(a,b,zone);
+ IF p_config->>'mode'='flow' THEN RETURN private.crm_report_flow_drilldown(p_token,actor,period,pr,p_metric,p_bucket,p_after);END IF;
  IF p_metric IN ('created','open_now','terminal_now') THEN
   IF p_bucket<>'{}'::jsonb THEN RAISE EXCEPTION 'Invalid total bucket' USING errcode='22023';END IF;
   state_filter:=p_metric;

@@ -42,9 +42,13 @@ export const listReportProcesses=(after:string|null=null)=>gateway<{items:Proces
 export const runReport=(config:ReportConfig)=>gateway<ReportResult>("crm_report_run",{config});
 
 export type DrilldownBucket=Record<string,string|null>;
-export type DrilldownPage={items:{id:string;number:string;created_at:string}[];next_after:string|null;as_of:string};
+export type DrilldownPage={items:{id:string;number:string;created_at:string;event_id?:string;event_revision?:string;stage_name?:string;to_stage_name?:string;entered?:string;departed?:string;time_mode?:string;seconds?:string|null}[];next_after:string|null;as_of:string};
 export function drilldownBucket(metric:ReportMetric,column:string,row?:Record<string,string|number|boolean|null>):DrilldownBucket|null{
- if(!row)return (["created","open_now","terminal_now"] as string[]).includes(metric)?{}:null;
+ if(!row){
+  if(metric==="outcomes"&&["success","failure","cancelled","other","unclassified"].includes(column))return {outcome:column};
+  return (["created","open_now","terminal_now","transitions","terminal_entries"] as string[]).includes(metric)?{}:null;
+ }
+ if(metric==="stage_visits"&&["visits","measured_visits"].includes(column)&&typeof row.process_id==="string"&&typeof row.version_id==="string"&&typeof row.stage_id==="string"&&(row.time_mode==="calendar"||row.time_mode==="working"))return {process_id:row.process_id,version_id:row.version_id,stage_id:row.stage_id,time_mode:row.time_mode,count:column};
  if(metric==="created_by_day"&&column==="count"&&typeof row.day==="string")return {day:row.day};
  if(metric==="stage_distribution"&&column==="count"&&typeof row.process_id==="string"&&typeof row.version_id==="string"&&typeof row.stage_id==="string")return {process_id:row.process_id,version_id:row.version_id,stage_id:row.stage_id};
  if((["by_process","by_department","by_team"] as string[]).includes(metric)&&(["created","open_now","terminal_now"] as string[]).includes(column)&&(row.group_id===null||typeof row.group_id==="string"))return {group_id:row.group_id,state:column};

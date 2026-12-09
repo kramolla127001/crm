@@ -54,6 +54,11 @@ describe("personal analytics reports",()=>{
   expect(drilldownBucket("by_team","terminal_now",{group_id:null})).toEqual({group_id:null,state:"terminal_now"});
   expect(drilldownBucket("by_team","group_name",{group_id:null})).toBeNull();
   expect(drilldownBucket("process_sla","breached")).toBeNull();
+  expect(drilldownBucket("transitions","transitions")).toEqual({});
+  expect(drilldownBucket("terminal_entries","terminal_entries")).toEqual({});
+  expect(drilldownBucket("outcomes","success")).toEqual({outcome:"success"});
+  expect(drilldownBucket("stage_visits","visits",{process_id:"p",version_id:"v",stage_id:"s",time_mode:"working"})).toEqual({process_id:"p",version_id:"v",stage_id:"s",time_mode:"working",count:"visits"});
+  expect(drilldownBucket("stage_visits","mean_seconds",{process_id:"p",version_id:"v",stage_id:"s",time_mode:"working"})).toBeNull();
  });
  it("renders selected metrics in requested order without coercing exact counts",()=>{
   const config={...cfg,metrics:["created_by_day","created"] as ReportConfig["metrics"]};

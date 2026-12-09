@@ -1,6 +1,6 @@
 \ir report-builder.candidate.sql
 DO $test$
-DECLARE rev bigint; reporter text; other_role text; pr uuid; outside_pr uuid; reporting_zone text; cfg jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
+DECLARE rev bigint; reporter text; other_role text; pr uuid; outside_pr uuid; reporting_zone text; prior_history_scopes text[]; prior_history_processes uuid[]; cfg jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
 BEGIN
  SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
  SELECT timezone INTO STRICT reporting_zone FROM private.crm_system_settings WHERE singleton;
@@ -60,6 +60,22 @@ BEGIN
  BEGIN PERFORM public.local_crm_report_drilldown('published-access-staff',cfg,reporting_zone,'created_by_day','{"day":"2026-01-06"}',NULL);RAISE EXCEPTION 'Out-of-period day accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  v:=public.local_crm_report_run('fixture-token-6',flow_cfg);
  IF v#>>'{metrics,process_sla,0,breached}' IS DISTINCT FROM '1' OR (v#>'{metrics,process_sla,0}')?'lead_mean_seconds' OR jsonb_array_length(v#>'{metrics,stage_visits}')<>2 OR (v#>'{metrics,stage_visits,0}')?'sla_breached' OR (v->'metrics')?'outcomes' THEN RAISE EXCEPTION 'Selected flow/SLA projection';END IF;
+ -- Flow details require history in addition to reporting and card visibility.
+ v:=public.local_crm_report_drilldown('fixture-token-6',flow_cfg||'{"metrics":["transitions"]}',reporting_zone,'transitions','{}',NULL);
+ IF v->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'History identity leak';END IF;
+ -- Grant fixture staff history explicitly for the positive case, preserving prior configuration.
+ RESET ROLE;
+ SELECT coalesce(array_agg(scope ORDER BY scope),ARRAY[]::text[]) INTO prior_history_scopes FROM private.e1_task_permission_scopes WHERE role_slug=other_role AND permission_key='history.view';
+ SELECT coalesce(array_agg(process_id ORDER BY process_id),ARRAY[]::uuid[]) INTO prior_history_processes FROM private.e1_task_permission_processes WHERE role_slug=other_role AND permission_key='history.view';
+ SET LOCAL ROLE service_role;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,other_role,'history.view',ARRAY['process'],ARRAY[pr]);rev:=rev+1;
+ v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["transitions","terminal_entries","outcomes","stage_visits"]}',reporting_zone,'transitions','{}',NULL);
+ IF jsonb_array_length(v->'items')<>4 OR (SELECT count(DISTINCT x->>'event_id') FROM jsonb_array_elements(v->'items') x)<>4 OR (SELECT count(DISTINCT x->>'id') FROM jsonb_array_elements(v->'items') x)<>1 OR (v#>'{items,0}')?'title' THEN RAISE EXCEPTION 'Repeated transition detail';END IF;
+ v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["terminal_entries"]}',reporting_zone,'terminal_entries','{}',NULL);
+ IF jsonb_array_length(v->'items')<>1 THEN RAISE EXCEPTION 'Terminal detail';END IF;
+ v:=public.local_crm_report_drilldown('published-access-staff',flow_cfg||'{"metrics":["outcomes"]}',reporting_zone,'outcomes','{"outcome":"success"}',NULL);
+ IF jsonb_array_length(v->'items')<>1 THEN RAISE EXCEPTION 'Outcome detail';END IF;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,other_role,'history.view',prior_history_scopes,prior_history_processes);rev:=rev+1;
  r:=public.local_crm_report_save('fixture-token-6',report_id,0,'Renamed fixture',flow_cfg);
  IF r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Revision increment';END IF;
  BEGIN PERFORM public.local_crm_report_save('fixture-token-6',report_id,0,'Stale',cfg);RAISE EXCEPTION 'Stale write';EXCEPTION WHEN serialization_failure THEN NULL;END;
@@ -78,6 +94,7 @@ BEGIN
  BEGIN PERFORM public.local_crm_reports_list('fixture-token-6');RAISE EXCEPTION 'Revoked list';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  RESET ROLE;
  IF has_function_privilege('service_role','private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb)','EXECUTE') OR has_function_privilege('authenticated','private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb)','EXECUTE') OR has_function_privilege('anon','private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Breakdown helper ACL';END IF;
+ IF has_function_privilege('service_role','private.crm_report_flow_drilldown(text,uuid,tstzrange,uuid,text,jsonb,uuid)','EXECUTE') OR has_function_privilege('authenticated','private.crm_report_flow_drilldown(text,uuid,tstzrange,uuid,text,jsonb,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Flow detail helper ACL';END IF;
  IF has_function_privilege('authenticated','public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,uuid)','EXECUTE') OR has_function_privilege('anon','public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Drilldown ACL';END IF;
  IF has_table_privilege('service_role','private.crm_analytics_reports','SELECT,INSERT,UPDATE,DELETE') OR has_function_privilege('service_role','private.crm_report_project(jsonb,jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_report_run(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Report ACL';END IF;
  IF NOT EXISTS(SELECT 1 FROM private.crm_analytics_reports WHERE id=report_id AND config=flow_cfg AND NOT archived AND revision=3) THEN RAISE EXCEPTION 'Revocation destroyed report definition';END IF;

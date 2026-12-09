@@ -21,7 +21,7 @@ BEGIN
    OR jsonb_typeof(e->'at') IS DISTINCT FROM 'string' OR jsonb_typeof(e->'revision') IS DISTINCT FROM 'number' THEN RETURN NULL;END IF;
   rev:=(e->>'revision')::bigint; departed:=(e->>'at')::timestamptz;
   IF rev<=prev_rev OR e->>'from' IS DISTINCT FROM stage OR e->>'to'=stage OR departed<entered OR departed>p_as_of THEN RETURN NULL;END IF;
-  intervals:=intervals||jsonb_build_array(jsonb_build_object('stage_id',stage,'entered',entered,'departed',departed,'to_stage_id',e->>'to','seconds',extract(epoch FROM departed-entered)));
+  intervals:=intervals||jsonb_build_array(jsonb_build_object('revision',rev,'stage_id',stage,'entered',entered,'departed',departed,'to_stage_id',e->>'to','seconds',extract(epoch FROM departed-entered)));
   prev_rev:=rev; stage:=e->>'to'; entered:=departed;
  END LOOP;
  IF stage IS DISTINCT FROM p_current THEN RETURN NULL;END IF;

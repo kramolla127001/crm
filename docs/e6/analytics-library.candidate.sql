@@ -341,7 +341,6 @@ DECLARE cfg jsonb; zone text; a date; b date; bounds date[];
 BEGIN
  cfg:=private.crm_library_effective_config(p_token,p_id,p_revision,p_tile,p_filters);
  PERFORM private.crm_validate_report_config(cfg);
- IF cfg->>'mode'<>'cohort' THEN RAISE EXCEPTION 'Unsupported drilldown mode' USING errcode='22023';END IF;
  SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
  IF p_zone IS DISTINCT FROM zone THEN RAISE EXCEPTION 'Reporting timezone changed' USING errcode='40001';END IF;
  a:=(cfg->>'from')::date;b:=(cfg->>'until')::date;
