@@ -5,7 +5,7 @@ describe("central settings navigation",()=>{
  it("shows owner configuration and distinguishes previous mechanisms",()=>{
   const sections=settingsSections(actor("superuser"));
   expect(sections.filter(s=>s.group==="canonical").map(s=>s.id)).toEqual(["processes","roles","organization","boards","audit","system"]);
-  expect(sections.filter(s=>s.group==="legacy").map(s=>s.id)).toEqual(["legacy-boards","legacy-administration"]);
+  expect(sections.filter(s=>s.group==="legacy").map(s=>s.id)).toEqual(["legacy-administration"]);
  });
  it("does not grant configuration access through ordinary business permissions",()=>{
   expect(settingsSections(actor("operator",["tasks.create","analytics.view","categories.view"]))).toEqual([]);
