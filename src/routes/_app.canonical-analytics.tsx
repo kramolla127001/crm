@@ -1,6 +1,7 @@
 import {createFileRoute,Link} from "@tanstack/react-router";
 import {useState} from "react";
 import {ReportBuilder} from "@/components/analytics/report-builder";
+import {AnalyticsLibrary} from "@/components/analytics/analytics-library";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -25,7 +26,7 @@ function Workspace({userId,timezone}:{userId:string;timezone:string}){
 }
 function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
  const [draft,setDraft]=useState(()=>analyticsMonth(timezone)),[period,setPeriod]=useState(()=>analyticsMonth(timezone));
- const [mode,setMode]=useState<"cohort"|"flow"|"report">("cohort");
+ const [mode,setMode]=useState<"cohort"|"flow"|"report"|"library">("cohort");
  const problem=analyticsPeriodProblem(draft.from,draft.until);
  const result=useQuery({queryKey:["crm-analytics-overview",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsOverview(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="cohort"});
  const flow=useQuery({queryKey:["crm-analytics-flow",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsFlow(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="flow"});
@@ -36,8 +37,9 @@ function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
    <Button type="button" variant={mode==="cohort"?"default":"outline"} aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>Когорта создания</Button>
    <Button type="button" variant={mode==="flow"?"default":"outline"} aria-pressed={mode==="flow"} onClick={()=>setMode("flow")}>История переходов</Button>
    <Button type="button" variant={mode==="report"?"default":"outline"} aria-pressed={mode==="report"} onClick={()=>setMode("report")}>Конструктор отчётов</Button>
+   <Button type="button" variant={mode==="library"?"default":"outline"} aria-pressed={mode==="library"} onClick={()=>setMode("library")}>Библиотека и дашборды</Button>
   </div>
-  {mode==="report"?<ReportBuilder userId={userId} timezone={timezone}/>:<>
+  {mode==="library"?<AnalyticsLibrary userId={userId} timezone={timezone}/>:mode==="report"?<ReportBuilder userId={userId} timezone={timezone}/>:<>
   <p className="text-sm text-muted-foreground">{mode==="cohort"?"Агрегаты по отдельному разрешению аналитики и его текущим областям доступа. Период относится к дате создания; состояние этапов — на момент расчёта.":"Агрегаты по независимому разрешению аналитики; доступ к карточкам и истории не требуется. Период относится к моменту перехода. Длительности по правилам версии процесса, для закрытых посещений этапов."}</p>
   <form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();if(!problem){if(period.from===draft.from&&period.until===draft.until)void active.refetch();else setPeriod({...draft});}}}>
    <label className="text-sm">С даты<Input className="mt-1" type="date" value={draft.from} onChange={e=>setDraft(p=>({...p,from:e.target.value}))}/></label>
