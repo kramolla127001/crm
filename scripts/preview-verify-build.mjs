@@ -34,7 +34,9 @@ run("inventory","node",["scripts/check-test-inventory.mjs"]);
 if(build)run("typescript","bun",["run","typecheck"]);
 else results.push({label:"typescript",pass:false,skipped:"route generation failed"});
 run("lint-quality","bun",["run","lint:quality"]);
-run("vitest","bun",["run","test"],{timeout:600000});
+// Node 26 exposes a different Web Storage environment to jsdom 20.
+ // Use the same exact, independently verified Node runtime as the contracts.
+ run("vitest","npm",["exec","--yes","--package=node@22.16.0","--","node","node_modules/vitest/vitest.mjs","run"],{timeout:600000});
 run("export-contract","npm",["exec","--yes","--package=node@22.16.0","--","node","--experimental-transform-types","--test","scripts/analytics-export-contract.test.mjs"]);
 run("baseline-comparator","node",["--test","scripts/compare-preview-baseline.test.mjs"]);
 const deno=(label,args)=>run(label,"npm",["exec","--yes","--package=deno@2.9.9","--","deno",...args]);
