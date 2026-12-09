@@ -50,6 +50,8 @@ export function ReportBuilder({userId,timezone}:{userId:string;timezone:string})
  }
  function calculate(){if(problem||reports.isError||reports.isPending||busy||query.isFetching)return;if(applied&&JSON.stringify(applied)===JSON.stringify(draft))void query.refetch();else setApplied({...draft,metrics:[...draft.metrics]});}
  const processItems=processes.isError?[]:processes.data?.items??[];
+ // A failed authorization refresh must not keep rendering previously cached definitions/results.
+ if(reports.isError)return <ErrorState error={reports.error} onRetry={()=>void reload()}/>;
  return <div className="space-y-4">
   <section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Личные отчёты</h2>
@@ -82,7 +84,7 @@ export function ReportBuilder({userId,timezone}:{userId:string;timezone:string})
    {problem&&<p role="alert" className="text-sm text-destructive">{problem}</p>}
    <Button type="button" disabled={!!problem||busy||reports.isError||reports.isPending||selected?.archived===true||query.isFetching} onClick={calculate}>Рассчитать отчёт</Button>
   </section>
-  {applied&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults config={applied} data={query.data}/>)}
+  {applied&&!reports.isFetching&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults config={applied} data={query.data}/>)}
  </div>;
 }
 const headers:Record<string,string>={day:"Дата",count:"Количество",process_name:"Процесс",version_no:"Версия",stage_name:"Этап",terminal:"Конечный",time_mode:"Модель времени",terminals:"Завершения",lead_measured:"Lead измерено",cycle_measured:"Cycle измерено",lead_mean_seconds:"Lead среднее",lead_median_seconds:"Lead медиана",cycle_mean_seconds:"Cycle среднее",cycle_median_seconds:"Cycle медиана",visits:"Посещения",measured_visits:"Измерено",total_seconds:"Сумма",mean_seconds:"Среднее",median_seconds:"Медиана",measured:"SLA измерено",breached:"SLA превышено"};
