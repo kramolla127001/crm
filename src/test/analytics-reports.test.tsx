@@ -3,6 +3,7 @@ import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {ReportResults} from "@/components/analytics/report-builder";
+import {reportExportRows,csvCell,exportCsv,exportXlsx,exportHeaders} from "@/lib/analytics-export";
 import {drilldownBucket,runDrilldown,defaultReport,reportConfigProblem,reportNameProblem,reportPeriodLabel,moveReportMetric,switchReportMode,saveReport,archiveReport,listReportProcesses,runReport,type ReportConfig,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
@@ -109,4 +110,22 @@ describe("personal analytics reports",()=>{
   expect(screen.getAllByText("—")).toHaveLength(3);
   expect(screen.getByRole("columnheader",{name:"SLA превышено"})).toBeInTheDocument();
  });
+});
+
+it("exports only selected projected measures, exact decimals and safe text",()=>{
+ const config:ReportConfig={...cfg,metrics:["by_team"]};
+ const result:ReportResult={from:cfg.from,until:cfg.until,timezone:"UTC",as_of:"2026-02-01T00:00:00Z",excluded_incomplete_requests:"0",metrics:{created:"99",by_team:[{group_id:null,group_name:" =SUM(1,2)",department_name:"<A>&",created:"9007199254740993",open_now:"0",terminal_now:"9007199254740993",title:"PRIVATE"}]}};
+ const rows=reportExportRows({config,result});
+ expect(rows).toHaveLength(4);
+ expect(rows[1]![exportHeaders.indexOf("value")]).toBe("9007199254740993");
+ expect(rows[1]![exportHeaders.indexOf("group_unassigned")]).toBe("true");
+ const csv=new TextDecoder().decode(exportCsv(rows));
+ expect(csv).toContain("' =SUM(1,2)");expect(csv).not.toContain("PRIVATE");
+ expect(csvCell('a,"b"')).toBe('"a,""b"""');
+ const xlsx=exportXlsx(rows);
+ expect([...xlsx.slice(0,4)]).toEqual([80,75,3,4]);
+ const xml=new TextDecoder().decode(xlsx);
+ expect(xml).toContain('t="inlineStr"');expect(xml).toContain("&lt;A&gt;&amp;");
+ expect(xml).not.toContain("<f>");expect(xml).not.toContain("PRIVATE");
+ expect(()=>reportExportRows({config,result:{...result,metrics:{by_team:[{created:"=1",open_now:"0",terminal_now:"0"}]}}})).toThrow();
 });

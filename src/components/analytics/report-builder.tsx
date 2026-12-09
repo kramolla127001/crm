@@ -1,4 +1,5 @@
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import {downloadReport,type ExportSource,type ExportFormat} from "@/lib/analytics-export";
 import {Link} from "@tanstack/react-router";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
@@ -87,7 +88,7 @@ export function ReportBuilder({userId,timezone}:{userId:string;timezone:string})
    {problem&&<p role="alert" className="text-sm text-destructive">{problem}</p>}
    <Button type="button" disabled={!!problem||busy||reports.isError||reports.isPending||selected?.archived===true||query.isFetching} onClick={calculate}>Рассчитать отчёт</Button>
   </section>
-  {applied&&!reports.isFetching&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults key={query.data.as_of+JSON.stringify(applied)} config={applied} data={query.data} drilldownUserId={userId}/>)}
+  {applied&&!reports.isFetching&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults key={query.data.as_of+JSON.stringify(applied)} config={applied} data={query.data} drilldownUserId={userId} exportLoad={async()=>({config:applied,result:await runReport(applied)})}/>)}
  </div>;
 }
 const headers:Record<string,string>={group_name:"Группа",department_name:"Подразделение команды",created:"Создано",open_now:"Незавершённые сейчас",terminal_now:"На конечных этапах сейчас",day:"Дата",count:"Количество",process_name:"Процесс",version_no:"Версия",stage_name:"Этап",terminal:"Конечный",time_mode:"Модель времени",terminals:"Завершения",lead_measured:"Lead измерено",cycle_measured:"Cycle измерено",lead_mean_seconds:"Lead среднее",lead_median_seconds:"Lead медиана",cycle_mean_seconds:"Cycle среднее",cycle_median_seconds:"Cycle медиана",visits:"Посещения",measured_visits:"Измерено",total_seconds:"Сумма",mean_seconds:"Среднее",median_seconds:"Медиана",measured:"SLA измерено",breached:"SLA превышено"};
@@ -99,7 +100,7 @@ function display(k:string,value:string|number|boolean|null|undefined):string{
 }
 const outcomeLabels:Record<string,string>={success:"Успех",failure:"Неуспех",cancelled:"Отмена",other:"Другой результат",unclassified:"Не классифицировано"};
 type DrilldownSource={key:readonly unknown[];load:(metric:ReportMetric,bucket:DrilldownBucket,after:string|null)=>Promise<DrilldownPage>};
-export function ReportResults({config,data,drilldownUserId,drilldownSource}:{config:ReportConfig;data:ReportResult;drilldownUserId?:string;drilldownSource?:DrilldownSource}){
+export function ReportResults({config,data,drilldownUserId,drilldownSource,exportLoad}:{config:ReportConfig;data:ReportResult;drilldownUserId?:string;drilldownSource?:DrilldownSource;exportLoad?:()=>Promise<ExportSource>}){
  const [selection,setSelection]=useState<{metric:ReportMetric;bucket:DrilldownBucket;label:string}|null>(null);
  function cell(metric:ReportMetric,column:string,value:string,row?:Record<string,string|number|boolean|null>){
   const bucket=drilldownBucket(metric,column,row);
@@ -107,6 +108,7 @@ export function ReportResults({config,data,drilldownUserId,drilldownSource}:{con
  }
  return <section className="space-y-4">
   <h2 className="font-semibold">Результаты отчёта</h2>
+  {exportLoad&&<ReportExport load={exportLoad}/>}
   <p className="text-sm text-muted-foreground">{data.from} — {data.until} (не включая), {data.timezone}. Рассчитано: {formatSystemTime(data.as_of,data.timezone)}.</p>
   {data.excluded_incomplete_requests!=="0"&&<p role="status">Исключено заявок с неполной историей: {data.excluded_incomplete_requests}.</p>}
   {config.metrics.map(k=>{const value=data.metrics[k];const cols=columns[k]??[];
@@ -126,4 +128,19 @@ function DrilldownPanel({userId,config,data,source,selection,onClose}:{userId:st
  <p className="text-sm text-muted-foreground">{config.mode==="flow"?"Каждая строка — отдельный переход; одна заявка может встречаться несколько раз. Требуются разрешения аналитики, карточки и истории. ":"Только заявки, доступные одновременно по аналитике и просмотру карточек. "}Состояние актуально на момент детализации, поэтому список может отличаться от агрегата. Период зафиксирован по результату отчёта. {source&&"Для общего шаблона повторно проверяются аудитория, версия и фильтры. При изменении периода пересчитайте блок."}</p>
  {page.isError?<ErrorState error={page.error} onRetry={()=>page.refetch()}/>:page.isFetching||!page.data?<LoadingState/>:page.data.items.length?<table className="w-full text-sm"><thead><tr><th className="text-left">Номер заявки</th>{config.mode==="flow"?<><th className="text-left">Из этапа</th><th className="text-left">В этап</th><th className="text-left">Переход</th><th className="text-left">{actualLabel}</th>{sla&&<><th className="text-left">Норматив</th><th className="text-left">Превышение</th><th className="text-left">SLA</th></>}</>:<th className="text-left">Создана</th>}</tr></thead><tbody>{page.data.items.map(r=><tr key={r.event_id??r.id} className="border-t"><td><Link to="/requests" search={{request:r.id}} preload={false} className="font-medium text-primary underline-offset-4 hover:underline" aria-label={"Открыть заявку № "+r.number}>{r.number}</Link></td>{config.mode==="flow"?<><td>{r.stage_name??"—"}</td><td>{r.to_stage_name??"—"}</td><td>{r.departed?formatSystemTime(r.departed,data.timezone):"—"}</td><td>{sla||duration?(r.actual_seconds==null?"—":r.actual_seconds+" с"):display("seconds_seconds",r.seconds)} · {display("time_mode",r.time_mode)}</td>{sla&&<><td>{r.target_seconds==null?"—":r.target_seconds+" с"}</td><td>{r.overrun_seconds==null?"—":r.overrun_seconds+" с"}</td><td>{r.sla_breached===true?"Нарушен":r.sla_breached===false?"Соблюдён":"—"}</td></>}</>:<td>{formatSystemTime(r.created_at,data.timezone)}</td>}</tr>)}</tbody></table>:<p>Нет доступных для просмотра заявок.</p>}
  <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={page.isFetching||cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button><Button type="button" variant="outline" disabled={page.isFetching||page.isError||!page.data?.next_after} onClick={()=>{const next=page.data?.next_after;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div></section>;
+}
+
+function ReportExport({load}:{load:()=>Promise<ExportSource>}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const running=useRef(false),mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ async function save(format:ExportFormat){
+  if(running.current)return;running.current=true;setBusy(true);setError("");
+  try{const source=await load();if(mounted.current)downloadReport(source,format);}
+  catch(e){if(mounted.current)setError(e instanceof Error?e.message:"Не удалось экспортировать отчёт.");}
+  finally{running.current=false;if(mounted.current)setBusy(false);}
+ }
+ return <div className="space-y-2"><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void save("csv")}>Экспорт CSV</Button><Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void save("xlsx")}>Экспорт XLSX</Button></div>
+ <p className="text-xs text-muted-foreground">Экспорт заново рассчитывает выбранный отчёт по текущим правам. Только агрегаты; в XLSX значения сохранены как текст без округления. CSV импортируйте с текстовым типом столбцов.</p>
+ {busy&&<p role="status">Расчёт выгрузки…</p>}{error&&<p role="alert" className="text-sm text-destructive">{error}</p>}</div>;
 }
