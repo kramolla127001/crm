@@ -1,7 +1,7 @@
 import { archivesForColumn, columnsForRole, workflowColumn, visibleWorkflowColumns } from "@/lib/workflow-columns";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, redirect } from "@tanstack/react-router";
 import { Columns3, Plus, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -39,6 +39,7 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 // Layout for the task list. The list stays mounted while a request opens in a
 // modal at /tasks/$taskId, so view, scope, filters, sorting and scroll persist.
 export const Route = createFileRoute("/_app/tasks")({
+  beforeLoad: () => { throw redirect({ to: "/requests", replace: true }); },
   validateSearch: (s: Record<string, unknown>): TasksSearch => ({
     view: s["view"] === "table" || s["view"] === "kanban" ? s["view"] : undefined,
     scope: s["scope"] === "all" || s["scope"] === "mine" ? s["scope"] : undefined,
