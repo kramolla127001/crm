@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import {cleanup,render,screen} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {ReportResults} from "@/components/analytics/report-builder";
 import {drilldownBucket,runDrilldown,defaultReport,reportConfigProblem,reportNameProblem,reportPeriodLabel,moveReportMetric,switchReportMode,saveReport,archiveReport,listReportProcesses,runReport,type ReportConfig,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
+vi.mock("@tanstack/react-router",()=>({Link:({to,search,children,...rest}:{to:string;search:{request:string};children:React.ReactNode;"aria-label"?:string})=><a href={to+"?request="+encodeURIComponent(search.request)} aria-label={rest["aria-label"]}>{children}</a>}));
 vi.mock("@/components/common",()=>({ErrorState:()=>null,LoadingState:()=>null}));
 afterEach(cleanup);
 const cfg:ReportConfig={version:1,mode:"cohort",from:"2026-01-01",until:"2026-02-01",process_id:null,metrics:["created","created_by_day"]};
@@ -70,6 +72,21 @@ describe("personal analytics reports",()=>{
   expect(screen.getByText("Не указано")).toBeInTheDocument();
   expect(screen.getByText("Недоступное название")).toBeInTheDocument();
   expect(screen.getByText("9007199254740993")).toBeInTheDocument();
+ });
+ it("links only returned drilldown rows to the existing request route",async()=>{
+  const id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  const config:ReportConfig={...cfg,metrics:["created"]};
+  const data:ReportResult={from:cfg.from,until:cfg.until,timezone:"UTC",as_of:"2026-02-01T00:00:00Z",excluded_incomplete_requests:"0",metrics:{created:"1"}};
+  const load=vi.fn().mockResolvedValue({items:[{id,number:"9007199254740993",created_at:"2026-01-05T00:00:00Z"}],next_after:null,as_of:data.as_of});
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<QueryClientProvider client={client}><ReportResults config={config} data={data} drilldownUserId="reader" drilldownSource={{key:["library"],load}}/></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Детализация: Создано за период · 1"}));
+  const link=await screen.findByRole("link",{name:"Открыть заявку № 9007199254740993"});
+  expect(link).toHaveAttribute("href","/requests?request="+id);
+  expect(load).toHaveBeenCalledWith("created",{},null);
+  fireEvent.click(screen.getByRole("button",{name:"Закрыть"}));
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  client.clear();
  });
  it("shows measured SLA separately and preserves missing durations",()=>{
   const config:ReportConfig={...cfg,mode:"flow",metrics:["process_sla","stage_visits"]};

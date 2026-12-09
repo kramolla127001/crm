@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState,useRef } from "react";
+import { createFileRoute,useNavigate } from "@tanstack/react-router";
+import { useState,useRef,useEffect } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,23 +14,30 @@ import { RequestActivity } from "@/components/requests/request-activity";
 import { LocalApiError } from "@/lib/local-client";
 import { prepareConfiguredCreateAttempt,completeCreateAttempt,discardCreateAttempt } from "@/lib/request-create-attempt";
 import { listRequests,listCreationOptions,getRequest,createConfiguredRequest,getInitialFieldOptions,listInitialResponsibles,editRequestDescription,transitionRequest,setParticipant,setStageResponsibles,handoffRequestMany,setTransitionApproval,setRequestFields,type FieldValue,
- optionKey,optionLabel,blockedReason,type RequestDetail,type CreateOption } from "@/lib/api/requests";
+ optionKey,optionLabel,blockedReason,requestRouteSearch,type RequestDetail,type CreateOption } from "@/lib/api/requests";
 
-export const Route=createFileRoute("/_app/requests")({component:RequestsPage});
+export const Route=createFileRoute("/_app/requests")({validateSearch:requestRouteSearch,component:RequestsPage});
 function RequestsPage(){
  const me=useMe();
- return <Workspace key={me.id} userId={me.id}/>;
+ const {request}=Route.useSearch();
+ return <Workspace key={me.id} userId={me.id} selected={request??null}/>;
 }
-function Workspace({userId}:{userId:string}){
+function Workspace({userId,selected}:{userId:string;selected:string|null}){
  const client=useQueryClient();
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
  const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),retry:false,staleTime:0});
- const [selected,setSelected]=useState<string|null>(null);
+ const navigate=useNavigate({from:"/requests"});
+ const mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ function setSelected(next:string|null){
+  if(mounted.current)void navigate({search:next?{request:next}:{},replace:next===null,resetScroll:next!==null});
+ }
  const [creating,setCreating]=useState(false);
+ useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
- const options=useQuery({queryKey:["canonical-create-options",userId,offset],queryFn:()=>listCreationOptions(offset),enabled:creating,retry:false,staleTime:0});
- const detail=useQuery({queryKey:["canonical-request-detail",userId,selected],queryFn:()=>getRequest(selected!),enabled:!!selected,retry:false,staleTime:0});
+ const options=useQuery({queryKey:["canonical-create-options",userId,offset],queryFn:()=>listCreationOptions(offset),enabled:creating&&!selected,retry:false,staleTime:0});
+ const detail=useQuery({queryKey:["canonical-request-detail",userId,selected],queryFn:()=>getRequest(selected!),enabled:!!selected,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(false);
  const [error,setError]=useState("");
@@ -74,7 +81,7 @@ function Workspace({userId}:{userId:string}){
    <Button disabled={disabled||creating} onClick={()=>{setCreating(true);setSelected(null);setOffset(0);setNotice("");}}>Создать заявку</Button>
    <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить список</Button>
   </div>
-  {creating&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  {creating&&!selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Новая заявка</h2><Button variant="outline" disabled={busy} onClick={()=>setCreating(false)}>Закрыть</Button></div>
    <p className="text-sm text-muted-foreground">Повторная отправка с теми же данными не создаст дубль, пока операция не подтверждена. Ключ сохраняется в этой вкладке.</p>
    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{
@@ -98,6 +105,17 @@ function Workspace({userId}:{userId:string}){
      <Button variant="outline" disabled={disabled||options.data.next_offset===null||options.isFetching} onClick={()=>{if(options.data?.next_offset!=null)setOffset(options.data.next_offset);}}>Далее</Button></div>
    </>}
   </section>}
+  {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
+   <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
+   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
+    onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch);setNotice("Поля сохранены.");})}
+    onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
+    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}
+    onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsibles(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственные за этап изменены.");})}
+    onApproval={(stage,approved)=>void mutate(async()=>{await setTransitionApproval(detail.data.id,detail.data.revision,stage,approved);setNotice(approved?"Подтверждение сохранено.":"Подтверждение отозвано.");})}
+    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
+    onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
+  </section>}
   {list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
@@ -106,17 +124,6 @@ function Workspace({userId}:{userId:string}){
    </table></div>}
    <div className="flex gap-2"><Button variant="outline" disabled={busy||cursors.length===1||list.isFetching} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button>
     <Button variant="outline" disabled={busy||list.data.next_before===null||list.isFetching} onClick={()=>{const next=list.data?.next_before;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div>
-  </section>}
-  {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
-   <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
-   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
-    onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch);setNotice("Поля сохранены.");})}
-    onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
-    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}
-    onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsibles(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственные за этап изменены.");})}
-    onApproval={(stage,approved)=>void mutate(async()=>{await setTransitionApproval(detail.data.id,detail.data.revision,stage,approved);setNotice(approved?"Подтверждение сохранено.":"Подтверждение отозвано.");})}
-    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
-    onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
  </div>;
 }

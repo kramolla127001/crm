@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
+import {requestRouteSearch,listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const option:CreateOption={process_id:"p",process_name:"Process",department_id:"d",department_name:"Department",team_id:"t",team_name:"Team"};
@@ -9,6 +9,15 @@ describe("canonical request workspace",()=>{
   expect(optionLabel(option)).toBe("Process / Department / Team");
   expect(blockedReason("participant")).not.toBeNull();
   expect(blockedReason(null)).toBeNull();
+ });
+ it("accepts only a single canonical request UUID from a deep link",()=>{
+  const id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  expect(requestRouteSearch({request:id})).toEqual({request:id});
+  expect(requestRouteSearch({request:id.toUpperCase(),role:"admin"})).toEqual({request:id});
+  for(const request of [undefined,null,42,"",["a",id],{id},id+"/edit",id+"?role=admin"," "+id]){
+   expect(requestRouteSearch({request})).toEqual({});
+  }
+  expect(requestRouteSearch({})).toEqual({});
  });
  it("sends explicit read and write operations with decimal revisions",async()=>{
   const revision="9007199254740993";
