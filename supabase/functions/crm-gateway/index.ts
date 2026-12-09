@@ -447,6 +447,27 @@ Deno.serve(async (req) => {
       if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // E6 analytics library: explicit fixed endpoints and publication authorization in SQL.
+    if (op === "crm_analytics_library_list" || op === "crm_analytics_audience_options" || op === "crm_analytics_library_save" || op === "crm_analytics_library_archive" || op === "crm_analytics_library_run") {
+      const validRevision=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
+      const validKind=data.kind==="report"||data.kind==="dashboard";
+      const object=(v:unknown,max:number)=>!!v&&typeof v==="object"&&!Array.isArray(v)&&JSON.stringify(v).length<=max;
+      if ((op==="crm_analytics_library_list"&&data.after!==null&&!isUuid(data.after))||
+          (op==="crm_analytics_audience_options"&&!validKind)||
+          (op==="crm_analytics_library_save"&&(!validKind||typeof data.name!=="string"||data.name.length>120||!object(data.definition,65536)||!object(data.audience,16384)||!((data.id===null&&data.revision===null)||(isUuid(data.id)&&validRevision(data.revision)))))||
+          (op==="crm_analytics_library_archive"&&(!isUuid(data.id)||!validRevision(data.revision)||typeof data.archived!=="boolean"))||
+          (op==="crm_analytics_library_run"&&(!isUuid(data.id)||!validRevision(data.revision)||(data.tile!==null&&(typeof data.tile!=="string"||!/^[A-Za-z0-9_-]{1,64}$/.test(data.tile))))))
+        return respond({error:"Некорректная конфигурация библиотеки аналитики."},400);
+      const rpcName=op==="crm_analytics_library_list"?"local_crm_analytics_library_list":op==="crm_analytics_audience_options"?"local_crm_analytics_audience_options":op==="crm_analytics_library_save"?"local_crm_analytics_library_save":op==="crm_analytics_library_archive"?"local_crm_analytics_library_archive":"local_crm_analytics_library_run";
+      const params=op==="crm_analytics_library_list"?{p_token:token,p_after:data.after}:op==="crm_analytics_audience_options"?{p_token:token,p_kind:data.kind}:
+       op==="crm_analytics_library_save"?{p_token:token,p_id:data.id,p_revision:data.revision,p_kind:data.kind,p_name:data.name,p_definition:data.definition,p_audience:data.audience}:
+       op==="crm_analytics_library_archive"?{p_token:token,p_id:data.id,p_revision:data.revision,p_archived:data.archived}:{p_token:token,p_id:data.id,p_revision:data.revision,p_tile:data.tile};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if(error?.code==="PGRST202"||error?.code==="42883"||error?.code==="55000")return respond({error:"Библиотека аналитики ещё не подключена полностью.",code:"E6_NOT_AVAILABLE"},503);
+      if(error?.code==="40001"||error?.code==="23505")return respond({error:"Конфигурация изменилась или название уже используется. Обновите список.",code:"REPORT_CONFLICT"},409);
+      if(error?.code==="22023"||error?.code==="22008"||error?.code==="22007")return respond({error:"Проверьте параметры, аудиторию или лимит библиотеки.",code:"REPORT_INVALID"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E6 personal report definitions; fixed RPC mapping, server owns actor/scope.
     if (op === "crm_reports_list" || op === "crm_report_save" || op === "crm_report_archive_set" || op === "crm_report_processes" || op === "crm_report_run") {
       const revision=data.revision;
