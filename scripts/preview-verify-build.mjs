@@ -45,6 +45,14 @@ deno("deno-wip-test",["test","--no-config","docs/e3/wip-gateway.deno.test.ts"]);
 deno("deno-analytics-check",["check","--no-config","supabase/functions/crm-gateway/analytics-routes.ts","docs/e6/analytics-gateway.deno.test.ts"]);
 deno("deno-analytics-test",["test","--no-config","docs/e6/analytics-gateway.deno.test.ts"]);
 deno("deno-full-gateway",["check","--no-config","--no-lock","supabase/functions/crm-gateway/index.ts"]);
+// Current verified backend bytes are independently packageable without history.
+const backendTemp=mkdtempSync(join(tmpdir(),"crm-backend-candidate-"));
+try{
+ const out=join(backendTemp,"backend");
+ if(run("current-backend-package","node",["scripts/prepare-preview-backend-candidate.mjs",out])){
+  run("backend-checksums","sha256sum",["-c","SHA256SUMS"],{cwd:out});
+ }
+}finally{rmSync(backendTemp,{recursive:true,force:true});}
 const manifest=JSON.parse(readFileSync("docs/release/PREVIEW_E3_E6_RELEASE_CANDIDATE.json","utf8"));
 const rehearsal=JSON.parse(readFileSync("docs/release/PREVIEW_E3_E6_REHEARSAL.json","utf8"));
 const earlier=JSON.parse(readFileSync("docs/release/PREVIEW_E3_E4_MANIFEST.json","utf8"));

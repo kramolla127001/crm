@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "purpose": "Current-checkout backend candidate only, never automatic deployment",
+  "deployment_authorized": false,
+  "accepted": false,
+  "target": {
+    "branch": "preview",
+    "project_ref": "viyntuqohngjqdtdlnhg",
+    "migration_count": 28,
+    "last_migration": "20261207111909",
+    "gateway_version": 19,
+    "gateway_bundle_sha256": "38f9b0936eae19d68367c7522eb0b5d3d681eacd987ac1e492cf09f86a272767",
+    "verify_jwt": false
+  },
+  "frontend_source_commit": "2766ac46fe096ce884c755322ee5dac530b46a7d",
+  "frontend_pins": [
+    {
+      "path": "src/lib/api/requests.ts",
+      "blob": "ed8d193d9ce47a694014c4ae328ccc93ec7f932b"
+    },
+    {
+      "path": "src/lib/api/analytics-reports.ts",
+      "blob": "5194b60c3a89e2b7138be74bd0a3d1ccb7d6a4e6"
+    },
+    {
+      "path": "src/lib/analytics-export.ts",
+      "blob": "48bdb775e01c19a3baa5d3deec50dc4aa18d99ca"
+    },
+    {
+      "path": "src/components/analytics/report-builder.tsx",
+      "blob": "d3bc00c403cb0212d5292130f2ab85cd547e8b94"
+    },
+    {
+      "path": "src/lib/api/system-settings.ts",
+      "blob": "cb667030e0006a8eaf6520d88bc42ac0b23da926"
+    },
+    {
+      "path": "vercel.json",
+      "blob": "695ba27afe8d840af6fcddf82bd53ee8e624aa4a"
+    },
+    {
+      "path": "package.json",
+      "blob": "8a9803ab66be3fbba0b72b10418a2032fdaf9d0a"
+    },
+    {
+      "path": "bun.lock",
+      "blob": "fbe24fac692947e595e7cb7c1968be37e3c61e8a"
+    }
+  ],
+  "reference_manifests": [
+    {
+      "path": "docs/release/PREVIEW_E3_E6_RELEASE_CANDIDATE.json",
+      "blob": "604284de61c03c0b3c2085f6ac6792c8293280d5"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E6_REHEARSAL.json",
+      "blob": "a19414091d8c8baa7e72588901582dc66da6d4c3"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E4_MANIFEST.json",
+      "blob": "045f81058af3185a6737532de2851c9180ea92c8"
+    }
+  ],
+  "selected_gateway_index_blob": "225631b9ef551b0d84c6b2d3f92d0596c08e6fb3"
+}

@@ -29,3 +29,7 @@ The assembler only prepares files, does not execute SQL or deploy. Source and ma
 ## Current blocker
 
 CI 48318809299 failed without step details. Both job logs returned 404 BlobNotFound. Source comparison and previous rollback SQL/role rehearsals passed, but full checkout assembly and browser acceptance are not verified. No permanent cloud changes authorized.
+
+## Current Preview source and backend preparation
+
+The historical package above remains pinned to pre-correction frontend 6bc2e73. For current Preview use the backend-only manifest PREVIEW_E3_E6_BACKEND_CANDIDATE.json with frontend source 2766ac46fe096ce884c755322ee5dac530b46a7d (subsequent packaging/documentation changes do not change app source). From checkout root: `node scripts/prepare-preview-backend-candidate.mjs /tmp/crm-current-backend`, then `cd /tmp/crm-current-backend && sha256sum -c SHA256SUMS`. This is independent of Git history and emits 24 exact candidate files, 13 selected Gateway files, two rollback-only rehearsals and explicit ordered plan. It does not archive frontend, reconstruct v19, register migrations, or grant deployment approval. Full Vitest and live authenticated acceptance are still required.
