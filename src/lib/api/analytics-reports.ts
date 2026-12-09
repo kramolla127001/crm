@@ -1,13 +1,13 @@
 import {gateway} from "../local-client";
 import {analyticsPeriodProblem,analyticsMonth} from "./canonical-analytics";
 export const reportMetrics={
- cohort:["created","open_now","terminal_now","created_by_day","stage_distribution"],
+ cohort:["created","open_now","terminal_now","created_by_day","stage_distribution","by_process","by_department","by_team"],
  flow:["transitions","terminal_entries","outcomes","duration_by_mode","stage_visits","process_sla","stage_sla"]
 } as const;
 export type ReportMode=keyof typeof reportMetrics;
 export type ReportMetric=typeof reportMetrics[ReportMode][number];
 export const metricLabels:Record<ReportMetric,string>={
- created:"Создано за период",open_now:"Незавершённые сейчас",terminal_now:"На конечных этапах сейчас",created_by_day:"Создание по дням",stage_distribution:"Текущее распределение по этапам",
+ created:"Создано за период",open_now:"Незавершённые сейчас",terminal_now:"На конечных этапах сейчас",created_by_day:"Создание по дням",stage_distribution:"Текущее распределение по этапам",by_process:"Когорта по бизнес-процессам",by_department:"Когорта по подразделениям",by_team:"Когорта по командам",
  transitions:"Переходы за период",terminal_entries:"Входы на конечные этапы",outcomes:"Результаты завершения",duration_by_mode:"Lead Time и Cycle Time по модели времени",stage_visits:"Длительность посещений этапов",process_sla:"SLA процессов по модели времени",stage_sla:"SLA этапов"
 };
 export const reportPeriods={fixed:"Фиксированный период",current_month:"Текущий месяц",previous_month:"Предыдущий месяц",last_7_days:"Последние 7 календарных дней (включая сегодня)",last_30_days:"Последние 30 календарных дней (включая сегодня)"} as const;
@@ -16,7 +16,9 @@ export type ReportConfig={version:1;mode:ReportMode;period?:ReportPeriod;from:st
 export type SavedReport={id:string;name:string;config:ReportConfig;archived:boolean;revision:string;updated_at:string};
 export type ProcessOption={id:string;name:string};
 export type ReportResult={from:string;until:string;timezone:string;as_of:string;excluded_incomplete_requests:string;metrics:Partial<Record<ReportMetric,string|Record<string,string>|Record<string,string|number|boolean|null>[]>>};
-export function defaultReport(timezone:string,mode:ReportMode="cohort"):ReportConfig{return {version:1,mode,...analyticsMonth(timezone),process_id:null,metrics:[...reportMetrics[mode]]};}
+// Breakdown metrics are opt-in to avoid changing legacy defaults and query work.
+function defaultMetrics(mode:ReportMode):ReportMetric[]{return mode==="cohort"?["created","open_now","terminal_now","created_by_day","stage_distribution"]:[...reportMetrics.flow];}
+export function defaultReport(timezone:string,mode:ReportMode="cohort"):ReportConfig{return {version:1,mode,...analyticsMonth(timezone),process_id:null,metrics:defaultMetrics(mode)};}
 export function reportConfigProblem(config:ReportConfig):string|null{
  if(config.version!==1||!Object.hasOwn(reportMetrics,config.mode))return "Версия или тип отчёта не поддерживаются.";
  const allowed:readonly string[]=reportMetrics[config.mode];
@@ -26,7 +28,7 @@ export function reportConfigProblem(config:ReportConfig):string|null{
  return analyticsPeriodProblem(config.from,config.until);
 }
 export function reportPeriodLabel(config:ReportConfig):string{return !config.period||config.period==="fixed"?config.from+" — "+config.until+" (не включая)":reportPeriods[config.period];}
-export function switchReportMode(config:ReportConfig,mode:ReportMode):ReportConfig{return {...config,mode,metrics:[...reportMetrics[mode]]};}
+export function switchReportMode(config:ReportConfig,mode:ReportMode):ReportConfig{return {...config,mode,metrics:defaultMetrics(mode)};}
 export function moveReportMetric(config:ReportConfig,metric:ReportMetric,step:-1|1):ReportConfig{
  const metrics=[...config.metrics],i=metrics.indexOf(metric),j=i+step;
  if(i<0||j<0||j>=metrics.length)return config;

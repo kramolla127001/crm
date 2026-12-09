@@ -1,15 +1,18 @@
 \ir report-builder.candidate.sql
 DO $test$
-DECLARE rev bigint; reporter text; other_role text; pr uuid; cfg jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
+DECLARE rev bigint; reporter text; other_role text; pr uuid; outside_pr uuid; cfg jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
 BEGIN
  SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
  SELECT role INTO STRICT reporter FROM public.profiles WHERE id=private.local_actor('fixture-token-6');
  SELECT role INTO STRICT other_role FROM public.profiles WHERE id=private.local_actor('published-access-staff');
  IF reporter=other_role THEN RAISE EXCEPTION 'Independent fixture roles required';END IF;
  SELECT id INTO STRICT pr FROM private.e1_processes WHERE name='Analytics version policy fixture';
+ SELECT id INTO STRICT outside_pr FROM private.e1_processes WHERE name='Grouped predicate fixture';
  cfg:=jsonb_build_object('version',1,'mode','cohort','from','2026-01-05','until','2026-01-06','process_id',pr,'metrics',jsonb_build_array('created','created_by_day'));
  flow_cfg:=cfg||'{"mode":"flow","metrics":["process_sla","stage_visits"]}';
  PERFORM private.crm_validate_report_config(cfg);
+ PERFORM private.crm_validate_report_config(cfg||'{"metrics":["by_process","by_department","by_team"]}');
+ BEGIN PERFORM private.crm_validate_report_config(flow_cfg||'{"metrics":["by_process"]}');RAISE EXCEPTION 'Cohort breakdown accepted in flow';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  FOR bad IN SELECT x FROM jsonb_array_elements(jsonb_build_array('null'::jsonb,cfg-'metrics',cfg||'{"unknown":true}',cfg||'{"version":2}',cfg||'{"metrics":[]}',cfg||'{"metrics":["created","created"]}',cfg||'{"metrics":["process_sla"]}',cfg||'{"metrics":[null]}',cfg||'{"from":"2026-02-30"}',cfg||'{"until":"2028-01-01"}',cfg||'{"process_id":"bad-id"}',cfg||'{"mode":"invalid"}')) x LOOP
   BEGIN PERFORM private.crm_validate_report_config(bad);RAISE EXCEPTION 'Invalid config accepted';EXCEPTION WHEN invalid_parameter_value THEN rejected:=rejected+1;END;
  END LOOP;
@@ -41,6 +44,12 @@ BEGIN
  BEGIN PERFORM public.local_crm_report_archive_set('published-access-staff',report_id,0,true);RAISE EXCEPTION 'Cross-owner archive';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  v:=public.local_crm_report_run('fixture-token-6',cfg);
  IF v#>>'{metrics,created}' IS DISTINCT FROM '1' OR (v->'metrics')?'open_now' OR (v->'metrics')?'stage_distribution' OR v::text LIKE '%SYNTHETIC_REPORT_PRIVATE_TITLE%' THEN RAISE EXCEPTION 'Scoped projection';END IF;
+ v:=public.local_crm_report_run('fixture-token-6',cfg||'{"metrics":["by_process","by_department","by_team"]}');
+ IF v#>>'{metrics,by_process,0,group_id}' IS DISTINCT FROM pr::text OR v#>>'{metrics,by_process,0,created}' IS DISTINCT FROM '1'
+ OR v#>>'{metrics,by_process,0,terminal_now}' IS DISTINCT FROM '1' OR v#>>'{metrics,by_department,0,created}' IS DISTINCT FROM '1' OR v#>>'{metrics,by_team,0,created}' IS DISTINCT FROM '1'
+ OR jsonb_array_length(v#>'{metrics,by_process}')<>1 OR (v->'metrics')?'created' THEN RAISE EXCEPTION 'Scoped cohort breakdown';END IF;
+ v:=public.local_crm_report_run('fixture-token-6',cfg||jsonb_build_object('process_id',outside_pr,'metrics',jsonb_build_array('by_process')));
+ IF v#>'{metrics,by_process}' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Breakdown scope leak';END IF;
  v:=public.local_crm_report_run('fixture-token-6',flow_cfg);
  IF v#>>'{metrics,process_sla,0,breached}' IS DISTINCT FROM '1' OR (v#>'{metrics,process_sla,0}')?'lead_mean_seconds' OR jsonb_array_length(v#>'{metrics,stage_visits}')<>2 OR (v#>'{metrics,stage_visits,0}')?'sla_breached' OR (v->'metrics')?'outcomes' THEN RAISE EXCEPTION 'Selected flow/SLA projection';END IF;
  r:=public.local_crm_report_save('fixture-token-6',report_id,0,'Renamed fixture',flow_cfg);
@@ -60,6 +69,7 @@ BEGIN
  BEGIN PERFORM public.local_crm_report_run('fixture-token-6',cfg);RAISE EXCEPTION 'Saved report retained revoked access';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.local_crm_reports_list('fixture-token-6');RAISE EXCEPTION 'Revoked list';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  RESET ROLE;
+ IF has_function_privilege('service_role','private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb)','EXECUTE') OR has_function_privilege('authenticated','private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb)','EXECUTE') OR has_function_privilege('anon','private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Breakdown helper ACL';END IF;
  IF has_table_privilege('service_role','private.crm_analytics_reports','SELECT,INSERT,UPDATE,DELETE') OR has_function_privilege('service_role','private.crm_report_project(jsonb,jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_report_run(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Report ACL';END IF;
  IF NOT EXISTS(SELECT 1 FROM private.crm_analytics_reports WHERE id=report_id AND config=flow_cfg AND NOT archived AND revision=3) THEN RAISE EXCEPTION 'Revocation destroyed report definition';END IF;
 END $test$;

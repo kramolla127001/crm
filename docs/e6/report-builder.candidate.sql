@@ -83,7 +83,7 @@ BEGIN
  SELECT timezone INTO zone FROM private.crm_system_settings WHERE singleton;
  PERFORM private.crm_analytics_period(a,b,zone);
  IF p_config->'process_id'<>'null'::jsonb AND (jsonb_typeof(p_config->'process_id') IS DISTINCT FROM 'string' OR p_config->>'process_id' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') THEN RAISE EXCEPTION 'Invalid process filter' USING errcode='22023';END IF;
- allowed:=CASE p_config->>'mode' WHEN 'cohort' THEN ARRAY['created','open_now','terminal_now','created_by_day','stage_distribution'] ELSE ARRAY['transitions','terminal_entries','outcomes','duration_by_mode','stage_visits','process_sla','stage_sla'] END;
+ allowed:=CASE p_config->>'mode' WHEN 'cohort' THEN ARRAY['created','open_now','terminal_now','created_by_day','stage_distribution','by_process','by_department','by_team'] ELSE ARRAY['transitions','terminal_entries','outcomes','duration_by_mode','stage_visits','process_sla','stage_sla'] END;
  IF jsonb_typeof(p_config->'metrics') IS DISTINCT FROM 'array' OR jsonb_array_length(p_config->'metrics') NOT BETWEEN 1 AND cardinality(allowed) THEN RAISE EXCEPTION 'Invalid report metrics' USING errcode='22023';END IF;
  FOR m IN SELECT value FROM jsonb_array_elements(p_config->'metrics') LOOP
   IF jsonb_typeof(m) IS DISTINCT FROM 'string' OR NOT(m#>>'{}'=ANY(allowed)) THEN RAISE EXCEPTION 'Unsupported report metric' USING errcode='22023';END IF;
@@ -201,6 +201,49 @@ END;
 $f$;
 REVOKE ALL ON FUNCTION private.crm_report_project(jsonb,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Optional creation-cohort breakdowns. Names only from groups with visible requests.
+CREATE FUNCTION private.crm_report_cohort_breakdowns(p_actor uuid,p_from date,p_until date,p_process uuid,p_metrics jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+DECLARE zone text; period tstzrange; result jsonb; oversized boolean;
+BEGIN
+ SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
+ period:=private.crm_analytics_period(p_from,p_until,zone);
+ WITH visible AS MATERIALIZED (
+  SELECT q.process_id,q.department_id,q.team_id,s.is_terminal
+  FROM private.crm_requests q JOIN private.crm_process_stages s ON s.id=q.stage_id AND s.version_id=q.version_id
+  WHERE q.created_at>=lower(period) AND q.created_at<upper(period)
+   AND (p_process IS NULL OR q.process_id=p_process)
+   AND private.crm_has_request_permission_for_user(p_actor,'analytics.canonical_view',q.id)
+ ), grouped AS MATERIALIZED (
+  SELECT d.metric,d.group_id,count(*) AS created,count(*) FILTER(WHERE NOT v.is_terminal) AS open_now,count(*) FILTER(WHERE v.is_terminal) AS terminal_now
+  FROM visible v CROSS JOIN LATERAL (VALUES ('by_process',v.process_id),('by_department',v.department_id),('by_team',v.team_id)) d(metric,group_id)
+  WHERE p_metrics?d.metric GROUP BY d.metric,d.group_id
+ ), limits AS (
+  SELECT coalesce(bool_or(n>200),false) AS exceeded FROM (SELECT count(*) n FROM grouped GROUP BY metric) x
+ ), named AS (
+  SELECT g.*,CASE g.metric WHEN 'by_process' THEN p.name WHEN 'by_department' THEN dep.name WHEN 'by_team' THEN t.name END AS group_name,
+   CASE WHEN g.metric='by_team' THEN td.name ELSE NULL END AS department_name
+  FROM grouped g
+  LEFT JOIN private.e1_processes p ON g.metric='by_process' AND p.id=g.group_id
+  LEFT JOIN private.e1_departments dep ON g.metric='by_department' AND dep.id=g.group_id
+  LEFT JOIN private.e1_teams t ON g.metric='by_team' AND t.id=g.group_id
+  LEFT JOIN private.e1_departments td ON td.id=t.department_id
+  WHERE NOT (SELECT exceeded FROM limits)
+ ), buckets AS (
+  SELECT metric,jsonb_agg(jsonb_build_object('group_id',group_id,'group_name',group_name,'department_name',department_name,
+    'created',created::text,'open_now',open_now::text,'terminal_now',terminal_now::text) ORDER BY group_name NULLS LAST,group_id NULLS LAST) AS rows
+  FROM named GROUP BY metric
+ )
+ SELECT coalesce(jsonb_object_agg(k,coalesce(b.rows,'[]'::jsonb)),'{}'::jsonb),(SELECT exceeded FROM limits)
+ INTO result,oversized
+ FROM unnest(ARRAY['by_process','by_department','by_team']) AS keys(k) LEFT JOIN buckets b ON b.metric=k WHERE p_metrics?k;
+ IF oversized THEN RAISE EXCEPTION 'Select narrower analytics filters' USING errcode='22023';END IF;
+ RETURN result;
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.crm_report_cohort_breakdowns(uuid,date,date,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION public.local_crm_report_run(p_token text,p_config jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
@@ -214,7 +257,16 @@ BEGIN
   a:=bounds[1];b:=bounds[2];
   PERFORM private.crm_analytics_period(a,b,zone);
  END IF;
- IF p_config->>'mode'='cohort' THEN result:=public.local_crm_analytics_overview(p_token,a,b,pr);
+ IF p_config->>'mode'='cohort' THEN
+  IF (p_config->'metrics')?|ARRAY['created','open_now','terminal_now','created_by_day','stage_distribution'] THEN
+   result:=public.local_crm_analytics_overview(p_token,a,b,pr);
+  ELSE
+   SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
+   result:=jsonb_build_object('from',a,'until',b,'timezone',zone,'as_of',statement_timestamp());
+  END IF;
+  IF (p_config->'metrics')?|ARRAY['by_process','by_department','by_team'] THEN
+   result:=result||private.crm_report_cohort_breakdowns(actor,a,b,pr,p_config->'metrics');
+  END IF;
  ELSE result:=public.local_crm_analytics_flow(p_token,a,b,pr);END IF;
  RETURN private.crm_report_project(p_config,result);
 END;
