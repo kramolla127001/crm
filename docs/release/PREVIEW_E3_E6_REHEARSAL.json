@@ -129,5 +129,11 @@
         }
       ]
     }
-  ]
+  ],
+  "functional_fixture": {
+    "source": "1a4cb4ad26a8aebd014c6f1693cf92c15d66844d",
+    "path": "docs/e6/preview-auth-rehearsal.sql",
+    "blob": "5b7d7e6eded5c5e08872a06e75334cd9ef2168f0",
+    "requires_empty_preview": true
+  }
 }
