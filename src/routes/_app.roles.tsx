@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { createProcessRole } from "@/lib/api/processes";
-import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, SCOPE_LABELS, configuredGrant,configuredGrantSummary,roleOperationGroups,roleConfigurationWarnings,
+import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, operationScopeLabel, configuredGrant,configuredGrantSummary,roleOperationGroups,roleConfigurationWarnings,
   type Grant, type AdminOperation, type AdminRole, type RoleAdminSnapshot } from "@/lib/api/role-admin";
 
 export const Route = createFileRoute("/_app/roles")({component: RolesPage});
@@ -123,7 +123,7 @@ function GrantEditor({operation,original,snapshot,disabled,onSave}:{operation:Ad
   return <div className="space-y-3 rounded-md border bg-background p-4">
     <h3 className="font-medium">{operation.label}</h3>
     <fieldset disabled={disabled} className="grid gap-2 sm:grid-cols-2">
-      {operation.scopes.map(scope=><label key={scope} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={grant.scopes.includes(scope)} onChange={e=>setGrant(g=>toggleScope(g,scope,e.target.checked))}/>{SCOPE_LABELS[scope]}</label>)}
+      {operation.scopes.map(scope=><label key={scope} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={grant.scopes.includes(scope)} onChange={e=>setGrant(g=>toggleScope(g,scope,e.target.checked))}/>{operationScopeLabel(operation.key,scope)}</label>)}
     </fieldset>
     {operation.key==="tasks.create"&&<p className="text-sm text-muted-foreground">При создании назначение ещё отсутствует. Область «Созданные» допускает создание без команды и подразделения.</p>}
     {grant.scopes.includes("process")&&<fieldset disabled={disabled} className="space-y-2 rounded-md border p-3">
