@@ -26,8 +26,7 @@ export function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const items = [
-    { to: "/tasks", label: "Прежние заявки", icon: FolderKanban, show: settings.navigation.legacy_tasks },
-    { to: "/requests", label: "Универсальные заявки", icon: FolderKanban, show: true },
+    { to: "/requests", label: "Заявки", icon: FolderKanban, show: true },
     { to: "/canonical-boards", label: "Универсальные доски", icon: PanelsTopLeft, show: true },
     { to: "/products", label: "Товары", icon: Package, show: settings.navigation.catalog && hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: settings.navigation.storage && canViewStylistStorage(me) },
