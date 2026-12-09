@@ -334,7 +334,7 @@ REVOKE ALL ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,t
 GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb) TO service_role;
 
 -- The browser cannot supply a replacement report config or a historical relative-period clock.
-CREATE FUNCTION public.local_crm_analytics_library_drilldown(p_token text,p_id uuid,p_revision bigint,p_tile text,p_filters jsonb,p_from date,p_until date,p_zone text,p_metric text,p_bucket jsonb,p_after uuid DEFAULT NULL)
+CREATE FUNCTION public.local_crm_analytics_library_drilldown(p_token text,p_id uuid,p_revision bigint,p_tile text,p_filters jsonb,p_from date,p_until date,p_zone text,p_metric text,p_bucket jsonb,p_after text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
 DECLARE cfg jsonb; zone text; a date; b date; bounds date[];
@@ -353,5 +353,5 @@ BEGIN
  RETURN public.local_crm_report_drilldown(p_token,cfg,zone,p_metric,p_bucket,p_after);
 END;
 $f$;
-REVOKE ALL ON FUNCTION public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,text) TO service_role;

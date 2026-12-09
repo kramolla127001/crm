@@ -55,6 +55,8 @@ describe("personal analytics reports",()=>{
   expect(drilldownBucket("by_team","group_name",{group_id:null})).toBeNull();
   expect(drilldownBucket("process_sla","breached")).toBeNull();
   expect(drilldownBucket("transitions","transitions")).toEqual({});
+  await runDrilldown({...relative,mode:"flow",metrics:["transitions"]},{from:"2026-02-01",until:"2026-03-01",timezone:"UTC"},"transitions",{},"9007199254740993");
+  expect(gateway).toHaveBeenLastCalledWith("crm_report_drilldown",{config:{...relative,mode:"flow",metrics:["transitions"],period:"fixed",from:"2026-02-01",until:"2026-03-01"},timezone:"UTC",metric:"transitions",bucket:{},after:"9007199254740993"});
   expect(drilldownBucket("terminal_entries","terminal_entries")).toEqual({});
   expect(drilldownBucket("outcomes","success")).toEqual({outcome:"success"});
   expect(drilldownBucket("stage_visits","visits",{process_id:"p",version_id:"v",stage_id:"s",time_mode:"working"})).toEqual({process_id:"p",version_id:"v",stage_id:"s",time_mode:"working",count:"visits"});

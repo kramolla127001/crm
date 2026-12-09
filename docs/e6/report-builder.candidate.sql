@@ -276,7 +276,7 @@ GRANT EXECUTE ON FUNCTION public.local_crm_report_run(text,jsonb) TO service_rol
 
 -- Same reconstruction, cutoff, candidate and budget rules as policy-flow aggregation.
 -- Keep these CTEs in sync with analytics-policy-flow.candidate.sql; no new event store.
-CREATE FUNCTION private.crm_report_flow_drilldown(p_token text,p_actor uuid,period tstzrange,p_process uuid,p_metric text,p_bucket jsonb,p_after uuid)
+CREATE FUNCTION private.crm_report_flow_drilldown(p_token text,p_actor uuid,period tstzrange,p_process uuid,p_metric text,p_bucket jsonb,p_after bigint)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $f$
 DECLARE cutoff timestamptz:=statement_timestamp(); result jsonb; groups bigint; candidates bigint; oversized boolean;
@@ -358,8 +358,8 @@ BEGIN
    AND private.crm_has_request_permission_for_user(p_actor,'history.view',m.id)
   ORDER BY e.id LIMIT 51
  ), items AS (SELECT * FROM page ORDER BY event_id LIMIT 50)
- SELECT jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object('id',id,'number',number::text,'created_at',created_at,'event_id',event_id,'event_revision',event_revision::text,'stage_name',stage_name,'to_stage_name',to_stage_name,'entered',entered,'departed',departed,'time_mode',time_mode,'seconds',round(seconds,3)::text) ORDER BY event_id),'[]'::jsonb),
-  'next_after',CASE WHEN (SELECT count(*) FROM page)>50 THEN (SELECT event_id FROM items ORDER BY event_id DESC LIMIT 1) ELSE NULL END,'as_of',cutoff),
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object('id',id,'number',number::text,'created_at',created_at,'event_id',event_id::text,'event_revision',event_revision::text,'stage_name',stage_name,'to_stage_name',to_stage_name,'entered',entered,'departed',departed,'time_mode',time_mode,'seconds',round(seconds,3)::text) ORDER BY event_id),'[]'::jsonb),
+  'next_after',CASE WHEN (SELECT count(*) FROM page)>50 THEN (SELECT event_id::text FROM items ORDER BY event_id DESC LIMIT 1) ELSE NULL END,'as_of',cutoff),
   (SELECT count(*) FROM stage_groups),(SELECT count(*) FROM ids),
   (EXISTS(SELECT 1 FROM histories WHERE total>10000) OR (SELECT exceeded FROM work_budget))
  INTO result,groups,candidates,oversized FROM items;
@@ -367,11 +367,11 @@ BEGIN
  RETURN result;
 END;
 $f$;
-REVOKE ALL ON FUNCTION private.crm_report_flow_drilldown(text,uuid,tstzrange,uuid,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.crm_report_flow_drilldown(text,uuid,tstzrange,uuid,text,jsonb,bigint) FROM PUBLIC,anon,authenticated,service_role;
 
 -- Live cohort or flow drill-down: explicit reporting and card visibility.
 -- Only a fixed minimal identity projection; no dynamic fields, history, titles or descriptions.
-CREATE FUNCTION public.local_crm_report_drilldown(p_token text,p_config jsonb,p_zone text,p_metric text,p_bucket jsonb,p_after uuid DEFAULT NULL)
+CREATE FUNCTION public.local_crm_report_drilldown(p_token text,p_config jsonb,p_zone text,p_metric text,p_bucket jsonb,p_after text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
 DECLARE actor uuid:=private.crm_report_actor(p_token); zone text; period tstzrange; a date; b date; pr uuid;
@@ -385,7 +385,11 @@ BEGIN
  IF p_zone IS DISTINCT FROM zone THEN RAISE EXCEPTION 'Reporting timezone changed' USING errcode='40001';END IF;
  a:=(p_config->>'from')::date;b:=(p_config->>'until')::date;pr:=(p_config->>'process_id')::uuid;
  period:=private.crm_analytics_period(a,b,zone);
- IF p_config->>'mode'='flow' THEN RETURN private.crm_report_flow_drilldown(p_token,actor,period,pr,p_metric,p_bucket,p_after);END IF;
+ IF p_config->>'mode'='flow' THEN
+  IF p_after IS NOT NULL AND (p_after !~ '^(0|[1-9][0-9]{0,18})$' OR p_after::numeric>9223372036854775807) THEN RAISE EXCEPTION 'Invalid event cursor' USING errcode='22023';END IF;
+  RETURN private.crm_report_flow_drilldown(p_token,actor,period,pr,p_metric,p_bucket,p_after::bigint);
+ END IF;
+ IF p_after IS NOT NULL AND p_after !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN RAISE EXCEPTION 'Invalid request cursor' USING errcode='22023';END IF;
  IF p_metric IN ('created','open_now','terminal_now') THEN
   IF p_bucket<>'{}'::jsonb THEN RAISE EXCEPTION 'Invalid total bucket' USING errcode='22023';END IF;
   state_filter:=p_metric;
@@ -407,7 +411,7 @@ BEGIN
  WITH page AS MATERIALIZED (
   SELECT q.id,q.number,q.created_at FROM private.crm_requests q JOIN private.crm_process_stages s ON s.id=q.stage_id AND s.version_id=q.version_id
   WHERE q.created_at>=lower(period) AND q.created_at<upper(period) AND (pr IS NULL OR q.process_id=pr)
-   AND (p_after IS NULL OR q.id>p_after)
+   AND (p_after IS NULL OR q.id>p_after::uuid)
    AND (state_filter IS NULL OR state_filter='created' OR (state_filter='open_now' AND NOT s.is_terminal) OR (state_filter='terminal_now' AND s.is_terminal))
    AND (p_metric<>'stage_distribution' OR (q.process_id=process_filter AND q.version_id=version_filter AND q.stage_id=stage_filter))
    AND (p_metric<>'by_process' OR q.process_id IS NOT DISTINCT FROM group_id)
@@ -422,5 +426,5 @@ BEGIN
  RETURN result;
 END;
 $f$;
-REVOKE ALL ON FUNCTION public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_report_drilldown(text,jsonb,text,text,jsonb,text) TO service_role;

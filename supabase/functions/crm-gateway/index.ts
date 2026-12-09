@@ -456,7 +456,7 @@ Deno.serve(async (req) => {
           (op==="crm_analytics_audience_options"&&!validKind)||
           (op==="crm_analytics_library_save"&&(!validKind||typeof data.name!=="string"||data.name.length>120||!object(data.definition,65536)||!object(data.audience,16384)||!((data.id===null&&data.revision===null)||(isUuid(data.id)&&validRevision(data.revision)))))||
           (op==="crm_analytics_library_archive"&&(!isUuid(data.id)||!validRevision(data.revision)||typeof data.archived!=="boolean"))||
-          (op==="crm_analytics_library_drilldown"&&(typeof data.from!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.from)||typeof data.until!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.until)||typeof data.timezone!=="string"||data.timezone.length>128||typeof data.metric!=="string"||data.metric.length>64||!object(data.bucket,1024)||(data.after!==null&&!isUuid(data.after))))||
+          (op==="crm_analytics_library_drilldown"&&(typeof data.from!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.from)||typeof data.until!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.until)||typeof data.timezone!=="string"||data.timezone.length>128||typeof data.metric!=="string"||data.metric.length>64||!object(data.bucket,1024)||(data.after!==null&&!isUuid(data.after)&&!validRevision(data.after))))||
           ((op==="crm_analytics_library_run"||op==="crm_analytics_library_drilldown")&&(!isUuid(data.id)||!validRevision(data.revision)||(data.filters!==undefined&&!object(data.filters,1024))||(data.tile!==null&&(typeof data.tile!=="string"||!/^[A-Za-z0-9_-]{1,64}$/.test(data.tile))))))
         return respond({error:"Некорректная конфигурация библиотеки аналитики."},400);
       const rpcName=op==="crm_analytics_library_list"?"local_crm_analytics_library_list":op==="crm_analytics_audience_options"?"local_crm_analytics_audience_options":op==="crm_analytics_library_save"?"local_crm_analytics_library_save":op==="crm_analytics_library_archive"?"local_crm_analytics_library_archive":op==="crm_analytics_library_drilldown"?"local_crm_analytics_library_drilldown":"local_crm_analytics_library_run";
@@ -475,7 +475,7 @@ Deno.serve(async (req) => {
       const validRevision=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
       const validConfig=!!data.config&&typeof data.config==="object"&&!Array.isArray(data.config)&&JSON.stringify(data.config).length<=8192;
       if ((op==="crm_report_run"&&!validConfig)||
-          (op==="crm_report_drilldown"&&(!validConfig||typeof data.timezone!=="string"||data.timezone.length>128||typeof data.metric!=="string"||data.metric.length>64||!data.bucket||typeof data.bucket!=="object"||Array.isArray(data.bucket)||JSON.stringify(data.bucket).length>1024||(data.after!==null&&!isUuid(data.after))))||
+          (op==="crm_report_drilldown"&&(!validConfig||typeof data.timezone!=="string"||data.timezone.length>128||typeof data.metric!=="string"||data.metric.length>64||!data.bucket||typeof data.bucket!=="object"||Array.isArray(data.bucket)||JSON.stringify(data.bucket).length>1024||(data.after!==null&&!isUuid(data.after)&&!validRevision(data.after))))||
           (op==="crm_report_save"&&(!validConfig||typeof data.name!=="string"||data.name.length>120||!((data.report_id===null&&revision===null)||(isUuid(data.report_id)&&validRevision(revision)))))||
           (op==="crm_report_archive_set"&&(!isUuid(data.report_id)||!validRevision(revision)||typeof data.archived!=="boolean"))||
           (op==="crm_report_processes"&&data.after!==null&&!isUuid(data.after)))
