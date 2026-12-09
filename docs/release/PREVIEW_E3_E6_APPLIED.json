@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "environment": "preview",
+  "project_ref": "viyntuqohngjqdtdlnhg",
+  "production_authorized": false,
+  "source_commit": "c94d64572ad612d1706479cc6d8d28637d93b372",
+  "owner_approved": true,
+  "migration": {
+    "version": "20261209154814",
+    "name": "crm_preview_e3_e6_pinned_release",
+    "path": "supabase/migrations/20261209154814_crm_preview_e3_e6_pinned_release.sql",
+    "recorded_sql_characters": 491838,
+    "exact_ledger_match": true,
+    "candidates": 24,
+    "counts_by_phase": {
+      "e3": 7,
+      "e4": 7,
+      "e5": 3,
+      "e6": 7
+    },
+    "migration_count": 29
+  },
+  "gateway": {
+    "name": "crm-gateway",
+    "version": 20,
+    "verify_jwt": false,
+    "status": "ACTIVE",
+    "selected_index_blob": "225631b9ef551b0d84c6b2d3f92d0596c08e6fb3",
+    "bundle_sha256": "7da612e034c2bef191dd5b915c0edc0e99bda2cc0d795210c1110f7e21d72e52",
+    "files": 13,
+    "employee_lifecycle_excluded": true
+  },
+  "evidence": {
+    "full_vitest": "pass",
+    "vercel_deployment": "dpl_2N5DiDdaww6e46QBcUvHDJyhQeJg",
+    "vercel_build": "error: source pin mismatch vercel.json",
+    "live_https_checks": 19,
+    "live_https_failures": 0,
+    "browser_acceptance": false,
+    "security_advisor": {
+      "info_rls_no_policy": 61,
+      "warn_extension_in_public": 1
+    }
+  },
+  "fixture": {
+    "role_suffix": "11e2f717f22f495e",
+    "users": 3,
+    "processes": 2,
+    "requests": 2,
+    "events": 7,
+    "personal_reports": 1,
+    "library_items": 2,
+    "active_test_sessions": 0,
+    "credentials_retained": false
+  },
+  "accepted": false
+}
