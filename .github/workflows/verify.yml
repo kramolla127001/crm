@@ -328,6 +328,12 @@ jobs:
         run: |
           deno check --no-config supabase/functions/crm-gateway/analytics-routes.ts docs/e6/analytics-gateway.deno.test.ts
           deno test --no-config docs/e6/analytics-gateway.deno.test.ts
+      - name: Set up Node for isolated client contracts
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Client session and export contracts
+        run: node --experimental-transform-types --test scripts/analytics-export-contract.test.mjs
       - name: Full Gateway source Deno check (including existing dependencies)
         # Typecheck only; never execute the deployed entry point or supply secrets.
         run: deno check --no-config --no-lock supabase/functions/crm-gateway/index.ts

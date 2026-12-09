@@ -1,0 +1,252 @@
+{
+  "provenance": {
+    "type": "actual rollback-only Preview RPC responses on synthetic fixtures, keys reordered",
+    "source": "5a9c46c1db477ab66c62b1f17844700788c83691",
+    "authorization_fixture": "1a4cb4ad26a8aebd014c6f1693cf92c15d66844d",
+    "captured_at": "2026-12-09T13:53:16.862532+00:00"
+  },
+  "cohort": {
+    "config": {
+      "version": 1,
+      "from": "2026-01-05",
+      "until": "2026-01-06",
+      "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+      "mode": "cohort",
+      "metrics": [
+        "created",
+        "open_now",
+        "terminal_now",
+        "created_by_day",
+        "stage_distribution",
+        "by_process",
+        "by_department",
+        "by_team"
+      ]
+    },
+    "result": {
+      "from": "2026-01-05",
+      "until": "2026-01-06",
+      "timezone": "UTC",
+      "as_of": "2026-12-09T13:53:16.862532+00:00",
+      "excluded_incomplete_requests": "0",
+      "metrics": {
+        "created": "1",
+        "open_now": "0",
+        "terminal_now": "1",
+        "created_by_day": [
+          {
+            "day": "2026-01-05",
+            "count": "1"
+          }
+        ],
+        "stage_distribution": [
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "0a0948a4-c764-4009-8eb4-36098263efe3",
+            "stage_name": "Done",
+            "terminal": true,
+            "count": "1"
+          }
+        ],
+        "by_process": [
+          {
+            "created": "1",
+            "open_now": "0",
+            "terminal_now": "1",
+            "department_name": null,
+            "group_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "group_name": "E6 rehearsal process a062af38556144b7"
+          }
+        ],
+        "by_department": [
+          {
+            "created": "1",
+            "open_now": "0",
+            "terminal_now": "1",
+            "department_name": null,
+            "group_id": null,
+            "group_name": null
+          }
+        ],
+        "by_team": [
+          {
+            "created": "1",
+            "open_now": "0",
+            "terminal_now": "1",
+            "department_name": null,
+            "group_id": null,
+            "group_name": null
+          }
+        ]
+      }
+    }
+  },
+  "flow": {
+    "config": {
+      "version": 1,
+      "from": "2026-01-05",
+      "until": "2026-01-06",
+      "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+      "mode": "flow",
+      "metrics": [
+        "transitions",
+        "terminal_entries",
+        "outcomes",
+        "duration_by_mode",
+        "stage_visits",
+        "process_sla",
+        "stage_sla"
+      ]
+    },
+    "result": {
+      "from": "2026-01-05",
+      "until": "2026-01-06",
+      "timezone": "UTC",
+      "as_of": "2026-12-09T13:53:16.862532+00:00",
+      "excluded_incomplete_requests": "0",
+      "metrics": {
+        "transitions": "4",
+        "terminal_entries": "1",
+        "outcomes": {
+          "success": "1",
+          "failure": "0",
+          "cancelled": "0",
+          "other": "0",
+          "unclassified": "0"
+        },
+        "duration_by_mode": [
+          {
+            "time_mode": "calendar",
+            "terminals": "1",
+            "lead_measured": "1",
+            "cycle_measured": "1",
+            "lead_mean_seconds": "28800.000",
+            "lead_median_seconds": "28800.000",
+            "cycle_mean_seconds": "21600.000",
+            "cycle_median_seconds": "21600.000"
+          }
+        ],
+        "stage_visits": [
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "fc666470-568a-491a-946b-a15cb4492cb6",
+            "stage_name": "Start",
+            "time_mode": "calendar",
+            "visits": "2",
+            "measured_visits": "2",
+            "total_seconds": "14400.000",
+            "mean_seconds": "7200.000",
+            "median_seconds": "7200.000"
+          },
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "86cbcf71-a565-4680-8dd6-cfb8cd7efbf8",
+            "stage_name": "Work",
+            "time_mode": "calendar",
+            "visits": "2",
+            "measured_visits": "2",
+            "total_seconds": "14400.000",
+            "mean_seconds": "7200.000",
+            "median_seconds": "7200.000"
+          }
+        ],
+        "process_sla": [
+          {
+            "time_mode": "calendar",
+            "measured": "1",
+            "breached": "1"
+          }
+        ],
+        "stage_sla": [
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "fc666470-568a-491a-946b-a15cb4492cb6",
+            "stage_name": "Start",
+            "time_mode": "calendar",
+            "measured": "2",
+            "breached": "0"
+          },
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "86cbcf71-a565-4680-8dd6-cfb8cd7efbf8",
+            "stage_name": "Work",
+            "time_mode": "calendar",
+            "measured": "2",
+            "breached": "2"
+          }
+        ]
+      }
+    }
+  },
+  "dashboard": {
+    "config": {
+      "version": 1,
+      "from": "2026-01-05",
+      "until": "2026-01-07",
+      "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+      "period": "fixed",
+      "mode": "flow",
+      "metrics": [
+        "transitions",
+        "process_sla",
+        "stage_sla"
+      ]
+    },
+    "result": {
+      "from": "2026-01-05",
+      "until": "2026-01-07",
+      "timezone": "UTC",
+      "as_of": "2026-12-09T13:53:16.862532+00:00",
+      "excluded_incomplete_requests": "0",
+      "metrics": {
+        "transitions": "4",
+        "process_sla": [
+          {
+            "time_mode": "calendar",
+            "measured": "1",
+            "breached": "1"
+          }
+        ],
+        "stage_sla": [
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "fc666470-568a-491a-946b-a15cb4492cb6",
+            "stage_name": "Start",
+            "time_mode": "calendar",
+            "measured": "2",
+            "breached": "0"
+          },
+          {
+            "process_id": "d1902459-16f2-45fa-bb70-96aeadb2bab2",
+            "process_name": "E6 rehearsal process a062af38556144b7",
+            "version_id": "c5b605bf-ecf9-4e03-89e9-e2c6d8d9c870",
+            "version_no": 1,
+            "stage_id": "86cbcf71-a565-4680-8dd6-cfb8cd7efbf8",
+            "stage_name": "Work",
+            "time_mode": "calendar",
+            "measured": "2",
+            "breached": "2"
+          }
+        ]
+      }
+    }
+  }
+}

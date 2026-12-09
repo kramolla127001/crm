@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
-import {downloadReport,type ExportSource,type ExportFormat} from "@/lib/analytics-export";
+import type {ExportSource,ExportFormat} from "@/lib/analytics-export";
+import {exportFreshReport} from "@/lib/analytics-export-session";
 import {Link} from "@tanstack/react-router";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
@@ -108,7 +109,7 @@ export function ReportResults({config,data,drilldownUserId,drilldownSource,expor
  }
  return <section className="space-y-4">
   <h2 className="font-semibold">Результаты отчёта</h2>
-  {exportLoad&&<ReportExport load={exportLoad}/>}
+  {exportLoad&&drilldownUserId&&<ReportExport userId={drilldownUserId} load={exportLoad}/>}
   <p className="text-sm text-muted-foreground">{data.from} — {data.until} (не включая), {data.timezone}. Рассчитано: {formatSystemTime(data.as_of,data.timezone)}.</p>
   {data.excluded_incomplete_requests!=="0"&&<p role="status">Исключено заявок с неполной историей: {data.excluded_incomplete_requests}.</p>}
   {config.metrics.map(k=>{const value=data.metrics[k];const cols=columns[k]??[];
@@ -130,13 +131,13 @@ function DrilldownPanel({userId,config,data,source,selection,onClose}:{userId:st
  <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={page.isFetching||cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button><Button type="button" variant="outline" disabled={page.isFetching||page.isError||!page.data?.next_after} onClick={()=>{const next=page.data?.next_after;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div></section>;
 }
 
-function ReportExport({load}:{load:()=>Promise<ExportSource>}){
+function ReportExport({userId,load}:{userId:string;load:()=>Promise<ExportSource>}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const running=useRef(false),mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  async function save(format:ExportFormat){
   if(running.current)return;running.current=true;setBusy(true);setError("");
-  try{const source=await load();if(mounted.current)downloadReport(source,format);}
+  try{await exportFreshReport(userId,load,format,()=>mounted.current);}
   catch(e){if(mounted.current)setError(e instanceof Error?e.message:"Не удалось экспортировать отчёт.");}
   finally{running.current=false;if(mounted.current)setBusy(false);}
  }

@@ -980,6 +980,11 @@
       "path": "docs/e6/analytics-gateway.deno.test.ts",
       "group": "canonical-gateway",
       "status": "retain"
+    },
+    {
+      "path": "scripts/analytics-export-contract.test.mjs",
+      "group": "canonical-gateway",
+      "status": "retain"
     }
   ]
 }

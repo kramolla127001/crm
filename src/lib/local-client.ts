@@ -55,6 +55,14 @@ export class LocalApiError extends Error {
   }
 }
 
+// Bind reads to the identity that initiated them, not whichever account is
+// active when a queued request starts or a slow response completes.
+export function assertLocalSession(expected:LocalSession|null):void {
+  const active=currentLocalSession();
+  if(expected?.token!==active?.token||expected?.id!==active?.id)
+    throw new LocalApiError("Сессия изменилась. Повторите действие.",409,"CRM_SESSION_CHANGED");
+}
+
 // The task modal can mount many independent queries at once. Limit only
 // read-only calls so a burst of detail queries does not flood one Edge worker.
 // Mutations (especially status changes) are never queued behind these reads.
@@ -86,12 +94,15 @@ function withReadSlot<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export async function gateway<T = unknown>(op: string, data: Record<string, unknown> = {}): Promise<T> {
+  const read=READ_OPS.has(op);
+  const readSession=read?currentLocalSession():null;
   const request = async (): Promise<T> => {
+  if(read)assertLocalSession(readSession);
   const timeoutMs = op === "task_command" ? 20_000 : READ_OPS.has(op) ? 25_000 : null;
   const controller = timeoutMs ? new AbortController() : null;
   const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs!) : null;
   try {
-  const session = currentLocalSession();
+  const session = read?readSession:currentLocalSession();
   const response = await fetch(CRM_API_URL, {
     method: "POST",
     headers: {
@@ -109,6 +120,7 @@ export async function gateway<T = unknown>(op: string, data: Record<string, unkn
     locked_until?: string; permanent?: boolean;
     retry_after?: number;
   };
+  if(read)assertLocalSession(readSession);
   if (!response.ok || payload.error) {
     if (response.status === 401 && session && op !== "login" && currentLocalSession()?.token === session.token) setLocalSession(null);
     throw new LocalApiError(payload.error || `Ошибка сервера (${response.status})`, response.status, payload.code, {
@@ -134,7 +146,7 @@ export async function gateway<T = unknown>(op: string, data: Record<string, unkn
     if (timeout !== null) clearTimeout(timeout);
   }
   };
-  return READ_OPS.has(op) ? withReadSlot(request) : request();
+  return read ? withReadSlot(request) : request();
 }
 
 export async function signInLocal(login: string, password: string) {
