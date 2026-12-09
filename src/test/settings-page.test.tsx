@@ -20,6 +20,7 @@ describe("central CRM settings workspace",()=>{
   expect(screen.getByRole("link",{name:/Журнал настроек/})).toHaveAttribute("href","/admin-audit");
   expect(screen.getByRole("link",{name:/Системные настройки/})).toHaveAttribute("href","/system-settings");
   expect(screen.getByRole("region",{name:"Прежние разделы"})).toBeInTheDocument();
+  expect(screen.queryByRole("link",{name:/Прежние воронки/})).not.toBeInTheDocument();
  });
  it("shows only existing administrative destination for a delegated employee manager",()=>{
   me.mockReturnValue({id:"synthetic",role:"operator",active:true,permissions:["employees.manage"]});
