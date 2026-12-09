@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { gateway } from "@/lib/local-client";
 import { colors,listBoards,listRequests,type Board } from "@/lib/api/boards";
 import { toast } from "@/lib/toast";
 
-export const Route=createFileRoute("/_app/boards")({component:BoardsPage});
+export const Route=createFileRoute("/_app/boards")({beforeLoad:()=>{throw redirect({to:"/canonical-boards",replace:true});},component:BoardsPage});
 function BoardsPage(){
   const me=useMe();
   return me.role==="superuser"?<Workspace/>:<p>Доступ к пилотным доскам есть у суперпользователя.</p>;
