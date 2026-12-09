@@ -17,7 +17,7 @@ describe("Transitional permission registry", () => {
     const keys = PERMISSION_CATALOG.map(item => item.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual([...keys].sort());
-    for (const key of ["analytics.canonical_view", "catalog.view", "catalog.create", "catalog.edit", "catalog.delete", "tasks.create", "tasks.view_details", "tasks.edit_description", "requests.transition", "requests.edit_fields", "requests.approve_transition", "requests.wip_override", "requests.wip_audit_view"]) {
+    for (const key of ["analytics.canonical_view", "analytics.publish_reports", "analytics.publish_dashboards", "catalog.view", "catalog.create", "catalog.edit", "catalog.delete", "tasks.create", "tasks.view_details", "tasks.edit_description", "requests.transition", "requests.edit_fields", "requests.approve_transition", "requests.wip_override", "requests.wip_audit_view"]) {
       expect(isRegisteredPermission(key)).toBe(true);
     }
     for (const item of PERMISSION_CATALOG) {
@@ -45,6 +45,12 @@ describe("Transitional permission registry", () => {
     expect(hasExplicitPermission(reporting,"analytics.canonical_view")).toBe(true);
     expect(hasExplicitPermission(reporting,"tasks.view_details")).toBe(false);
     expect(hasExplicitPermission(reporting,"history.view")).toBe(false);
+  });
+  it("separates analytics viewing, report publishing and dashboard publishing",()=>{
+    const report={...enabled,permissions:["analytics.canonical_view","analytics.publish_reports"]};
+    expect(hasExplicitPermission(report,"analytics.publish_reports")).toBe(true);
+    expect(hasExplicitPermission(report,"analytics.publish_dashboards")).toBe(false);
+    expect(hasExplicitPermission({...enabled,permissions:["analytics.canonical_view"]},"analytics.publish_reports")).toBe(false);
   });
   it("does not grant WIP override implicitly", () => {
     expect(isRegisteredPermission("requests.wip_override")).toBe(true);
