@@ -121,7 +121,9 @@ AS $f$
  SELECT EXISTS(SELECT 1 FROM public.profiles p JOIN public.app_roles r ON r.slug=p.role AND r.active
  JOIN private.e1_role_permissions g ON g.role_slug=r.slug
  JOIN private.e1_task_permission_scopes s ON s.role_slug=g.role_slug AND s.permission_key=g.permission_key AND s.scope='all'
- WHERE p.id=p_user AND p.active AND g.permission_key=CASE p_kind WHEN 'report' THEN 'analytics.publish_reports' WHEN 'dashboard' THEN 'analytics.publish_dashboards' END)
+ WHERE p.id=p_user AND p.active
+ AND EXISTS(SELECT 1 FROM private.e1_role_permissions v WHERE v.role_slug=r.slug AND v.permission_key='analytics.canonical_view')
+ AND g.permission_key=CASE p_kind WHEN 'report' THEN 'analytics.publish_reports' WHEN 'dashboard' THEN 'analytics.publish_dashboards' END)
 $f$;
 REVOKE ALL ON FUNCTION private.crm_can_publish_analytics(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 
@@ -198,9 +200,9 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
 DECLARE actor uuid:=private.crm_report_actor(p_token); result jsonb;
 BEGIN
- WITH page AS MATERIALIZED(SELECT r.* FROM private.crm_analytics_library r WHERE (p_after IS NULL OR r.id>p_after) AND private.crm_analytics_library_visible(actor,r) ORDER BY r.id LIMIT 51),
+ WITH page AS MATERIALIZED(SELECT r AS item,r.id FROM private.crm_analytics_library r WHERE (p_after IS NULL OR r.id>p_after) AND private.crm_analytics_library_visible(actor,r) ORDER BY r.id LIMIT 51),
  items AS (SELECT * FROM page ORDER BY id LIMIT 50)
- SELECT jsonb_build_object('items',coalesce(jsonb_agg(private.crm_analytics_library_snapshot(actor,items) ORDER BY id),'[]'::jsonb),
+ SELECT jsonb_build_object('items',coalesce(jsonb_agg(private.crm_analytics_library_snapshot(actor,item) ORDER BY id),'[]'::jsonb),
  'next_after',CASE WHEN (SELECT count(*) FROM page)>50 THEN (SELECT id FROM items ORDER BY id DESC LIMIT 1) ELSE NULL END,
  'can_publish_reports',private.crm_can_publish_analytics(actor,'report'),'can_publish_dashboards',private.crm_can_publish_analytics(actor,'dashboard')) INTO result FROM items;
  RETURN result;
