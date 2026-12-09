@@ -4,6 +4,7 @@ export const SCOPE_LABELS: Record<AccessScope,string> = {
   created:"Созданные", assigned:"Назначенные", team:"Команда",
   department:"Подразделение", process:"Выбранные процессы", all:"Все заявки",
 };
+export function operationScopeLabel(key:string,scope:AccessScope):string{return scope==="all"&&["analytics.publish_reports","analytics.publish_dashboards"].includes(key)?"Право публикации":SCOPE_LABELS[scope];}
 export type Grant = { key:string; scopes:AccessScope[]; processes:string[] };
 export type AdminRole = {slug:string; name:string; active:boolean; grants:Grant[]};
 export type AdminOperation = {key:string; label:string; group:string; scopes:AccessScope[]};
@@ -45,7 +46,7 @@ export function roleOperationGroups(snapshot:RoleAdminSnapshot,role:AdminRole,se
 }
 export function configuredGrantSummary(grant:Grant,processes:AdminProcess[]):string{
  if(!grant.scopes.length)return "Не выдано";
- const labels=grant.scopes.map(scope=>scope==="process"?"Процессы: "+grant.processes.map(id=>processes.find(p=>p.id===id)?.name??"Недоступный процесс").join(", "):SCOPE_LABELS[scope]);
+ const labels=grant.scopes.map(scope=>scope==="process"?"Процессы: "+grant.processes.map(id=>processes.find(p=>p.id===id)?.name??"Недоступный процесс").join(", "):operationScopeLabel(grant.key,scope));
  return labels.join(" · ");
 }
 export function roleConfigurationWarnings(role:AdminRole,snapshot:RoleAdminSnapshot):string[]{
