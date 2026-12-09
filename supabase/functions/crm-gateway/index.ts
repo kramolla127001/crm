@@ -447,6 +447,26 @@ Deno.serve(async (req) => {
       if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // E6 personal report definitions; fixed RPC mapping, server owns actor/scope.
+    if (op === "crm_reports_list" || op === "crm_report_save" || op === "crm_report_archive_set" || op === "crm_report_processes" || op === "crm_report_run") {
+      const revision=data.revision;
+      const validRevision=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
+      const validConfig=!!data.config&&typeof data.config==="object"&&!Array.isArray(data.config)&&JSON.stringify(data.config).length<=8192;
+      if ((op==="crm_report_run"&&!validConfig)||
+          (op==="crm_report_save"&&(!validConfig||typeof data.name!=="string"||data.name.length>120||!((data.report_id===null&&revision===null)||(isUuid(data.report_id)&&validRevision(revision)))))||
+          (op==="crm_report_archive_set"&&(!isUuid(data.report_id)||!validRevision(revision)||typeof data.archived!=="boolean"))||
+          (op==="crm_report_processes"&&data.after!==null&&!isUuid(data.after)))
+        return respond({error:"Некорректная конфигурация отчёта."},400);
+      const rpcName=op==="crm_reports_list"?"local_crm_reports_list":op==="crm_report_save"?"local_crm_report_save":op==="crm_report_archive_set"?"local_crm_report_archive_set":op==="crm_report_processes"?"local_crm_report_processes":"local_crm_report_run";
+      const params=op==="crm_report_save"?{p_token:token,p_report:data.report_id,p_revision:revision,p_name:data.name,p_config:data.config}:
+        op==="crm_report_archive_set"?{p_token:token,p_report:data.report_id,p_revision:revision,p_archived:data.archived}:
+        op==="crm_report_processes"?{p_token:token,p_after:data.after}:op==="crm_report_run"?{p_token:token,p_config:data.config}:{p_token:token};
+      const {data:result,error}=await admin.rpc(rpcName,params);
+      if(error?.code==="PGRST202"||error?.code==="42883"||error?.code==="55000")return respond({error:"Конструктор отчётов ещё не подключён полностью.",code:"E6_NOT_AVAILABLE"},503);
+      if(error?.code==="40001"||error?.code==="23505")return respond({error:"Отчёт изменился или название уже используется. Обновите список.",code:"REPORT_CONFLICT"},409);
+      if(error?.code==="22023"||error?.code==="22008"||error?.code==="22007")return respond({error:"Проверьте параметры, период или лимит отчётов.",code:"REPORT_INVALID"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_analytics_catalog" || op === "crm_analytics_overview" || op === "crm_analytics_flow") {
       const validDate=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
       if(op!=="crm_analytics_catalog"&&(!validDate(data.from)||!validDate(data.until)||(data.process_id!==null&&!isUuid(data.process_id))))
