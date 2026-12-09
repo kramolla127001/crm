@@ -1,0 +1,106 @@
+import {useRef,useState} from "react";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {ErrorState,LoadingState} from "@/components/common";
+import {formatFlowDuration} from "@/lib/api/canonical-analytics";
+import {formatSystemTime} from "@/lib/api/system-settings";
+import {archiveReport,defaultReport,listReportProcesses,listReports,metricLabels,moveReportMetric,reportConfigProblem,reportMetrics,reportNameProblem,runReport,saveReport,switchReportMode,type ReportConfig,type ReportMetric,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
+
+export function ReportBuilder({userId,timezone}:{userId:string;timezone:string}){
+ const client=useQueryClient();
+ const listKey=["crm-personal-reports",userId];
+ const reports=useQuery({queryKey:listKey,queryFn:listReports,retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true});
+ const [cursorStack,setCursorStack]=useState<(string|null)[]>([null]);
+ const after=cursorStack.at(-1)??null;
+ const processes=useQuery({queryKey:["crm-report-processes",userId,after],queryFn:()=>listReportProcesses(after),retry:false,staleTime:0,gcTime:0});
+ const [draft,setDraft]=useState(()=>defaultReport(timezone));
+ const [selected,setSelected]=useState<SavedReport|null>(null);
+ const [name,setName]=useState("");
+ const [applied,setApplied]=useState<ReportConfig|null>(null);
+ const [busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[message,setMessage]=useState("");
+ const running=useRef(false);
+ const query=useQuery({queryKey:["crm-report-run",userId,timezone,applied],queryFn:()=>runReport(applied!),enabled:applied!==null,retry:false,staleTime:0,gcTime:0});
+ const problem=reportConfigProblem(draft),nameProblem=reportNameProblem(name);
+ const locked=busy||uncertain||reports.isFetching||reports.isError||reports.isPending;
+ const stale=selected!==null&&!reports.data?.items.some(r=>r.id===selected.id&&r.revision===selected.revision);
+ function change(next:ReportConfig){setDraft(next);setApplied(null);}
+ function choose(report:SavedReport|null){setSelected(report);setName(report?.name??"");change(report?{...report.config,metrics:[...report.config.metrics]}:defaultReport(timezone));setMessage("");}
+ async function reload(){
+  if(running.current)return;
+  running.current=true;setBusy(true);
+  try{const result=await reports.refetch();if(result.isError)throw result.error;choose(null);setUncertain(false);}
+  catch(e){setMessage(e instanceof Error?e.message:"Не удалось обновить отчёты.");setUncertain(true);}
+  finally{running.current=false;setBusy(false);}
+ }
+ async function mutate(action:"save"|"archive"|"restore"){
+  if(locked||stale||running.current||(action==="save"&&(problem||nameProblem||selected?.archived))||(action!=="save"&&!selected))return;
+  if(action==="archive"&&!window.confirm("Архивировать этот личный отчёт? Заявки и данные аналитики не изменятся."))return;
+  running.current=true;setBusy(true);setMessage("");
+  try{
+   const next=action==="save"?await saveReport(name,draft,selected):await archiveReport(selected!,action==="archive");
+   await client.cancelQueries({queryKey:listKey});
+   client.setQueryData<{items:SavedReport[]}>(listKey,old=>({items:[...(old?.items??[]).filter(r=>r.id!==next.id),next]}));
+   choose(next);
+   const result=await reports.refetch();
+   if(result.isError)throw result.error;
+   setMessage(action==="save"?"Отчёт сохранён.":action==="archive"?"Отчёт архивирован.":"Отчёт восстановлен.");
+  }catch(e){setUncertain(true);setMessage(e instanceof Error?e.message:"Не удалось изменить отчёт.");}
+  finally{running.current=false;setBusy(false);}
+ }
+ function calculate(){if(problem||reports.isError||reports.isPending||busy||query.isFetching)return;if(applied&&JSON.stringify(applied)===JSON.stringify(draft))void query.refetch();else setApplied({...draft,metrics:[...draft.metrics]});}
+ const processItems=processes.isError?[]:processes.data?.items??[];
+ return <div className="space-y-4">
+  <section className="space-y-3 rounded-lg border bg-card p-4">
+   <h2 className="font-semibold">Личные отчёты</h2>
+   <p className="text-sm text-muted-foreground">До 50 активных и 100 шаблонов всего, включая архив. Сохраняются параметры, не результаты. Права проверяются при каждом расчёте.</p>
+   {reports.isError?<ErrorState error={reports.error} onRetry={()=>void reload()}/>:reports.isPending?<LoadingState/>:null}
+   <label className="block text-sm">Сохранённый отчёт<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected?.id??""} disabled={locked} onChange={e=>choose(reports.data?.items.find(r=>r.id===e.target.value)??null)}><option value="">Новый отчёт</option>{[...(reports.data?.items??[])].sort((a,b)=>Number(a.archived)-Number(b.archived)||a.name.localeCompare(b.name)).map(r=><option key={r.id} value={r.id}>{r.name}{r.archived?" (архив)":""}</option>)}</select></label>
+   <label className="block text-sm">Название отчёта<Input value={name} disabled={busy||selected?.archived===true} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
+   {stale&&<p role="alert">Отчёт изменился. Обновите список перед сохранением.</p>}
+   {message&&<p role={uncertain?"alert":"status"} className="text-sm">{message}</p>}
+   <div className="flex flex-wrap gap-2">
+    <Button type="button" disabled={locked||stale||!!problem||!!nameProblem||selected?.archived===true} onClick={()=>void mutate("save")}>Сохранить отчёт</Button>
+    {selected&&<Button type="button" variant="outline" disabled={locked||stale} onClick={()=>void mutate(selected.archived?"restore":"archive")}>{selected.archived?"Восстановить":"Архивировать"}</Button>}
+    <Button type="button" variant="outline" disabled={busy||uncertain} onClick={()=>choose(null)}>Новый отчёт</Button>
+    {(uncertain||stale)&&<Button type="button" variant="outline" disabled={busy} onClick={()=>void reload()}>Обновить список</Button>}
+   </div>
+  </section>
+  <section className="space-y-3 rounded-lg border bg-card p-4">
+   <h2 className="font-semibold">Параметры расчёта</h2>
+   <fieldset disabled={busy||selected?.archived===true} className="space-y-3">
+    <label className="block text-sm">Тип отчёта<select className="mt-1 block w-full rounded-md border bg-background p-2" value={draft.mode} onChange={e=>change(switchReportMode(draft,e.target.value==="flow"?"flow":"cohort"))}><option value="cohort">Когорта создания</option><option value="flow">История переходов и SLA</option></select></label>
+    <p className="text-sm text-muted-foreground">{draft.mode==="cohort"?"Период создания; состояние на момент расчёта.":"Период закрытия посещений и входа на конечные этапы; рабочее и календарное время раздельно."}</p>
+    <div className="flex flex-wrap gap-3"><label className="text-sm">С даты<Input type="date" value={draft.from} onChange={e=>change({...draft,from:e.target.value})}/></label><label className="text-sm">До даты (не включая)<Input type="date" value={draft.until} onChange={e=>change({...draft,until:e.target.value})}/></label></div>
+    <label className="block text-sm">Бизнес-процесс<select className="mt-1 block w-full rounded-md border bg-background p-2" value={draft.process_id??""} disabled={processes.isFetching} onChange={e=>change({...draft,process_id:e.target.value||null})}><option value="">Все доступные процессы</option>{draft.process_id&&!processItems.some(p=>p.id===draft.process_id)&&<option value={draft.process_id}>Сохранённый фильтр (вне текущей страницы или области доступа)</option>}{processItems.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <div className="flex flex-wrap items-center gap-2"><Button type="button" variant="outline" size="sm" disabled={processes.isFetching||cursorStack.length===1} onClick={()=>setCursorStack(s=>s.slice(0,-1))}>Предыдущие процессы</Button><Button type="button" variant="outline" size="sm" disabled={processes.isFetching||processes.isError||!processes.data?.next_after} onClick={()=>{const next=processes.data?.next_after;if(next)setCursorStack(s=>[...s,next]);}}>Следующие процессы</Button></div>
+    {processes.isError&&<ErrorState error={processes.error} onRetry={()=>processes.refetch()}/>}
+    <h3 className="font-medium">Показатели и порядок</h3>
+    {reportMetrics[draft.mode].map(k=><label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.metrics.includes(k)} onChange={e=>change({...draft,metrics:e.target.checked?[...draft.metrics,k]:draft.metrics.filter(m=>m!==k)})}/>{metricLabels[k]}</label>)}
+    <div className="space-y-1">{draft.metrics.map((k,i)=><div key={k} className="flex items-center gap-2 rounded-md border p-2 text-sm"><span className="flex-1">{i+1}. {metricLabels[k]}</span><Button type="button" variant="outline" size="sm" aria-label={"Выше: "+metricLabels[k]} disabled={i===0} onClick={()=>change(moveReportMetric(draft,k,-1))}>↑</Button><Button type="button" variant="outline" size="sm" aria-label={"Ниже: "+metricLabels[k]} disabled={i===draft.metrics.length-1} onClick={()=>change(moveReportMetric(draft,k,1))}>↓</Button></div>)}</div>
+   </fieldset>
+   {problem&&<p role="alert" className="text-sm text-destructive">{problem}</p>}
+   <Button type="button" disabled={!!problem||busy||reports.isError||reports.isPending||selected?.archived===true||query.isFetching} onClick={calculate}>Рассчитать отчёт</Button>
+  </section>
+  {applied&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults config={applied} data={query.data}/>)}
+ </div>;
+}
+const headers:Record<string,string>={day:"Дата",count:"Количество",process_name:"Процесс",version_no:"Версия",stage_name:"Этап",terminal:"Конечный",time_mode:"Модель времени",terminals:"Завершения",lead_measured:"Lead измерено",cycle_measured:"Cycle измерено",lead_mean_seconds:"Lead среднее",lead_median_seconds:"Lead медиана",cycle_mean_seconds:"Cycle среднее",cycle_median_seconds:"Cycle медиана",visits:"Посещения",measured_visits:"Измерено",total_seconds:"Сумма",mean_seconds:"Среднее",median_seconds:"Медиана",measured:"SLA измерено",breached:"SLA превышено"};
+const columns:Partial<Record<ReportMetric,string[]>>={created_by_day:["day","count"],stage_distribution:["process_name","version_no","stage_name","terminal","count"],duration_by_mode:["time_mode","terminals","lead_measured","lead_mean_seconds","lead_median_seconds","cycle_measured","cycle_mean_seconds","cycle_median_seconds"],stage_visits:["process_name","version_no","stage_name","time_mode","visits","measured_visits","total_seconds","mean_seconds","median_seconds"],process_sla:["time_mode","measured","breached"],stage_sla:["process_name","version_no","stage_name","time_mode","measured","breached"]};
+function display(k:string,value:string|number|boolean|null|undefined):string{
+ if(k.endsWith("_seconds"))return formatFlowDuration(value==null?null:String(value));
+ if(k==="time_mode")return value==="working"?"Рабочее время":value==="calendar"?"Календарное время":"—";
+ return value==null?"—":typeof value==="boolean"?(value?"Да":"Нет"):String(value);
+}
+const outcomeLabels:Record<string,string>={success:"Успех",failure:"Неуспех",cancelled:"Отмена",other:"Другой результат",unclassified:"Не классифицировано"};
+export function ReportResults({config,data}:{config:ReportConfig;data:ReportResult}){
+ return <section className="space-y-4">
+  <h2 className="font-semibold">Результаты отчёта</h2>
+  <p className="text-sm text-muted-foreground">{data.from} — {data.until} (не включая), {data.timezone}. Рассчитано: {formatSystemTime(data.as_of,data.timezone)}.</p>
+  {data.excluded_incomplete_requests!=="0"&&<p role="status">Исключено заявок с неполной историей: {data.excluded_incomplete_requests}.</p>}
+  {config.metrics.map(k=>{const value=data.metrics[k];const cols=columns[k]??[];
+   return <div key={k} className="space-y-2 rounded-md border bg-card p-3"><h3 className="font-medium">{metricLabels[k]}</h3>
+    {typeof value==="string"?<p className="text-2xl tabular-nums">{value}</p>:Array.isArray(value)?value.length?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{cols.map(c=><th key={c} scope="col" className="p-2">{headers[c]}</th>)}</tr></thead><tbody>{value.map((r,i)=><tr key={i} className="border-t">{cols.map(c=><td key={c} className="p-2 tabular-nums">{display(c,r[c])}</td>)}</tr>)}</tbody></table></div>:<p className="text-sm text-muted-foreground">Нет доступных данных.</p>:value&&k==="outcomes"?<div className="grid gap-2 sm:grid-cols-2">{Object.entries(outcomeLabels).map(([key,label])=><div key={key} className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{value[key]??"—"}</span></div>)}</div>:<p>Показатель недоступен.</p>}
+   </div>;})}
+ </section>;
+}
