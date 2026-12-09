@@ -10,7 +10,7 @@ export const saveSystemSettings=(settings:SystemSettings,configuration_revision:
 export function settingsDraft(snapshot:SystemSettings):SystemSettings{return {app_name:snapshot.app_name,timezone:snapshot.timezone,navigation:{...snapshot.navigation}};}
 export function systemSettingsProblem(s:SystemSettings):string|null{
  const name=s.app_name.trim();
- if(!name||[...name].length>80||/[\u0000-\u001f\u007f-\u009f]/.test(name))return "Введите название от 1 до 80 символов без управляющих символов.";
+ if(!name||[...name].length>80||[...name].some(ch=>{const code=ch.charCodeAt(0);return code<32||(code>=127&&code<=159);}))return "Введите название от 1 до 80 символов без управляющих символов.";
  if(s.timezone.length>100||!(s.timezone==="UTC"||/^[A-Za-z_+-]+(\/[A-Za-z0-9_+-]+)+$/.test(s.timezone))||/^(posix|right)\//.test(s.timezone))return "Укажите часовой пояс IANA, например Europe/Moscow.";
  try{new Intl.DateTimeFormat("ru-RU",{timeZone:s.timezone});}catch{return "Неизвестный часовой пояс.";}
  return null;

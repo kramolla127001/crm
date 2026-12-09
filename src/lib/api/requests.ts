@@ -13,7 +13,7 @@ export const getRequest=(request_id:string)=>gateway<RequestDetail>("crm_request
 export type RequestRouteSearch={request?:string};
 // A URL selects a card; it is never evidence of permission to read it.
 export function requestRouteSearch(search:Record<string,unknown>):RequestRouteSearch{
- const id=search.request;
+ const id=search["request"];
  return typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?{request:id.toLowerCase()}:{};
 }
 export const createRequest=(option:CreateOption,title:string,description:string,operation_id:string)=>gateway<{id:string;number:string;revision:string;stage_id:string;replayed:boolean}>("crm_request_create",{

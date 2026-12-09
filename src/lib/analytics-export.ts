@@ -31,7 +31,7 @@ export function reportExportRows({config,result}:ExportSource):ExportCell[][]{
   const v=scalar(value);
   // Only numeric aggregate values, never arbitrary text or unexpected properties.
   if(v!==null&&!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v))throw Error("Некорректный показатель отчёта.");
-  rows.push([...prefix,metric,...dimensions.map(d=>scalar(row[d])),metric.startsWith("by_")?String(row.group_id===null):null,measure,v,String(v===null)]);
+  rows.push([...prefix,metric,...dimensions.map(d=>scalar(row[d])),metric.startsWith("by_")?String(row["group_id"]===null):null,measure,v,String(v===null)]);
  }
  for(const metric of config.metrics){
   if(!Object.hasOwn(fields,metric))throw Error("Неизвестный показатель.");
@@ -51,7 +51,15 @@ export function reportExportRows({config,result}:ExportSource):ExportCell[][]{
 // CSV imports can still coerce numbers; XLSX explicitly stores text for exactness.
 export function csvCell(value:ExportCell):string{
  let s=value??"";
- if(/^[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20]/u.test(s)||/^[\t\r\n]/.test(s))s="'"+s;
+ const first=s.charCodeAt(0);
+ let prefix=0;
+ for(const ch of s){
+  const c=ch.charCodeAt(0);
+  if(!(/\s/u.test(ch)||c<32||(c>=127&&c<=159)||(c>=0x200b&&c<=0x200f)||(c>=0x202a&&c<=0x202e)||(c>=0x2060&&c<=0x206f)||c===0xfeff))break;
+  prefix+=ch.length;
+ }
+ const next=s.charAt(prefix);
+ if((next!==""&&"=+-@＝＋－＠".includes(next))||first===9||first===10||first===13)s="'"+s;
  return '"'+s.replaceAll('"','""')+'"';
 }
 const encoder=new TextEncoder();
@@ -68,7 +76,7 @@ export function exportCsv(rows:ExportCell[][]):Uint8Array{
 function xmlText(value:string):string{
  // Replace characters forbidden by XML 1.0; preserve literal OOXML escape tokens.
  return value.replace(/_x[0-9a-f]{4}_/gi,m=>"_x005F_"+m.slice(1))
-  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,"\ufffd")
+  .split("").map(ch=>{const c=ch.charCodeAt(0);return c<=8||c===11||c===12||(c>=14&&c<=31)||c===0xfffe||c===0xffff?"\ufffd":ch;}).join("")
   .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r/g,"&#13;");
 }
 const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';

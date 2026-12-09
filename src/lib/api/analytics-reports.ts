@@ -34,7 +34,7 @@ export function moveReportMetric(config:ReportConfig,metric:ReportMetric,step:-1
  if(i<0||j<0||j>=metrics.length)return config;
  [metrics[i],metrics[j]]=[metrics[j]!,metrics[i]!];return {...config,metrics};
 }
-export function reportNameProblem(name:string):string|null{return !name.trim()||[...name.trim()].length>120||/[\u0000-\u001f\u007f-\u009f]/.test(name)?"Название отчёта: от 1 до 120 символов без управляющих символов.":null;}
+export function reportNameProblem(name:string):string|null{return !name.trim()||[...name.trim()].length>120||[...name].some(ch=>{const code=ch.charCodeAt(0);return code<32||(code>=127&&code<=159);})?"Название отчёта: от 1 до 120 символов без управляющих символов.":null;}
 export const listReports=()=>gateway<{items:SavedReport[]}>("crm_reports_list",{});
 export const saveReport=(name:string,config:ReportConfig,report:SavedReport|null)=>gateway<SavedReport>("crm_report_save",{name:name.trim(),config,report_id:report?.id??null,revision:report?.revision??null});
 export const archiveReport=(report:SavedReport,archived:boolean)=>gateway<SavedReport>("crm_report_archive_set",{report_id:report.id,revision:report.revision,archived});
@@ -48,13 +48,13 @@ export function drilldownBucket(metric:ReportMetric,column:string,row?:Record<st
   if(metric==="outcomes"&&["success","failure","cancelled","other","unclassified"].includes(column))return {outcome:column};
   return (["created","open_now","terminal_now","transitions","terminal_entries"] as string[]).includes(metric)?{}:null;
  }
- const timeMode=row.time_mode==="calendar"||row.time_mode==="working"?row.time_mode:null;
+ const timeMode=row["time_mode"]==="calendar"||row["time_mode"]==="working"?row["time_mode"]:null;
  const slaCount=["measured","breached"].includes(column);
  if(timeMode&&((metric==="process_sla"&&slaCount)||(metric==="duration_by_mode"&&["terminals","lead_measured","cycle_measured"].includes(column))))return {time_mode:timeMode,count:column};
- if(timeMode&&((metric==="stage_visits"&&["visits","measured_visits"].includes(column))||(metric==="stage_sla"&&slaCount))&&typeof row.process_id==="string"&&typeof row.version_id==="string"&&typeof row.stage_id==="string")return {process_id:row.process_id,version_id:row.version_id,stage_id:row.stage_id,time_mode:timeMode,count:column};
- if(metric==="created_by_day"&&column==="count"&&typeof row.day==="string")return {day:row.day};
- if(metric==="stage_distribution"&&column==="count"&&typeof row.process_id==="string"&&typeof row.version_id==="string"&&typeof row.stage_id==="string")return {process_id:row.process_id,version_id:row.version_id,stage_id:row.stage_id};
- if((["by_process","by_department","by_team"] as string[]).includes(metric)&&(["created","open_now","terminal_now"] as string[]).includes(column)&&(row.group_id===null||typeof row.group_id==="string"))return {group_id:row.group_id,state:column};
+ if(timeMode&&((metric==="stage_visits"&&["visits","measured_visits"].includes(column))||(metric==="stage_sla"&&slaCount))&&typeof row["process_id"]==="string"&&typeof row["version_id"]==="string"&&typeof row["stage_id"]==="string")return {process_id:row["process_id"],version_id:row["version_id"],stage_id:row["stage_id"],time_mode:timeMode,count:column};
+ if(metric==="created_by_day"&&column==="count"&&typeof row["day"]==="string")return {day:row["day"]};
+ if(metric==="stage_distribution"&&column==="count"&&typeof row["process_id"]==="string"&&typeof row["version_id"]==="string"&&typeof row["stage_id"]==="string")return {process_id:row["process_id"],version_id:row["version_id"],stage_id:row["stage_id"]};
+ if((["by_process","by_department","by_team"] as string[]).includes(metric)&&(["created","open_now","terminal_now"] as string[]).includes(column)&&(row["group_id"]===null||typeof row["group_id"]==="string"))return {group_id:row["group_id"],state:column};
  return null;
 }
 export const runDrilldown=(config:ReportConfig,result:Pick<ReportResult,"from"|"until"|"timezone">,metric:ReportMetric,bucket:DrilldownBucket,after:string|null=null)=>gateway<DrilldownPage>("crm_report_drilldown",{config:{...config,from:result.from,until:result.until,period:"fixed"},timezone:result.timezone,metric,bucket,after});
