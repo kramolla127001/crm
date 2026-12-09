@@ -38,6 +38,11 @@
       "status": "retain"
     },
     {
+      "path": "src/test/analytics-library.test.ts",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
       "path": "src/test/analytics-policy.test.ts",
       "group": "canonical",
       "status": "retain"
@@ -936,6 +941,11 @@
     },
     {
       "path": "docs/e5/system-settings.spec.sql",
+      "group": "staged-canonical",
+      "status": "retain"
+    },
+    {
+      "path": "docs/e6/analytics-library.spec.sql",
       "group": "staged-canonical",
       "status": "retain"
     },
