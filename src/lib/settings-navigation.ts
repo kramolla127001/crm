@@ -12,13 +12,12 @@ const canonical:readonly SettingsSection[]=[
  {id:"audit",to:"/admin-audit",title:"Журнал настроек",description:"История административных операций и ревизий конфигурации.",group:"canonical"},
  {id:"system",to:"/system-settings",title:"Системные настройки",description:"Название приложения, часовой пояс и видимость пунктов меню.",group:"canonical"},
 ];
-const legacyBoards:SettingsSection={id:"legacy-boards",to:"/boards",title:"Прежние воронки",description:"Отдельный прежний механизм досок, не связанный с универсальными заявками.",group:"legacy"};
 const legacyAdmin:SettingsSection={id:"legacy-administration",to:"/employees",title:"Прежнее администрирование",description:"Существующие настройки сотрудников, категорий и безопасности в пределах ранее выданных прав.",group:"legacy"};
 /** Navigation projection only. Never substitutes for server authorization. */
 export function settingsSections(me:SettingsActor|null|undefined):SettingsSection[]{
  if(!me?.active||me.role==="pending")return [];
  const owner=me.role==="superuser";
- const result:SettingsSection[]=owner?[...canonical,legacyBoards]:[];
+ const result:SettingsSection[]=owner?[...canonical]:[];
  if(canManageEmployees(me)||canAdministerCategories(me)||canUnlockAccounts(me))result.push(legacyAdmin);
  return result;
 }
