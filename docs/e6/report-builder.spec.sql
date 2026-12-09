@@ -1,0 +1,57 @@
+\ir report-builder.candidate.sql
+DO $test$
+DECLARE rev bigint; reporter text; other_role text; pr uuid; cfg jsonb; flow_cfg jsonb; r jsonb; v jsonb; report_id uuid; bad jsonb; rejected integer:=0;
+BEGIN
+ SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ SELECT role INTO STRICT reporter FROM public.profiles WHERE id=private.local_actor('fixture-token-6');
+ SELECT role INTO STRICT other_role FROM public.profiles WHERE id=private.local_actor('published-access-staff');
+ IF reporter=other_role THEN RAISE EXCEPTION 'Independent fixture roles required';END IF;
+ SELECT id INTO STRICT pr FROM private.e1_processes WHERE name='Analytics version policy fixture';
+ cfg:=jsonb_build_object('version',1,'mode','cohort','from','2026-01-05','until','2026-01-06','process_id',pr,'metrics',jsonb_build_array('created','created_by_day'));
+ flow_cfg:=cfg||'{"mode":"flow","metrics":["process_sla","stage_visits"]}';
+ PERFORM private.crm_validate_report_config(cfg);
+ FOR bad IN SELECT x FROM jsonb_array_elements(jsonb_build_array('null'::jsonb,cfg-'metrics',cfg||'{"unknown":true}',cfg||'{"version":2}',cfg||'{"metrics":[]}',cfg||'{"metrics":["created","created"]}',cfg||'{"metrics":["process_sla"]}',cfg||'{"metrics":[null]}',cfg||'{"from":"2026-02-30"}',cfg||'{"until":"2028-01-01"}',cfg||'{"process_id":"bad-id"}',cfg||'{"mode":"invalid"}')) x LOOP
+  BEGIN PERFORM private.crm_validate_report_config(bad);RAISE EXCEPTION 'Invalid config accepted';EXCEPTION WHEN invalid_parameter_value THEN rejected:=rejected+1;END;
+ END LOOP;
+ IF rejected<>12 THEN RAISE EXCEPTION 'Validation fixture count';END IF;
+ SET LOCAL ROLE service_role;
+ BEGIN PERFORM public.local_crm_reports_list('fixture-token-3');RAISE EXCEPTION 'Owner report permission bypass';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_report_run('fixture-token-6',cfg);RAISE EXCEPTION 'Missing reporting grant bypass';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,reporter,'analytics.canonical_view',ARRAY['process'],ARRAY[pr]);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,other_role,'analytics.canonical_view',ARRAY['process'],ARRAY[pr]);rev:=rev+1;
+ v:=public.local_crm_report_processes('fixture-token-6',NULL);
+ IF jsonb_array_length(v->'items')<>1 OR v#>>'{items,0,id}' IS DISTINCT FROM pr::text OR v->'next_after'<>'null'::jsonb THEN RAISE EXCEPTION 'Scoped process options';END IF;
+ IF public.local_crm_report_processes('fixture-token-6',pr)->'items'<>'[]'::jsonb THEN RAISE EXCEPTION 'Process cursor';END IF;
+ r:=public.local_crm_report_save('fixture-token-6',NULL,NULL,'  Personal fixture  ',cfg);
+ report_id:=(r->>'id')::uuid;
+ IF r->>'name' IS DISTINCT FROM 'Personal fixture' OR r->'config' IS DISTINCT FROM cfg OR r->>'revision' IS DISTINCT FROM '0' OR r?'owner_id' OR r?'metrics' THEN RAISE EXCEPTION 'Saved definition roundtrip';END IF;
+ IF public.local_crm_report_save('fixture-token-6',report_id,0,'Personal fixture',cfg) IS DISTINCT FROM r THEN RAISE EXCEPTION 'No-op revision';END IF;
+ BEGIN PERFORM public.local_crm_report_save('fixture-token-6',NULL,NULL,'PERSONAL FIXTURE',cfg);RAISE EXCEPTION 'Duplicate name';EXCEPTION WHEN unique_violation THEN NULL;END;
+ IF public.local_crm_reports_list('published-access-staff')->'items'<>'[]'::jsonb THEN RAISE EXCEPTION 'Cross-owner list leak';END IF;
+ BEGIN PERFORM public.local_crm_report_save('published-access-staff',report_id,0,'Hijack',cfg);RAISE EXCEPTION 'Cross-owner update';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_report_archive_set('published-access-staff',report_id,0,true);RAISE EXCEPTION 'Cross-owner archive';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ v:=public.local_crm_report_run('fixture-token-6',cfg);
+ IF v#>>'{metrics,created}' IS DISTINCT FROM '1' OR (v->'metrics')?'open_now' OR (v->'metrics')?'stage_distribution' OR v::text LIKE '%SYNTHETIC_REPORT_PRIVATE_TITLE%' THEN RAISE EXCEPTION 'Scoped projection';END IF;
+ v:=public.local_crm_report_run('fixture-token-6',flow_cfg);
+ IF v#>>'{metrics,process_sla,0,breached}' IS DISTINCT FROM '1' OR (v#>'{metrics,process_sla,0}')?'lead_mean_seconds' OR jsonb_array_length(v#>'{metrics,stage_visits}')<>2 OR (v#>'{metrics,stage_visits,0}')?'sla_breached' OR (v->'metrics')?'outcomes' THEN RAISE EXCEPTION 'Selected flow/SLA projection';END IF;
+ r:=public.local_crm_report_save('fixture-token-6',report_id,0,'Renamed fixture',flow_cfg);
+ IF r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Revision increment';END IF;
+ BEGIN PERFORM public.local_crm_report_save('fixture-token-6',report_id,0,'Stale',cfg);RAISE EXCEPTION 'Stale write';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ r:=public.local_crm_report_archive_set('fixture-token-6',report_id,1,true);
+ IF r->>'revision' IS DISTINCT FROM '2' OR r->'archived' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'Archive';END IF;
+ BEGIN PERFORM public.local_crm_report_save('fixture-token-6',report_id,2,'Archived write',cfg);RAISE EXCEPTION 'Archived write';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ r:=public.local_crm_report_archive_set('fixture-token-6',report_id,2,false);
+ IF r->>'revision' IS DISTINCT FROM '3' OR r->'archived' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'Restore';END IF;
+ PERFORM public.local_crm_module_admin_set('fixture-token-3',rev,'canonical_analytics',false);rev:=rev+1;
+ BEGIN PERFORM public.local_crm_reports_list('fixture-token-6');RAISE EXCEPTION 'Disabled list';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_report_run('fixture-token-6',cfg);RAISE EXCEPTION 'Disabled run';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.local_crm_module_admin_set('fixture-token-3',rev,'canonical_analytics',true);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,reporter,'analytics.canonical_view',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
+ PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,other_role,'analytics.canonical_view',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
+ BEGIN PERFORM public.local_crm_report_run('fixture-token-6',cfg);RAISE EXCEPTION 'Saved report retained revoked access';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_reports_list('fixture-token-6');RAISE EXCEPTION 'Revoked list';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ RESET ROLE;
+ IF has_table_privilege('service_role','private.crm_analytics_reports','SELECT,INSERT,UPDATE,DELETE') OR has_function_privilege('service_role','private.crm_report_project(jsonb,jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_report_run(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Report ACL';END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.crm_analytics_reports WHERE id=report_id AND config=flow_cfg AND NOT archived AND revision=3) THEN RAISE EXCEPTION 'Revocation destroyed report definition';END IF;
+END $test$;
+SELECT 'E6 report definitions, scope isolation, selected metric projection, revision, archive, module and revocation assertions passed' AS result;
