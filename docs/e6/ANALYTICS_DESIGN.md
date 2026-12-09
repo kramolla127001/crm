@@ -112,3 +112,7 @@ All 15 E6 operations use a dedicated, dependency-light handler with fixed SQL RP
 
 ## Session-bound report export
 All queued reads use the original session identity captured before waiting for a concurrency slot; reject changed identity before dispatch and after response decode, before using data or handling an old session's 401. The report export guard separately checks viewer identity at action start, panel lifetime and original token before creating a file. This addresses client session races without changing database authorization or mutation semantics. Captured actual rollback-only SQL projections cover all 15 metrics and shared effective dates. Independent Node test runner passed six cases using the real relevant source excerpts and full serializer/handler; DOM and RPC transport are stubbed. Full native browser, Deno, Vitest and live HTTP verification remain pending.
+
+
+## Selective release candidate
+The E3–E6 offline candidate is pinned to source 6bc2e73 and excludes unapproved account lifecycle routes while retaining disabled frontend guards. It is not a deployed or accepted release. Existing E4 Gateway dependencies are unchanged; removing E5/E6 additions yields the exact selective E4 index. See docs/release/PREVIEW_E3_E6_RUNBOOK.md for gates and preparation.
