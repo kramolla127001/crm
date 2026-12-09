@@ -291,6 +291,8 @@ jobs:
             -f /tmp/e6/analytics-overview.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/analytics-overview.log"
           docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
             -f /tmp/e6/analytics-policy.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/analytics-policy.log"
+          docker exec "$name" psql "${psql_args[@]}" -v VERBOSITY=verbose \
+            -f /tmp/e6/report-builder.spec.sql 2>&1 | tee "$RUNNER_TEMP/crm-e4-sql/report-builder.log"
       - name: Upload isolated E4 SQL failure diagnostics
         if: ${{ !cancelled() && steps.isolated_sql.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
