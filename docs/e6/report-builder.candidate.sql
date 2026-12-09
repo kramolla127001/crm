@@ -43,6 +43,27 @@ END;
 $f$;
 REVOKE ALL ON FUNCTION private.crm_report_lock_actor(text) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Relative windows use the configured reporting timezone and a single server instant.
+-- Fixed dates remain in the definition as a backward-compatible editing fallback.
+CREATE FUNCTION private.crm_report_relative_bounds(p_period text,p_now timestamptz,p_zone text)
+RETURNS date[] LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+DECLARE today date; month_start date;
+BEGIN
+ IF p_now IS NULL OR p_zone IS NULL THEN RAISE EXCEPTION 'Invalid report clock' USING errcode='22023';END IF;
+ today:=(p_now AT TIME ZONE p_zone)::date;
+ month_start:=date_trunc('month',today::timestamp)::date;
+ CASE p_period
+ WHEN 'current_month' THEN RETURN ARRAY[month_start,(month_start+interval '1 month')::date];
+ WHEN 'previous_month' THEN RETURN ARRAY[(month_start-interval '1 month')::date,month_start];
+ WHEN 'last_7_days' THEN RETURN ARRAY[today-6,today+1];
+ WHEN 'last_30_days' THEN RETURN ARRAY[today-29,today+1];
+ ELSE RAISE EXCEPTION 'Invalid relative period' USING errcode='22023';
+ END CASE;
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.crm_report_relative_bounds(text,timestamptz,text) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION private.crm_validate_report_config(p_config jsonb)
 RETURNS void LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $f$
@@ -50,9 +71,10 @@ DECLARE allowed text[]; a date; b date; zone text; m jsonb;
 BEGIN
  IF jsonb_typeof(p_config) IS DISTINCT FROM 'object' OR pg_column_size(p_config)>8192
  OR NOT(p_config ?& ARRAY['version','mode','from','until','process_id','metrics'])
- OR (p_config-ARRAY['version','mode','from','until','process_id','metrics'])<>'{}'::jsonb
+ OR (p_config-ARRAY['version','mode','from','until','process_id','metrics','period'])<>'{}'::jsonb
  OR p_config->'version' IS DISTINCT FROM '1'::jsonb OR jsonb_typeof(p_config->'mode') IS DISTINCT FROM 'string'
  OR p_config->>'mode' NOT IN ('cohort','flow') THEN RAISE EXCEPTION 'Invalid report config' USING errcode='22023';END IF;
+ IF p_config?'period' AND (jsonb_typeof(p_config->'period') IS DISTINCT FROM 'string' OR p_config->>'period' NOT IN ('fixed','current_month','previous_month','last_7_days','last_30_days')) THEN RAISE EXCEPTION 'Invalid report period mode' USING errcode='22023';END IF;
  IF jsonb_typeof(p_config->'from') IS DISTINCT FROM 'string' OR jsonb_typeof(p_config->'until') IS DISTINCT FROM 'string'
  OR p_config->>'from' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR p_config->>'until' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
  THEN RAISE EXCEPTION 'Invalid report dates' USING errcode='22023';END IF;
@@ -182,10 +204,16 @@ REVOKE ALL ON FUNCTION private.crm_report_project(jsonb,jsonb) FROM PUBLIC,anon,
 CREATE FUNCTION public.local_crm_report_run(p_token text,p_config jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
-DECLARE actor uuid:=private.crm_report_actor(p_token); result jsonb; a date; b date; pr uuid;
+DECLARE actor uuid:=private.crm_report_actor(p_token); result jsonb; a date; b date; pr uuid; bounds date[]; zone text;
 BEGIN
  PERFORM private.crm_validate_report_config(p_config);
  a:=(p_config->>'from')::date;b:=(p_config->>'until')::date;pr:=(p_config->>'process_id')::uuid;
+ IF coalesce(p_config->>'period','fixed')<>'fixed' THEN
+  SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
+  bounds:=private.crm_report_relative_bounds(p_config->>'period',statement_timestamp(),zone);
+  a:=bounds[1];b:=bounds[2];
+  PERFORM private.crm_analytics_period(a,b,zone);
+ END IF;
  IF p_config->>'mode'='cohort' THEN result:=public.local_crm_analytics_overview(p_token,a,b,pr);
  ELSE result:=public.local_crm_analytics_flow(p_token,a,b,pr);END IF;
  RETURN private.crm_report_project(p_config,result);

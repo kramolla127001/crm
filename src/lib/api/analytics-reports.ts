@@ -10,7 +10,9 @@ export const metricLabels:Record<ReportMetric,string>={
  created:"Создано за период",open_now:"Незавершённые сейчас",terminal_now:"На конечных этапах сейчас",created_by_day:"Создание по дням",stage_distribution:"Текущее распределение по этапам",
  transitions:"Переходы за период",terminal_entries:"Входы на конечные этапы",outcomes:"Результаты завершения",duration_by_mode:"Lead Time и Cycle Time по модели времени",stage_visits:"Длительность посещений этапов",process_sla:"SLA процессов по модели времени",stage_sla:"SLA этапов"
 };
-export type ReportConfig={version:1;mode:ReportMode;from:string;until:string;process_id:string|null;metrics:ReportMetric[]};
+export const reportPeriods={fixed:"Фиксированный период",current_month:"Текущий месяц",previous_month:"Предыдущий месяц",last_7_days:"Последние 7 календарных дней (включая сегодня)",last_30_days:"Последние 30 календарных дней (включая сегодня)"} as const;
+export type ReportPeriod=keyof typeof reportPeriods;
+export type ReportConfig={version:1;mode:ReportMode;period?:ReportPeriod;from:string;until:string;process_id:string|null;metrics:ReportMetric[]};
 export type SavedReport={id:string;name:string;config:ReportConfig;archived:boolean;revision:string;updated_at:string};
 export type ProcessOption={id:string;name:string};
 export type ReportResult={from:string;until:string;timezone:string;as_of:string;excluded_incomplete_requests:string;metrics:Partial<Record<ReportMetric,string|Record<string,string>|Record<string,string|number|boolean|null>[]>>};
@@ -20,8 +22,10 @@ export function reportConfigProblem(config:ReportConfig):string|null{
  const allowed:readonly string[]=reportMetrics[config.mode];
  if(!config.metrics.length||new Set(config.metrics).size!==config.metrics.length||config.metrics.some(k=>!allowed.includes(k)))return "Выберите уникальные показатели выбранного типа отчёта.";
  if(config.process_id!==null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(config.process_id))return "Некорректный процесс.";
+ if(config.period!==undefined&&!Object.hasOwn(reportPeriods,config.period))return "Некорректный режим периода.";
  return analyticsPeriodProblem(config.from,config.until);
 }
+export function reportPeriodLabel(config:ReportConfig):string{return !config.period||config.period==="fixed"?config.from+" — "+config.until+" (не включая)":reportPeriods[config.period];}
 export function switchReportMode(config:ReportConfig,mode:ReportMode):ReportConfig{return {...config,mode,metrics:[...reportMetrics[mode]]};}
 export function moveReportMetric(config:ReportConfig,metric:ReportMetric,step:-1|1):ReportConfig{
  const metrics=[...config.metrics],i=metrics.indexOf(metric),j=i+step;

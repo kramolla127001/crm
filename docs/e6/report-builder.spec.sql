@@ -14,6 +14,15 @@ BEGIN
   BEGIN PERFORM private.crm_validate_report_config(bad);RAISE EXCEPTION 'Invalid config accepted';EXCEPTION WHEN invalid_parameter_value THEN rejected:=rejected+1;END;
  END LOOP;
  IF rejected<>12 THEN RAISE EXCEPTION 'Validation fixture count';END IF;
+ PERFORM private.crm_validate_report_config(cfg||'{"period":"current_month"}');
+ FOR bad IN SELECT x FROM jsonb_array_elements(jsonb_build_array(cfg||'{"period":null}',cfg||'{"period":7}',cfg||'{"period":"arbitrary"}')) x LOOP
+  BEGIN PERFORM private.crm_validate_report_config(bad);RAISE EXCEPTION 'Invalid relative period accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ END LOOP;
+ IF private.crm_report_relative_bounds('current_month','2026-03-01 00:30+00','America/New_York') IS DISTINCT FROM ARRAY[date '2026-02-01',date '2026-03-01']
+ OR private.crm_report_relative_bounds('previous_month','2024-03-01 00:30+00','UTC') IS DISTINCT FROM ARRAY[date '2024-02-01',date '2024-03-01']
+ OR private.crm_report_relative_bounds('last_7_days','2026-03-29 01:30+00','Europe/Amsterdam') IS DISTINCT FROM ARRAY[date '2026-03-23',date '2026-03-30']
+ OR private.crm_report_relative_bounds('last_30_days','2026-01-01 00:00+00','UTC') IS DISTINCT FROM ARRAY[date '2025-12-03',date '2026-01-02'] THEN RAISE EXCEPTION 'Relative date boundaries';END IF;
+ IF has_function_privilege('service_role','private.crm_report_relative_bounds(text,timestamptz,text)','EXECUTE') OR has_function_privilege('anon','private.crm_report_relative_bounds(text,timestamptz,text)','EXECUTE') THEN RAISE EXCEPTION 'Relative helper ACL';END IF;
  SET LOCAL ROLE service_role;
  BEGIN PERFORM public.local_crm_reports_list('fixture-token-3');RAISE EXCEPTION 'Owner report permission bypass';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.local_crm_report_run('fixture-token-6',cfg);RAISE EXCEPTION 'Missing reporting grant bypass';EXCEPTION WHEN insufficient_privilege THEN NULL;END;

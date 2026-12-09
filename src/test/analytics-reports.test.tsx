@@ -2,7 +2,7 @@
 import {cleanup,render,screen} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {ReportResults} from "@/components/analytics/report-builder";
-import {defaultReport,reportConfigProblem,reportNameProblem,moveReportMetric,switchReportMode,saveReport,archiveReport,listReportProcesses,runReport,type ReportConfig,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
+import {defaultReport,reportConfigProblem,reportNameProblem,reportPeriodLabel,moveReportMetric,switchReportMode,saveReport,archiveReport,listReportProcesses,runReport,type ReportConfig,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 vi.mock("@/components/common",()=>({ErrorState:()=>null,LoadingState:()=>null}));
@@ -16,6 +16,10 @@ describe("personal analytics reports",()=>{
   expect(reportConfigProblem({...cfg,metrics:[]})).not.toBeNull();
   expect(reportConfigProblem({...cfg,process_id:"invalid"})).not.toBeNull();
   expect(reportConfigProblem({...cfg,until:"2026-01-01"})).not.toBeNull();
+  expect(reportConfigProblem({...cfg,period:"last_7_days"})).toBeNull();
+  expect(reportConfigProblem({...cfg,period:"invalid" as NonNullable<ReportConfig["period"]>})).not.toBeNull();
+  expect(reportPeriodLabel({...cfg,period:"previous_month"})).toBe("Предыдущий месяц");
+  expect(reportPeriodLabel(cfg)).toContain("2026-01-01");
   expect(reportNameProblem(" ")).not.toBeNull();
   expect(reportNameProblem("Monthly report")).toBeNull();
   expect(defaultReport("UTC").metrics).toContain("created");
@@ -36,6 +40,9 @@ describe("personal analytics reports",()=>{
   expect(gateway).toHaveBeenLastCalledWith("crm_report_processes",{after:null});
   await runReport(cfg);
   expect(gateway).toHaveBeenLastCalledWith("crm_report_run",{config:cfg});
+  const relative={...cfg,period:"last_30_days"} as const;
+  await runReport(relative);
+  expect(gateway).toHaveBeenLastCalledWith("crm_report_run",{config:relative});
  });
  it("renders selected metrics in requested order without coercing exact counts",()=>{
   const config={...cfg,metrics:["created_by_day","created"] as ReportConfig["metrics"]};
