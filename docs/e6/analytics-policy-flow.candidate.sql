@@ -10,6 +10,18 @@ BEGIN
 END;
 $f$;
 
+-- Count at most 20,001 rows before assembling any history JSON.
+CREATE FUNCTION private.crm_flow_event_budget_exceeded(p_ids uuid[])
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
+AS $f$
+ SELECT count(*)>20000 FROM (
+  SELECT 1 FROM unnest(p_ids) AS i(id)
+  JOIN private.crm_request_events e ON e.request_id=i.id
+  LIMIT 20001
+ ) bounded
+$f$;
+REVOKE ALL ON FUNCTION private.crm_flow_event_budget_exceeded(uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE OR REPLACE FUNCTION public.local_crm_analytics_flow(p_token text,p_from date,p_until date,p_process uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $f$
@@ -21,17 +33,25 @@ BEGIN
  period:=private.crm_analytics_period(p_from,p_until,zone);
  -- First bound candidate requests. Never truncate returned statistics silently.
  WITH ids AS MATERIALIZED (
-  SELECT DISTINCT e.request_id FROM private.crm_request_events e JOIN private.crm_requests q ON q.id=e.request_id
-  WHERE e.action='request.transitioned' AND e.created_at>=lower(period) AND e.created_at<upper(period) AND e.created_at<=cutoff
-   AND (p_process IS NULL OR q.process_id=p_process)
+  SELECT q.id AS request_id FROM private.crm_requests q
+  WHERE (p_process IS NULL OR q.process_id=p_process)
+   AND EXISTS(SELECT 1 FROM private.crm_request_events e WHERE e.request_id=q.id AND e.action='request.transitioned'
+     AND e.created_at>=lower(period) AND e.created_at<upper(period) AND e.created_at<=cutoff)
    AND private.crm_has_request_permission(p_token,'analytics.canonical_view',q.id)
   LIMIT 1001
- ), histories AS MATERIALIZED (
-  SELECT q.id,q.process_id,q.version_id,q.created_at,q.stage_id,q.revision,i.id AS initial_stage,v.analytics_policy AS policy,
-    h.total,h.min_rev,h.max_rev,h.valid_creation,h.valid_stages,h.flow_count,h.events
+ ), eligible AS MATERIALIZED (
+  SELECT q.id,q.process_id,q.version_id,q.created_at,q.stage_id,q.revision,i.id AS initial_stage,v.analytics_policy AS policy
   FROM ids JOIN private.crm_requests q ON q.id=ids.request_id
   JOIN private.crm_process_versions v ON v.id=q.version_id AND v.process_id=q.process_id
   JOIN private.crm_process_stages i ON i.version_id=q.version_id AND i.is_initial
+ ), work_budget AS MATERIALIZED (
+  SELECT CASE WHEN (SELECT count(*) FROM ids)>1000 THEN true
+   WHEN coalesce(sum(CASE WHEN policy->>'time_mode'='working' THEN greatest(0,ceil(extract(epoch FROM cutoff-created_at)/86400))+2 ELSE 0 END),0)>100000 THEN true
+   ELSE private.crm_flow_event_budget_exceeded(coalesce(array_agg(id),ARRAY[]::uuid[])) END AS exceeded
+  FROM eligible
+ ), histories AS MATERIALIZED (
+  SELECT q.*,h.total,h.min_rev,h.max_rev,h.valid_creation,h.valid_stages,h.flow_count,h.events
+  FROM (SELECT * FROM eligible WHERE NOT (SELECT exceeded FROM work_budget)) q
   CROSS JOIN LATERAL (
    SELECT count(*) AS total,min(e.revision) AS min_rev,max(e.revision) AS max_rev,
     count(*) FILTER(WHERE e.revision=0 AND e.action='request.created')=1 AS valid_creation,
@@ -42,11 +62,6 @@ BEGIN
     coalesce(jsonb_agg(jsonb_build_object('revision',e.revision,'from',e.changed_fields->>'from_stage_id','to',e.changed_fields->>'to_stage_id','at',e.created_at) ORDER BY e.revision) FILTER(WHERE e.action='request.transitioned' AND e.revision<=q.revision),'[]'::jsonb) AS events
    FROM (SELECT * FROM private.crm_request_events x WHERE x.request_id=q.id ORDER BY x.revision LIMIT 10001) e
   ) h
-  WHERE (SELECT count(*) FROM ids)<=1000
-
- ), work_budget AS MATERIALIZED (
-  SELECT coalesce(sum(total),0)>20000 OR coalesce(sum(CASE WHEN policy->>'time_mode'='working' THEN greatest(0,ceil(extract(epoch FROM cutoff-created_at)/86400))+2 ELSE 0 END),0)>100000 AS exceeded
-  FROM histories
  ), reconstructed AS MATERIALIZED (
   SELECT h.*,CASE WHEN h.total-1=h.revision AND h.min_rev=0 AND h.max_rev=h.revision AND h.valid_creation AND h.valid_stages AND h.total<=10000
    THEN private.crm_flow_intervals(h.initial_stage::text,h.stage_id::text,h.created_at,h.events,cutoff) ELSE NULL END AS intervals

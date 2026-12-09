@@ -2,6 +2,9 @@
 ALTER TABLE private.crm_request_events ALTER COLUMN created_at SET DEFAULT clock_timestamp();
 CREATE INDEX crm_events_flow_period_idx ON private.crm_request_events(created_at,request_id) WHERE action='request.transitioned';
 CREATE INDEX crm_requests_creation_period_idx ON private.crm_requests(created_at,process_id);
+-- Complement date-first paths for selective process and request-history probes.
+CREATE INDEX crm_requests_process_creation_idx ON private.crm_requests(process_id,created_at);
+CREATE INDEX crm_events_flow_request_period_idx ON private.crm_request_events(request_id,created_at) WHERE action='request.transitioned';
 
 -- Pure chronological reconstruction. No table access or user-controlled SQL.
 -- Input events must be ordered by revision, not timestamp. Non-flow events are

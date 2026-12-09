@@ -66,6 +66,9 @@ BEGIN
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,reporter_role,'analytics.canonical_view',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
  IF public.local_crm_analytics_flow('fixture-token-6','2026-01-05','2026-01-06',pr)->>'transitions' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Revocation ineffective';END IF;
  RESET ROLE;
+ IF private.crm_flow_event_budget_exceeded(ARRAY[q]) OR private.crm_flow_event_budget_exceeded(ARRAY[]::uuid[]) THEN RAISE EXCEPTION 'Small history rejected by budget';END IF;
+ IF has_function_privilege('service_role','private.crm_flow_event_budget_exceeded(uuid[])','EXECUTE') OR has_function_privilege('authenticated','private.crm_flow_event_budget_exceeded(uuid[])','EXECUTE') OR has_function_privilege('anon','private.crm_flow_event_budget_exceeded(uuid[])','EXECUTE') THEN RAISE EXCEPTION 'Flow budget ACL';END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='private' AND indexname='crm_requests_process_creation_idx') OR NOT EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='private' AND indexname='crm_events_flow_request_period_idx') THEN RAISE EXCEPTION 'Missing analytics indexes';END IF;
  IF has_function_privilege('service_role','private.crm_policy_seconds(jsonb,timestamptz,timestamptz)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_analytics_flow(text,date,date,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Analytics ACL';END IF;
 END $test$;
 SELECT 'E6 independent reporting scopes, policy immutability, repeated visits, working time, outcomes and SLA passed' AS result;
