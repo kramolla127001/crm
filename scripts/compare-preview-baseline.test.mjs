@@ -17,3 +17,25 @@ test("migration drift and missing fingerprint fail closed",()=>{
  assert.deepEqual(compareBaseline(expected,altered),["latest_migration","schema_fingerprints.policy"]);
 });
 test("partial report cannot pass",()=>assert.ok(compareBaseline(expected,{report_version:1}).length>0));
+
+import {verifyVercelConfig} from "./verify-preview-vercel-config.mjs";
+const vercelConfig={"$schema":"https://openapi.vercel.sh/vercel.json",framework:"tanstack-start",installCommand:"bun install --frozen-lockfile",buildCommand:"node scripts/preview-verify-build.mjs",regions:["fra1"]};
+const configPin="695ba27afe8d840af6fcddf82bd53ee8e624aa4a";
+const compactConfig=Buffer.from(JSON.stringify(vercelConfig)+"\n");
+test("exact pinned Vercel source passes in both modes",()=>{
+ const pretty=Buffer.from(JSON.stringify(vercelConfig,null,2)+"\n");
+ assert.equal(verifyVercelConfig(pretty,configPin),true);
+ assert.equal(verifyVercelConfig(pretty,configPin,true),true);
+});
+test("observed Vercel compact form passes only with explicit normalization option",()=>{
+ assert.equal(verifyVercelConfig(compactConfig,configPin),false);
+ assert.equal(verifyVercelConfig(compactConfig,configPin,true),true);
+});
+test("normalization never accepts changed config, reordered fields, or duplicate keys",()=>{
+ const changed=[{...vercelConfig,buildCommand:"bun run build"},{...vercelConfig,regions:["iad1"]},{...vercelConfig,unexpected:true},{regions:vercelConfig.regions,...vercelConfig}];
+ for(const value of changed)assert.equal(verifyVercelConfig(Buffer.from(JSON.stringify(value)+"\n"),configPin,true),false);
+ const duplicate=compactConfig.toString("utf8").replace("{",'{"framework":"vite",');
+ for(const value of [duplicate,compactConfig.toString("utf8").trim(),"not JSON",JSON.stringify(vercelConfig,null,4)+"\n"])
+  assert.equal(verifyVercelConfig(Buffer.from(value),configPin,true),false);
+ assert.equal(verifyVercelConfig(compactConfig,"bad-pin",true),false);
+});

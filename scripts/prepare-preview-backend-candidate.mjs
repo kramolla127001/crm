@@ -4,8 +4,10 @@
 import {createHash} from "node:crypto";
 import {readFileSync,writeFileSync,mkdirSync,existsSync,realpathSync,lstatSync,rmSync} from "node:fs";
 import {join,resolve,relative} from "node:path";
+import {verifyVercelConfig} from "./verify-preview-vercel-config.mjs";
 const root=realpathSync(process.cwd());
-if(process.argv.length!==3)throw Error("Usage: node scripts/prepare-preview-backend-candidate.mjs NEW_OUTPUT_DIRECTORY");
+const allowVercelNormalized=process.argv.length===4&&process.argv[3]==="--vercel-normalized-config";
+if(process.argv.length!==3&&!allowVercelNormalized)throw Error("Usage: node scripts/prepare-preview-backend-candidate.mjs NEW_OUTPUT_DIRECTORY [--vercel-normalized-config]");
 const out=resolve(process.argv[2]);
 if(existsSync(out)||out===root)throw Error("Choose a fresh output directory");
 const digest=(bytes,algo="sha256")=>createHash(algo).update(bytes).digest("hex");
@@ -32,7 +34,13 @@ const [old,sql,e4]=refBytes.map(b=>JSON.parse(b.toString("utf8")));
 if(old.target.project_ref!==m.target.project_ref||old.target.last_migration!==m.target.last_migration||old.target.gateway_bundle_sha256!==m.target.gateway_bundle_sha256||e4.gateway_baseline.bundle_sha256!==m.target.gateway_bundle_sha256||sql.baseline.project_ref!==m.target.project_ref||sql.baseline.migration_count!==m.target.migration_count||sql.baseline.last_migration!==m.target.last_migration)throw Error("Baseline drift");
 const frontPaths=["src/lib/api/requests.ts","src/lib/api/analytics-reports.ts","src/lib/analytics-export.ts","src/components/analytics/report-builder.tsx","src/lib/api/system-settings.ts","vercel.json","package.json","bun.lock"];
 if(m.frontend_pins.map(p=>p.path).join(",")!==frontPaths.join(","))throw Error("Frontend pin inventory");
-for(const p of [...m.frontend_pins,...old.frontend.guard_files])pinned(p.path,p.blob);
+for(const p of [...m.frontend_pins,...old.frontend.guard_files]){
+ if(p.path==="vercel.json"){
+  const bytes=read(p.path);
+  if(!verifyVercelConfig(bytes,p.blob,allowVercelNormalized))throw Error("Source pin mismatch "+p.path);
+  if(blob(bytes)!==p.blob)console.log("VERCEL_CONFIG_NORMALIZED_EQUIVALENT "+blob(bytes)+" -> "+p.blob);
+ }else pinned(p.path,p.blob);
+}
 if(!read("src/lib/api/organization.ts").toString("utf8").includes("employeeOnboardingEnabled:boolean=false"))throw Error("Employee lifecycle UI not disabled");
 const entries=new Map();
 function add(path,b){

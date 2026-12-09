@@ -36,7 +36,7 @@ console.log("[CRM_VERIFY] VERCEL_CONFIG_BEFORE "+configBlob());
 const backendTemp=mkdtempSync(join(tmpdir(),"crm-backend-candidate-"));
 try{
  const out=join(backendTemp,"backend");
- if(run("current-backend-package","node",["scripts/prepare-preview-backend-candidate.mjs",out])){
+ if(run("current-backend-package","node",["scripts/prepare-preview-backend-candidate.mjs",out,"--vercel-normalized-config"])){
   run("backend-checksums","sha256sum",["-c","SHA256SUMS"],{cwd:out});
  }
 }finally{rmSync(backendTemp,{recursive:true,force:true});}

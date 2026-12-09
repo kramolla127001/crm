@@ -38,3 +38,6 @@ The historical package above remains pinned to pre-correction frontend 6bc2e73. 
 ## Applied Preview backend — owner approved 2026-12-09
 
 The earlier blocked/not-approved instructions describe pre-release state and are superseded for the **Preview backend only** by PREVIEW_E3_E6_APPLIED.json. The 24 candidates were registered together as migration 20261209154814 (29 total) and crm-gateway v20 ACTIVE. Do not rerun the previous 28-migration rehearsal/package against the live populated Preview; use a disposable baseline for replay. Exact SQL matches the migration ledger. Production remains out of scope. Real HTTPS smoke passed 19/19 with temporary sessions; fixture records retained and sessions revoked. Frontend deployment and browser acceptance remain blocked by vercel.json source-pin mismatch in Vercel (full Vitest passed); current-package check moved before framework build to diagnose. No source integrity check removed. Do not mark E6 accepted until browser and mutation checks complete.
+
+
+Vercel compact JSON normalization is accepted only via explicit build-runner option when reconstruction matches the original exact source pin. For manual acceptance see PREVIEW_UAT_E3_E6.md.
