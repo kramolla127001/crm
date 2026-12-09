@@ -319,7 +319,7 @@ jobs:
           fetch-depth: 0 # exact immutable release source pins
       - uses: denoland/setup-deno@v2.0.5
         with:
-          deno-version: '2.9.8'
+          deno-version: '2.9.9'
       - name: WIP Gateway Deno typecheck
         run: deno check --no-config supabase/functions/crm-gateway/wip-routes.ts docs/e3/wip-gateway.deno.test.ts
       - name: WIP Gateway isolated HTTP response contracts
