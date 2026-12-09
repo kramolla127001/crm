@@ -1,9 +1,10 @@
 \ir analytics-library.candidate.sql
 DO $test$
 DECLARE rev bigint; publisher_role text; reader_role text; publisher uuid; reader uuid; pr uuid; outside_pr uuid;
- cfg jsonb; own_a jsonb:='{"mode":"personal","roles":[],"teams":[],"departments":[]}'; selected_a jsonb; all_a jsonb; dash jsonb; report_row jsonb; dash_row jsonb; v jsonb; rid uuid; did uuid; dept uuid:=gen_random_uuid(); team uuid:=gen_random_uuid();
+ reporting_zone text; cfg jsonb; own_a jsonb:='{"mode":"personal","roles":[],"teams":[],"departments":[]}'; selected_a jsonb; all_a jsonb; dash jsonb; report_row jsonb; dash_row jsonb; v jsonb; rid uuid; did uuid; dept uuid:=gen_random_uuid(); team uuid:=gen_random_uuid();
 BEGIN
  SELECT revision INTO STRICT rev FROM private.e1_admin_state WHERE singleton;
+ SELECT timezone INTO STRICT reporting_zone FROM private.crm_system_settings WHERE singleton;
  publisher:=private.local_actor('fixture-token-6');reader:=private.local_actor('published-access-staff');
  SELECT role INTO STRICT publisher_role FROM public.profiles WHERE id=publisher;
  SELECT role INTO STRICT reader_role FROM public.profiles WHERE id=reader;
@@ -49,6 +50,8 @@ BEGIN
  IF v#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Publisher scope';END IF;
  v:=public.local_crm_analytics_library_run('published-access-staff',rid,0,NULL);
  IF v#>>'{result,metrics,created}' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Shared report leaked publisher scope';END IF;
+ v:=public.local_crm_analytics_library_drilldown('published-access-staff',rid,0,NULL,NULL,'2026-01-05','2026-01-06',reporting_zone,'created','{}',NULL);
+ IF v->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Library drilldown leaked publisher scope';END IF;
  BEGIN PERFORM public.local_crm_analytics_library_save('published-access-staff',rid,0,'report','Hijack',cfg,own_a);RAISE EXCEPTION 'Recipient edit';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,reader_role,'analytics.canonical_view',ARRAY['process'],ARRAY[pr]);rev:=rev+1;
  IF public.local_crm_analytics_library_run('published-access-staff',rid,0,NULL)#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Recipient scope changed';END IF;
@@ -58,6 +61,13 @@ BEGIN
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,publisher_role,'analytics.publish_dashboards',ARRAY['all'],ARRAY[]::uuid[]);rev:=rev+1;
  dash_row:=public.local_crm_analytics_library_save('fixture-token-6',did,0,'dashboard','Personal dashboard',dash,selected_a);
  IF dash_row->>'revision'<>'1' OR public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1')#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Published dashboard';END IF;
+ v:=public.local_crm_analytics_library_drilldown('published-access-staff',did,1,'tile1',NULL,'2026-01-05','2026-01-06',reporting_zone,'created','{}',NULL);
+ IF jsonb_array_length(v->'items')<>1 THEN RAISE EXCEPTION 'Published dashboard drilldown';END IF;
+ BEGIN PERFORM public.local_crm_analytics_library_drilldown('published-access-staff',did,0,'tile1',NULL,'2026-01-05','2026-01-06',reporting_zone,'created','{}',NULL);RAISE EXCEPTION 'Stale drilldown';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ BEGIN PERFORM public.local_crm_analytics_library_drilldown('published-access-staff',did,1,'tile1',NULL,'2026-01-04','2026-01-06',reporting_zone,'created','{}',NULL);RAISE EXCEPTION 'Date tampering';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ BEGIN PERFORM public.local_crm_analytics_library_drilldown('published-access-staff',did,1,'tile1',jsonb_build_object('process_id',outside_pr),'2026-01-05','2026-01-06',reporting_zone,'created','{}',NULL);RAISE EXCEPTION 'Process tampering';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ v:=public.local_crm_analytics_library_drilldown('published-access-staff',did,1,'tile1','{"period":"fixed","from":"2026-01-06","until":"2026-01-07"}','2026-01-06','2026-01-07',reporting_zone,'created','{}',NULL);
+ IF v->'items' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Drilldown ignored date filter';END IF;
  v:=public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1','{"period":"fixed","from":"2026-01-06","until":"2026-01-07"}');
  IF v#>>'{result,metrics,created}' IS DISTINCT FROM '0' OR v#>>'{config,from}' IS DISTINCT FROM '2026-01-06' THEN RAISE EXCEPTION 'Dashboard date override';END IF;
  IF public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1',jsonb_build_object('process_id',pr))#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Matching process filter';END IF;
@@ -69,11 +79,13 @@ BEGIN
  BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',did,1,'unknown');RAISE EXCEPTION 'Unknown tile';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,publisher_role,'analytics.publish_reports',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
  BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',rid,0,NULL);RAISE EXCEPTION 'Revoked publication still visible';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_analytics_library_drilldown('published-access-staff',rid,0,NULL,NULL,'2026-01-05','2026-01-06',reporting_zone,'created','{}',NULL);RAISE EXCEPTION 'Revoked publication drilldown';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  IF public.local_crm_analytics_library_run('published-access-staff',did,1,'tile1')#>>'{result,metrics,created}' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Independent dashboard publication affected';END IF;
  report_row:=public.local_crm_analytics_library_save('fixture-token-6',rid,0,'report','Shared fixture',cfg,own_a);
  IF report_row->>'shared'<>'false' OR report_row->>'revision'<>'1' THEN RAISE EXCEPTION 'Withdraw without publish grant';END IF;
  dash_row:=public.local_crm_analytics_library_archive('fixture-token-6',did,1,true);
  BEGIN PERFORM public.local_crm_analytics_library_run('published-access-staff',did,2,'tile1');RAISE EXCEPTION 'Archived dashboard visible';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.local_crm_analytics_library_drilldown('published-access-staff',did,2,'tile1',NULL,'2026-01-05','2026-01-06',reporting_zone,'created','{}',NULL);RAISE EXCEPTION 'Archived drilldown';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  dash_row:=public.local_crm_analytics_library_archive('fixture-token-6',did,2,false);
  IF dash_row->>'revision'<>'3' THEN RAISE EXCEPTION 'Restore revision';END IF;
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,reader_role,'analytics.canonical_view',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
@@ -82,6 +94,7 @@ BEGIN
  PERFORM public.local_crm_role_grant_set('fixture-token-3',rev,publisher_role,'analytics.publish_dashboards',ARRAY[]::text[],ARRAY[]::uuid[]);rev:=rev+1;
  RESET ROLE;
  IF (SELECT count(*) FROM private.crm_analytics_publication_events WHERE item_id IN(rid,did))<>6 OR NOT EXISTS(SELECT 1 FROM private.crm_analytics_publication_events WHERE item_id=rid AND action='withdraw') THEN RAISE EXCEPTION 'Atomic metadata publication audit';END IF;
+ IF has_function_privilege('service_role','private.crm_library_effective_config(text,uuid,bigint,text,jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,uuid)','EXECUTE') OR has_function_privilege('anon','public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Library drilldown ACL';END IF;
  IF has_table_privilege('service_role','private.crm_analytics_library','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('service_role','private.crm_analytics_publication_events','SELECT,INSERT,UPDATE,DELETE') OR has_function_privilege('authenticated','public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'Library ACL';END IF;
 END $test$;
 SELECT 'E6 separate publication grants, role/team/department audience, independent data scope, revision and publication lifecycle assertions passed' AS result;

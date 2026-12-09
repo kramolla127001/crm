@@ -302,8 +302,9 @@ END;
 $f$;
 REVOKE ALL ON FUNCTION private.crm_dashboard_filter_config(jsonb,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 
-CREATE FUNCTION public.local_crm_analytics_library_run(p_token text,p_id uuid,p_revision bigint,p_tile text DEFAULT NULL,p_filters jsonb DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+-- Shared resolver: calculation and every drilldown page use identical audience/revision checks.
+CREATE FUNCTION private.crm_library_effective_config(p_token text,p_id uuid,p_revision bigint,p_tile text,p_filters jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $f$
 DECLARE actor uuid:=private.crm_report_actor(p_token); r private.crm_analytics_library%ROWTYPE; cfg jsonb;
 BEGIN
@@ -315,8 +316,43 @@ BEGIN
  IF cfg IS NULL THEN RAISE EXCEPTION 'Invalid tile' USING errcode='22023';END IF;
  IF p_filters IS NOT NULL AND r.kind<>'dashboard' THEN RAISE EXCEPTION 'Filters require a dashboard' USING errcode='22023';END IF;
  cfg:=private.crm_dashboard_filter_config(cfg,p_filters);
+ RETURN cfg;
+END;
+$f$;
+REVOKE ALL ON FUNCTION private.crm_library_effective_config(text,uuid,bigint,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION public.local_crm_analytics_library_run(p_token text,p_id uuid,p_revision bigint,p_tile text DEFAULT NULL,p_filters jsonb DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE cfg jsonb;
+BEGIN
+ cfg:=private.crm_library_effective_config(p_token,p_id,p_revision,p_tile,p_filters);
  RETURN jsonb_build_object('config',cfg,'result',public.local_crm_report_run(p_token,cfg));
 END;
 $f$;
 REVOKE ALL ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_run(text,uuid,bigint,text,jsonb) TO service_role;
+
+-- The browser cannot supply a replacement report config or a historical relative-period clock.
+CREATE FUNCTION public.local_crm_analytics_library_drilldown(p_token text,p_id uuid,p_revision bigint,p_tile text,p_filters jsonb,p_from date,p_until date,p_zone text,p_metric text,p_bucket jsonb,p_after uuid DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE cfg jsonb; zone text; a date; b date; bounds date[];
+BEGIN
+ cfg:=private.crm_library_effective_config(p_token,p_id,p_revision,p_tile,p_filters);
+ PERFORM private.crm_validate_report_config(cfg);
+ IF cfg->>'mode'<>'cohort' THEN RAISE EXCEPTION 'Unsupported drilldown mode' USING errcode='22023';END IF;
+ SELECT timezone INTO STRICT zone FROM private.crm_system_settings WHERE singleton;
+ IF p_zone IS DISTINCT FROM zone THEN RAISE EXCEPTION 'Reporting timezone changed' USING errcode='40001';END IF;
+ a:=(cfg->>'from')::date;b:=(cfg->>'until')::date;
+ IF coalesce(cfg->>'period','fixed')<>'fixed' THEN
+  bounds:=private.crm_report_relative_bounds(cfg->>'period',statement_timestamp(),zone);
+  a:=bounds[1];b:=bounds[2];
+ END IF;
+ IF p_from IS DISTINCT FROM a OR p_until IS DISTINCT FROM b THEN RAISE EXCEPTION 'Report period changed; recalculate' USING errcode='40001';END IF;
+ cfg:=cfg||jsonb_build_object('period','fixed','from',a,'until',b);
+ RETURN public.local_crm_report_drilldown(p_token,cfg,zone,p_metric,p_bucket,p_after);
+END;
+$f$;
+REVOKE ALL ON FUNCTION public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.local_crm_analytics_library_drilldown(text,uuid,bigint,text,jsonb,date,date,text,text,jsonb,uuid) TO service_role;

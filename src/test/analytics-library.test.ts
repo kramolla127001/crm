@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from "vitest";
-import {dashboardProcessConflict,personalAudience,audienceProblem,changeAudienceMode,copyLibraryDefinition,isDashboard,definitionProblem,moveDashboardTile,listAnalyticsLibrary,getAudienceOptions,saveLibraryItem,archiveLibraryItem,runLibraryItem,type DashboardDefinition,type LibraryItem} from "@/lib/api/analytics-library";
+import {dashboardProcessConflict,personalAudience,audienceProblem,changeAudienceMode,copyLibraryDefinition,isDashboard,definitionProblem,moveDashboardTile,listAnalyticsLibrary,getAudienceOptions,saveLibraryItem,archiveLibraryItem,runLibraryItem,runLibraryDrilldown,type DashboardDefinition,type LibraryItem} from "@/lib/api/analytics-library";
 import {operationScopeLabel} from "@/lib/api/role-admin";
 import type {ReportConfig} from "@/lib/api/analytics-reports";
 import {gateway} from "@/lib/local-client";
@@ -40,6 +40,8 @@ describe("analytics library",()=>{
   await runLibraryItem(item,"a");expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_run",{id:"library",revision:"9007199254740993",tile:"a"});
   const filters={period:"last_7_days" as const,process_id:"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"};
   await runLibraryItem(item,"a",filters);expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_run",{id:"library",revision:"9007199254740993",tile:"a",filters});
+  await runLibraryDrilldown(item,"a",filters,{from:"2026-01-01",until:"2026-01-08",timezone:"UTC"},"created",{});
+  expect(gateway).toHaveBeenLastCalledWith("crm_analytics_library_drilldown",{id:"library",revision:"9007199254740993",tile:"a",filters,from:"2026-01-01",until:"2026-01-08",timezone:"UTC",metric:"created",bucket:{},after:null});
   expect(dashboardProcessConflict(cfg,filters)).toBe(false);
   expect(dashboardProcessConflict({...cfg,process_id:filters.process_id},filters)).toBe(false);
   expect(dashboardProcessConflict({...cfg,process_id:"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},filters)).toBe(true);

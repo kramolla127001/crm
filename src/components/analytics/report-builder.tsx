@@ -5,7 +5,7 @@ import {Input} from "@/components/ui/input";
 import {ErrorState,LoadingState} from "@/components/common";
 import {analyticsMonth,analyticsPeriodProblem,formatFlowDuration} from "@/lib/api/canonical-analytics";
 import {formatSystemTime} from "@/lib/api/system-settings";
-import {drilldownBucket,runDrilldown,type DrilldownBucket,archiveReport,defaultReport,listReportProcesses,listReports,metricLabels,moveReportMetric,reportConfigProblem,reportMetrics,reportNameProblem,reportPeriods,runReport,saveReport,switchReportMode,type ReportPeriod,type ReportConfig,type ReportMetric,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
+import {drilldownBucket,runDrilldown,type DrilldownBucket,type DrilldownPage,archiveReport,defaultReport,listReportProcesses,listReports,metricLabels,moveReportMetric,reportConfigProblem,reportMetrics,reportNameProblem,reportPeriods,runReport,saveReport,switchReportMode,type ReportPeriod,type ReportConfig,type ReportMetric,type ReportResult,type SavedReport} from "@/lib/api/analytics-reports";
 
 export function ReportBuilder({userId,timezone}:{userId:string;timezone:string}){
  const client=useQueryClient();
@@ -97,7 +97,8 @@ function display(k:string,value:string|number|boolean|null|undefined):string{
  return value==null?"—":typeof value==="boolean"?(value?"Да":"Нет"):String(value);
 }
 const outcomeLabels:Record<string,string>={success:"Успех",failure:"Неуспех",cancelled:"Отмена",other:"Другой результат",unclassified:"Не классифицировано"};
-export function ReportResults({config,data,drilldownUserId}:{config:ReportConfig;data:ReportResult;drilldownUserId?:string}){
+type DrilldownSource={key:readonly unknown[];load:(metric:ReportMetric,bucket:DrilldownBucket,after:string|null)=>Promise<DrilldownPage>};
+export function ReportResults({config,data,drilldownUserId,drilldownSource}:{config:ReportConfig;data:ReportResult;drilldownUserId?:string;drilldownSource?:DrilldownSource}){
  const [selection,setSelection]=useState<{metric:ReportMetric;bucket:DrilldownBucket;label:string}|null>(null);
  function cell(metric:ReportMetric,column:string,value:string,row?:Record<string,string|number|boolean|null>){
   const bucket=drilldownBucket(metric,column,row);
@@ -111,14 +112,14 @@ export function ReportResults({config,data,drilldownUserId}:{config:ReportConfig
    return <div key={k} className="space-y-2 rounded-md border bg-card p-3"><h3 className="font-medium">{metricLabels[k]}</h3>
     {typeof value==="string"?<p className="text-2xl tabular-nums">{cell(k,k,value)}</p>:Array.isArray(value)?value.length?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{cols.map(c=><th key={c} scope="col" className="p-2">{headers[c]}</th>)}</tr></thead><tbody>{value.map((r,i)=><tr key={i} className="border-t">{cols.map(c=><td key={c} className="p-2 tabular-nums">{c==="group_name"&&r[c]==null?(r.group_id==null?"Не указано":"Недоступное название"):cell(k,c,display(c,r[c]),r)}</td>)}</tr>)}</tbody></table></div>:<p className="text-sm text-muted-foreground">Нет доступных данных.</p>:value&&k==="outcomes"?<div className="grid gap-2 sm:grid-cols-2">{Object.entries(outcomeLabels).map(([key,label])=><div key={key} className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{value[key]??"—"}</span></div>)}</div>:<p>Показатель недоступен.</p>}
    </div>;})}
-  {selection&&drilldownUserId&&<DrilldownPanel key={JSON.stringify(selection)} userId={drilldownUserId} config={config} data={data} selection={selection} onClose={()=>setSelection(null)}/>}
+  {selection&&drilldownUserId&&<DrilldownPanel key={JSON.stringify(selection)} userId={drilldownUserId} config={config} data={data} source={drilldownSource} selection={selection} onClose={()=>setSelection(null)}/>}
  </section>;
 }
-function DrilldownPanel({userId,config,data,selection,onClose}:{userId:string;config:ReportConfig;data:ReportResult;selection:{metric:ReportMetric;bucket:DrilldownBucket;label:string};onClose:()=>void}){
+function DrilldownPanel({userId,config,data,source,selection,onClose}:{userId:string;config:ReportConfig;data:ReportResult;source?:DrilldownSource;selection:{metric:ReportMetric;bucket:DrilldownBucket;label:string};onClose:()=>void}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]),after=cursors.at(-1)??null;
- const page=useQuery({queryKey:["crm-report-drilldown",userId,config,data.from,data.until,data.timezone,data.as_of,selection.metric,selection.bucket,after],queryFn:()=>runDrilldown(config,data,selection.metric,selection.bucket,after),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true});
+ const page=useQuery({queryKey:["crm-report-drilldown",userId,source?["library",...source.key]:["personal",config],data.from,data.until,data.timezone,data.as_of,selection.metric,selection.bucket,after],queryFn:()=>source?source.load(selection.metric,selection.bucket,after):runDrilldown(config,data,selection.metric,selection.bucket,after),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true});
  return <section className="space-y-3 rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Детализация: {selection.label}</h3><Button type="button" variant="outline" onClick={onClose}>Закрыть</Button></div>
- <p className="text-sm text-muted-foreground">Только заявки, доступные одновременно по аналитике и просмотру карточек. Состояние актуально на момент детализации, поэтому список может отличаться от агрегата. Период зафиксирован по результату отчёта.</p>
+ <p className="text-sm text-muted-foreground">Только заявки, доступные одновременно по аналитике и просмотру карточек. Состояние актуально на момент детализации, поэтому список может отличаться от агрегата. Период зафиксирован по результату отчёта. {source&&"Для общего шаблона повторно проверяются аудитория, версия и фильтры. При изменении периода пересчитайте блок."}</p>
  {page.isError?<ErrorState error={page.error} onRetry={()=>page.refetch()}/>:page.isFetching||!page.data?<LoadingState/>:page.data.items.length?<table className="w-full text-sm"><thead><tr><th className="text-left">Номер заявки</th><th className="text-left">Создана</th></tr></thead><tbody>{page.data.items.map(r=><tr key={r.id} className="border-t"><td>{r.number}</td><td>{formatSystemTime(r.created_at,data.timezone)}</td></tr>)}</tbody></table>:<p>Нет доступных для просмотра заявок.</p>}
  <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={page.isFetching||cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button><Button type="button" variant="outline" disabled={page.isFetching||page.isError||!page.data?.next_after} onClick={()=>{const next=page.data?.next_after;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div></section>;
 }

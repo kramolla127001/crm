@@ -1,5 +1,5 @@
 import {gateway} from "../local-client";
-import {reportConfigProblem,reportNameProblem,type ReportConfig,type ReportPeriod,type ReportResult} from "./analytics-reports";
+import {reportConfigProblem,reportNameProblem,type ReportConfig,type ReportPeriod,type ReportResult,type ReportMetric,type DrilldownBucket,type DrilldownPage} from "./analytics-reports";
 export type LibraryKind="report"|"dashboard";
 export type AudienceMode="personal"|"all"|"selected";
 export type AudienceGroup="roles"|"teams"|"departments";
@@ -39,3 +39,5 @@ export const archiveLibraryItem=(item:LibraryItem,archived:boolean)=>gateway<Lib
 export type DashboardFilters={period?:ReportPeriod;from?:string;until?:string;process_id?:string};
 export function dashboardProcessConflict(config:ReportConfig,filters:DashboardFilters):boolean{return !!filters.process_id&&config.process_id!==null&&config.process_id!==filters.process_id;}
 export const runLibraryItem=(item:LibraryItem,tile:string|null=null,filters:DashboardFilters={})=>gateway<{config:ReportConfig;result:ReportResult}>("crm_analytics_library_run",{id:item.id,revision:item.revision,tile,...(Object.keys(filters).length?{filters}:{})});
+
+export const runLibraryDrilldown=(item:LibraryItem,tile:string|null,filters:DashboardFilters,result:Pick<ReportResult,"from"|"until"|"timezone">,metric:ReportMetric,bucket:DrilldownBucket,after:string|null=null)=>gateway<DrilldownPage>("crm_analytics_library_drilldown",{id:item.id,revision:item.revision,tile,...(Object.keys(filters).length?{filters}:{}),from:result.from,until:result.until,timezone:result.timezone,metric,bucket,after});

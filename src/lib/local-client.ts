@@ -60,7 +60,7 @@ export class LocalApiError extends Error {
 // Mutations (especially status changes) are never queued behind these reads.
 const READ_OPS = new Set([
   "crm_process_editor_list", "crm_process_editor_get",
-  "crm_role_admin_get", "crm_org_get", "crm_admin_audit_list", "crm_system_settings_get", "crm_system_settings_admin_get", "crm_module_availability_get", "crm_module_admin_get", "crm_analytics_catalog", "crm_analytics_overview", "crm_analytics_flow", "crm_reports_list", "crm_report_processes", "crm_report_run", "crm_report_drilldown", "crm_analytics_library_list", "crm_analytics_audience_options", "crm_analytics_library_run",
+  "crm_role_admin_get", "crm_org_get", "crm_admin_audit_list", "crm_system_settings_get", "crm_system_settings_admin_get", "crm_module_availability_get", "crm_module_admin_get", "crm_analytics_catalog", "crm_analytics_overview", "crm_analytics_flow", "crm_reports_list", "crm_report_processes", "crm_report_run", "crm_report_drilldown", "crm_analytics_library_list", "crm_analytics_audience_options", "crm_analytics_library_run", "crm_analytics_library_drilldown",
   "crm_request_create_field_options", "crm_request_fields", "crm_request_list", "crm_request_create_options", "crm_request_create_responsible_options", "crm_request_detail",
   "crm_request_participants", "crm_request_history", "crm_request_wip_audit",
   "crm_board_list", "crm_board_get", "crm_board_cards", "crm_board_move_options", "crm_board_cards_filtered", "crm_board_display", "crm_board_views", "crm_board_audience", "crm_board_shared_views", "crm_board_wip_warnings", "crm_wip_rules",
