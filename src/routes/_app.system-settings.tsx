@@ -64,6 +64,9 @@ function ModuleEditor({ownerId,disabled,onChanged}:{ownerId:string;disabled:bool
    await client.invalidateQueries({queryKey:["crm-module-availability",ownerId]});
    await client.invalidateQueries({queryKey:["crm-analytics-overview",ownerId]});
    await client.invalidateQueries({queryKey:["crm-analytics-flow",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-personal-reports",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-report-processes",ownerId]});
+   await client.invalidateQueries({queryKey:["crm-report-run",ownerId]});
    await client.invalidateQueries({queryKey:["crm-admin-audit",ownerId]});
    onChanged();
   }catch(e){setError(e instanceof Error?e.message:"Не удалось изменить доступность.");setReload(true);}
