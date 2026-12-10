@@ -18,7 +18,7 @@ import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normal
 export function RequestBoardWorkspace({userId,onOpenRequest,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;disabled?:boolean}) {
   const [designing,setDesigning]=useState(false);
   const [offset, setOffset] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selectedBoard, setSelected] = useState<string | null | undefined>(undefined);
   const [refresh, setRefresh] = useState(0);
   const [editing, setEditing] = useState<{id: string | null; revision: string} | null>(null);
   const list = useQuery({
@@ -27,8 +27,9 @@ export function RequestBoardWorkspace({userId,onOpenRequest,disabled=false}:{use
     retry: false, staleTime: 0, gcTime: 0,
   });
 
+  const selected=selectedBoard===undefined?(list.data?.items.find(b=>b.active)?.id??list.data?.items[0]?.id??null):selectedBoard;
   function changePage(next: number) {
-    setSelected(null);
+    setSelected(undefined);
     setOffset(next);
   }
 
