@@ -276,7 +276,7 @@ Deno.serve(async (req) => {
       if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
-    if (op === "crm_board_view_save_complete") {
+    if (op === "crm_board_view_save_complete" || op === "crm_board_view_save_grouped") {
       const order=data.column_order,hidden=data.hidden_columns,rev=data.revision;
       const validRevision=typeof rev==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(rev)&&BigInt(rev)<=9223372036854775807n;
       const fields=data.card_fields;
@@ -288,7 +288,10 @@ Deno.serve(async (req) => {
         !Array.isArray(order)||order.length>24||!order.every(isUuid)||new Set(order).size!==order.length||
         !Array.isArray(hidden)||hidden.length>24||!hidden.every(isUuid)||new Set(hidden).size!==hidden.length)
         return respond({error:"Некорректное представление доски."},400);
-      const {data:result,error}=await admin.rpc("local_crm_board_view_save_complete",{p_token:token,p_board:data.board_id,p_view:data.view_id,p_revision:rev,p_name:data.name,p_search:data.search,p_terminal:data.terminal,p_fields:fields,p_shared:data.shared,p_order:order,p_hidden:hidden});
+      const grouped=op==="crm_board_view_save_grouped";
+      const group=data.group_by;
+      if(grouped&&group!=="none"&&group!=="process"&&group!=="priority")return respond({error:"Некорректная группировка."},400);
+      const {data:result,error}=await admin.rpc("local_"+op,{...(grouped?{p_group:group}:{}),p_token:token,p_board:data.board_id,p_view:data.view_id,p_revision:rev,p_name:data.name,p_search:data.search,p_terminal:data.terminal,p_fields:fields,p_shared:data.shared,p_order:order,p_hidden:hidden});
       if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
       if(error?.code==="22023")return respond({error:"Проверьте параметры представления.",code:"INVALID_BOARD_LAYOUT"},422);
       return error?safeRpcResponse(error):respond({data:result});
