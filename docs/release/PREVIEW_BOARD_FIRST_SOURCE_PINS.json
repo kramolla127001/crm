@@ -4,7 +4,7 @@
   "target": {
     "branch": "preview",
     "project_ref": "viyntuqohngjqdtdlnhg",
-    "observed_gateway_version": 28
+    "observed_gateway_version": 29
   },
   "historical_release_approved": false,
   "pins": [
@@ -255,6 +255,10 @@
     {
       "path": "docs/sql/board_first_atomic_creation.sql",
       "blob": "d41bee498a76563514ea3d242b1f963af1bd192f"
+    },
+    {
+      "path": "docs/sql/board_first_superuser_access.sql",
+      "blob": "0f32043034bd2a3878e4efdc8e617290578bd52e"
     }
   ]
 }
