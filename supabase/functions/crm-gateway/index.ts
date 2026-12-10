@@ -201,6 +201,17 @@ Deno.serve(async (req) => {
       return respond({data:result});
     }
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
+    if (op === "crm_primary_board_publish") {
+      const revision=data.configuration_revision;
+      if(!isUuid(data.version_id)||typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
+        !Array.isArray(data.allowed_roles)||data.allowed_roles.length>256||!data.allowed_roles.every((role:unknown)=>typeof role==="string"&&role.length>0&&role.length<=120))
+        return respond({error:"Некорректная конфигурация доски"},400);
+      const {data:result,error}=await admin.rpc("local_crm_primary_board_publish",{p_token:token,p_expected_revision:revision,p_version:data.version_id,p_roles:data.allowed_roles});
+      if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="55000")return respond({error:"Для этой доски требуется обновление версии. Обновите редактор.",code:"BOARD_VERSION_UNAVAILABLE"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте схему, число колонок (2–24) и роли доски.",code:"INVALID_BOARD_GRAPH"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // E1 read-only route. The SQL RPC checks the actual session and resource
     // scope in the same statement that reads the summary; never fall back to
     // local_gateway or accept a caller-provided permission, role or scope.
