@@ -134,7 +134,7 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={busy} onClick={close}>К списку</Button>
-          {editor.published ? <Button type="button" disabled={busy||mustReload||!context||context.latest_version_id!==editor.versionId||context.configuration_revision!==editor.revision} onClick={()=>{if(!context)return;const graph=cloneProcessGraph(editor.graph);const next:Record<string,string>={};editor.graph.stages.forEach((s,i)=>{const column=context.board.columns.find(c=>c.stage_ids.includes(s.id));if(column)next[graph.stages[i].id]=column.id;});setMapping(next);setEditor({...editor,versionId:null,versionNo:null,published:false,graph,savedGraph:null});}}>Создать новую версию</Button> : <>
+          {editor.published ? <Button type="button" disabled={busy||mustReload||!context||context.latest_version_id!==editor.versionId||context.configuration_revision!==editor.revision} onClick={()=>{if(!context)return;const graph=cloneProcessGraph(editor.graph);const next:Record<string,string>={};editor.graph.stages.forEach((s,i)=>{const column=context.board.columns.find(c=>c.stage_ids.includes(s.id));const cloned=graph.stages[i];if(column&&cloned)next[cloned.id]=column.id;});setMapping(next);setEditor({...editor,versionId:null,versionNo:null,published:false,graph,savedGraph:null});}}>Создать новую версию</Button> : <>
             <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||policyProblems(editor.graph.analytics_policy,editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0||editor.graph.transitions.some(e=>transitionConditionProblems(e,editor.graph.fields??[]).length>0)} onClick={()=>void run(async()=>{
               const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
                 name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
@@ -145,7 +145,7 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
               const id=editor.versionId;
               if(!id||!window.confirm("Опубликовать схему доски? Старые заявки останутся на своих версиях."))return;
               void run(async()=>{
-                const board=editor.versionNo===1?await publishPrimaryBoard(id,editor.revision,boardRoles):await updatePrimaryBoard(id,editor.revision,Object.fromEntries(editor.graph.stages.map(s=>[s.id,mapping[s.id]])));
+                const board=editor.versionNo===1?await publishPrimaryBoard(id,editor.revision,boardRoles):await updatePrimaryBoard(id,editor.revision,Object.fromEntries(editor.graph.stages.map(s=>{const column=mapping[s.id];if(!column)throw new Error("Укажите соответствие для всех колонок.");return [s.id,column];})));
                 onPublished(board.id);
               },true);
             }}>Опубликовать доску</Button>
