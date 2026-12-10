@@ -102,3 +102,5 @@ export function applyBoardColumnLayout<T extends BoardColumn>(columns:T[],layout
  const visible=ordered.filter(c=>!layout.hidden_columns.includes(c.id));
  return visible.length?visible:ordered;
 }
+
+export const saveBoardViewComplete=(board_id:string,shared:boolean,input:BoardViewSave,layout:BoardColumnLayout)=>gateway<SavedBoardView>("crm_board_view_save_complete",{board_id,shared,...input,...layout,name:input.name.trim(),search:input.search.trim()});
