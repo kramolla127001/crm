@@ -201,6 +201,21 @@ Deno.serve(async (req) => {
       return respond({data:result});
     }
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
+    if (op === "crm_primary_board_context" || op === "crm_primary_board_update") {
+      if(!isUuid(data.version_id))return respond({error:"Некорректная версия доски"},400);
+      const params:Record<string,unknown>={p_token:token,p_version:data.version_id};
+      if(op==="crm_primary_board_update"){
+        const rev=data.configuration_revision,mapping=data.column_mapping;
+        if(typeof rev!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(rev)||BigInt(rev)>9223372036854775807n||!mapping||typeof mapping!=="object"||Array.isArray(mapping)||Object.keys(mapping).length>24||!Object.entries(mapping).every(([k,v])=>isUuid(k)&&isUuid(v)))
+          return respond({error:"Некорректное сопоставление колонок"},400);
+        params.p_expected_revision=rev;params.p_mapping=mapping;
+      }
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="55000")return respond({error:"Версия доски недоступна.",code:"BOARD_VERSION_UNAVAILABLE"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте схему и сопоставление колонок.",code:"INVALID_BOARD_GRAPH"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_primary_board_publish") {
       const revision=data.configuration_revision;
       if(!isUuid(data.version_id)||typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
