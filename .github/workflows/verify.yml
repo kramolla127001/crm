@@ -19,6 +19,9 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Verify test inventory (no exclusions)
         run: node scripts/check-test-inventory.mjs
+      - name: Verify current Board-first Preview source pins
+        if: ${{ github.ref == 'refs/heads/preview' }}
+        run: node scripts/verify-board-first-preview.mjs
       # Keep vulnerability reports visible without blocking already-passing code checks.
       - name: Dependency advisory audit (informational)
         run: bun audit
