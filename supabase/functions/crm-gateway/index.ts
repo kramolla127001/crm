@@ -248,6 +248,23 @@ Deno.serve(async (req) => {
       return error?safeRpcResponse(error):respond({data:result});
     }
     // E3.5 shared board templates; owner-only mutations.
+    if (op === "crm_board_view_save_complete") {
+      const order=data.column_order,hidden=data.hidden_columns,rev=data.revision;
+      const validRevision=typeof rev==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(rev)&&BigInt(rev)<=9223372036854775807n;
+      const fields=data.card_fields;
+      if(!isUuid(data.board_id)||typeof data.shared!=="boolean"||
+        !((data.view_id===null&&rev===null)||(isUuid(data.view_id)&&validRevision))||
+        typeof data.name!=="string"||!data.name.trim()||data.name.trim().length>120||
+        typeof data.search!=="string"||data.search.length>120||!(data.terminal===null||typeof data.terminal==="boolean")||
+        !(fields===null||(Array.isArray(fields)&&fields.length<=4&&new Set(fields).size===fields.length&&fields.every(x=>typeof x==="string"&&["number","process_name","stage_name","terminal"].includes(x))))||
+        !Array.isArray(order)||order.length>24||!order.every(isUuid)||new Set(order).size!==order.length||
+        !Array.isArray(hidden)||hidden.length>24||!hidden.every(isUuid)||new Set(hidden).size!==hidden.length)
+        return respond({error:"Некорректное представление доски."},400);
+      const {data:result,error}=await admin.rpc("local_crm_board_view_save_complete",{p_token:token,p_board:data.board_id,p_view:data.view_id,p_revision:rev,p_name:data.name,p_search:data.search,p_terminal:data.terminal,p_fields:fields,p_shared:data.shared,p_order:order,p_hidden:hidden});
+      if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте параметры представления.",code:"INVALID_BOARD_LAYOUT"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_board_view_layout") {
       const order=data.column_order,hidden=data.hidden_columns,rev=data.revision;
       if(!isUuid(data.board_id)||!isUuid(data.view_id)||typeof data.shared!=="boolean"||
