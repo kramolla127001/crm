@@ -14,7 +14,7 @@ import { PublishedTransitionAccess } from "@/components/processes/published-tran
 import { useMe } from "@/hooks/use-auth";
 import { LocalApiError } from "@/lib/local-client";
 import {
-  createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishPrimaryBoard, saveProcessDraft, saveTransitionAccess,
+  cloneProcessGraph, getPrimaryBoardContext, updatePrimaryBoard, type PrimaryBoardContext, createProcessRole, getProcessVersion, graphProblems, listProcessVersions, publishPrimaryBoard, saveProcessDraft, saveTransitionAccess,
   fieldProblems,transitionConditionProblems,transitionFieldConditions,formLayoutProblems,pruneFormLayout,type ProcessGraph, type ProcessSnapshot, type ProcessPage,
 } from "@/lib/api/processes";
 
@@ -44,6 +44,8 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
   const queryClient = useQueryClient();
   const [roleName, setRoleName] = useState("");
   const [boardRoles,setBoardRoles]=useState<string[]>([]);
+  const [context,setContext]=useState<PrimaryBoardContext|null>(null);
+  const [mapping,setMapping]=useState<Record<string,string>>({});
   const [offset, setOffset] = useState(0);
   const versions = useQuery({queryKey:["crm-process-editor", ownerId, offset], queryFn:()=>listProcessVersions(offset), retry:false, staleTime:0});
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -68,7 +70,7 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
     } finally { running.current = false; setBusy(false); }
   }
   async function open(versionId: string) {
-    await run(async()=> { setEditor(fromSnapshot(await getProcessVersion(versionId))); setBoardRoles([]); setMustReload(false); });
+    await run(async()=> { const s=await getProcessVersion(versionId); setEditor(fromSnapshot(s)); setBoardRoles([]); setMapping({}); setContext(null); if(s.published||s.version_no>1){setContext(await getPrimaryBoardContext(versionId));} setMustReload(false); });
   }
   function close() {
     if (dirty && !window.confirm("Закрыть редактор без сохранения изменений?")) return;
@@ -83,7 +85,7 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
   </div>;
   const page = versions.data;
   return <div className="space-y-5">
-    <PageHeader title="Схемы досок"/>
+    <div className="flex items-center justify-between gap-2"><PageHeader title="Схемы досок"/><Button variant="outline" type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm("Выйти без сохранения изменений?"))onClose();}}>К доскам</Button></div>
     {error && <p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
     {mustReload && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">
@@ -99,7 +101,7 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Создавайте основную доску: её колонки и связи определяют жизненный цикл заявки.</p>
         <Button type="button" disabled={busy || versions.isFetching} onClick={()=>{
-          setError("");setNotice("");setMustReload(false);setBoardRoles([]);
+          setError("");setNotice("");setMustReload(false);setBoardRoles([]);setContext(null);setMapping({});
           setEditor({processId:null,versionId:null,name:"",revision:page.configuration_revision,versionNo:null,published:false,
             graph:{stages:[],transitions:[],fields:[],form_layout:{},analytics_policy:{}},savedGraph:null});
         }}>Новая схема доски</Button>
@@ -132,25 +134,26 @@ function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={busy} onClick={close}>К списку</Button>
-          {editor.published ? <p className="text-sm text-muted-foreground">Изменение опубликованной схемы пока недоступно.</p> : <>
+          {editor.published ? <Button type="button" disabled={busy||mustReload||!context||context.latest_version_id!==editor.versionId||context.configuration_revision!==editor.revision} onClick={()=>{if(!context)return;const graph=cloneProcessGraph(editor.graph);const next:Record<string,string>={};editor.graph.stages.forEach((s,i)=>{const column=context.board.columns.find(c=>c.stage_ids.includes(s.id));if(column)next[graph.stages[i].id]=column.id;});setMapping(next);setEditor({...editor,versionId:null,versionNo:null,published:false,graph,savedGraph:null});}}>Создать новую версию</Button> : <>
             <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||policyProblems(editor.graph.analytics_policy,editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0||editor.graph.transitions.some(e=>transitionConditionProblems(e,editor.graph.fields??[]).length>0)} onClick={()=>void run(async()=>{
               const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
                 name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
               setEditor(fromSnapshot(s));setNotice("Черновик сохранён.");
               void versions.refetch();
             },true)}>Сохранить черновик</Button>
-            <Button type="button" disabled={busy||mustReload||dirty||!editor.versionId||graphProblems(editor.graph).length>0||editor.graph.stages.length>24||editor.versionNo!==1} onClick={()=>{
+            <Button type="button" disabled={busy||mustReload||dirty||!editor.versionId||graphProblems(editor.graph).length>0||editor.graph.stages.length>24||editor.versionNo===null||(editor.versionNo>1&&(!context||editor.graph.stages.some(s=>!mapping[s.id])||new Set(editor.graph.stages.map(s=>mapping[s.id])).size!==editor.graph.stages.length))} onClick={()=>{
               const id=editor.versionId;
-              if(!id||!window.confirm("Опубликовать доску? Колонки будут созданы автоматически."))return;
+              if(!id||!window.confirm("Опубликовать схему доски? Старые заявки останутся на своих версиях."))return;
               void run(async()=>{
-                const board=await publishPrimaryBoard(id,editor.revision,boardRoles);
+                const board=editor.versionNo===1?await publishPrimaryBoard(id,editor.revision,boardRoles):await updatePrimaryBoard(id,editor.revision,Object.fromEntries(editor.graph.stages.map(s=>[s.id,mapping[s.id]])));
                 onPublished(board.id);
               },true);
             }}>Опубликовать доску</Button>
           </>}
         </div>
       </div>
-      {!editor.published && <section className="space-y-2 rounded-lg border bg-card p-4"><h2 className="font-semibold">Доступ к основной доске</h2><p className="text-sm text-muted-foreground">Выберите роли, которым будет доступна доска. Без выбора доступ сохраняется только у владельца. Права на заявки проверяются отдельно.</p>{(page?.eligible_roles??[]).map(role=><label key={role.slug} className="flex gap-2 text-sm"><input type="checkbox" disabled={busy||mustReload} checked={boardRoles.includes(role.slug)} onChange={e=>setBoardRoles(old=>e.target.checked?[...old,role.slug]:old.filter(x=>x!==role.slug))}/>{role.name}</label>)}{editor.graph.stages.length>24&&<p role="alert">Основная доска поддерживает до 24 колонок.</p>}</section>}
+      {!editor.published&&context&&<section className="space-y-2 rounded-lg border bg-card p-4"><h2 className="font-semibold">Соответствие колонок</h2><p className="text-sm text-muted-foreground">Сохраните существующую колонку или явно создайте новую. Старые этапы остаются доступны. После повторного открытия черновика сопоставление нужно указать заново.</p>{editor.graph.stages.map(s=><label key={s.id} className="block text-sm">{s.name}<select className="ml-2 rounded border bg-background p-1" disabled={busy||mustReload} value={mapping[s.id]??""} onChange={e=>setMapping(old=>({...old,[s.id]:e.target.value}))}><option value="">Выберите колонку</option><option value={s.id}>Создать новую колонку</option>{context.board.columns.filter(c=>c.id!==s.id).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>)}</section>}
+      {!editor.published && !context && <section className="space-y-2 rounded-lg border bg-card p-4"><h2 className="font-semibold">Доступ к основной доске</h2><p className="text-sm text-muted-foreground">Выберите роли, которым будет доступна доска. Без выбора доступ сохраняется только у владельца. Права на заявки проверяются отдельно.</p>{(page?.eligible_roles??[]).map(role=><label key={role.slug} className="flex gap-2 text-sm"><input type="checkbox" disabled={busy||mustReload} checked={boardRoles.includes(role.slug)} onChange={e=>setBoardRoles(old=>e.target.checked?[...old,role.slug]:old.filter(x=>x!==role.slug))}/>{role.name}</label>)}{editor.graph.stages.length>24&&<p role="alert">Основная доска поддерживает до 24 колонок.</p>}</section>}
       {!editor.published && <section className="space-y-2 rounded-lg border bg-card p-4">
         <h2 className="font-semibold">Роли для переходов</h2>
         <p className="text-sm text-muted-foreground">{page?.eligible_roles.length ? "Создайте дополнительную роль при необходимости." : "Нет активных пользовательских ролей. Создайте первую роль, чтобы назначить её переходу."} Новая роль не получает разрешений автоматически.</p>
