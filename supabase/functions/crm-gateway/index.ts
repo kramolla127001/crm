@@ -290,7 +290,7 @@ Deno.serve(async (req) => {
         return respond({error:"Некорректное представление доски."},400);
       const grouped=op==="crm_board_view_save_grouped";
       const group=data.group_by;
-      if(grouped&&group!=="none"&&group!=="process"&&group!=="priority")return respond({error:"Некорректная группировка."},400);
+      if(grouped&&group!=="none"&&group!=="process"&&group!=="priority"&&group!=="responsible")return respond({error:"Некорректная группировка."},400);
       const {data:result,error}=await admin.rpc("local_"+op,{...(grouped?{p_group:group}:{}),p_token:token,p_board:data.board_id,p_view:data.view_id,p_revision:rev,p_name:data.name,p_search:data.search,p_terminal:data.terminal,p_fields:fields,p_shared:data.shared,p_order:order,p_hidden:hidden});
       if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
       if(error?.code==="22023")return respond({error:"Проверьте параметры представления.",code:"INVALID_BOARD_LAYOUT"},422);
