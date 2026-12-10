@@ -137,6 +137,10 @@ Deno.serve(async (req) => {
     const body = await req.json();
     if (!body || typeof body !== "object" || typeof body.op !== "string" || !/^[a-z_]{2,40}$/.test(body.op)) return respond({ error: "Неверный запрос" }, 400);
     const op = body.op;
+    // Retired production analytics and legacy administration. Reject before dispatch,
+    // including the generic local_gateway fallback. Account recovery is separate.
+    if (["rejections_between","manage_employee","manage_role","role_category_manage","role_categories","role_grants","role_audit","permissions","category_save","category_delete","staff_create","staff_update","account_security_activate"].includes(op))
+      return respond({error:"Этот раздел выведен из эксплуатации. Используйте актуальные настройки CRM.",code:"LEGACY_MODULE_RETIRED"},410);
     const data = typeof body.data === "object" && body.data && !Array.isArray(body.data) ? body.data : {};
     if (op === "register") return respond({ error: "Самостоятельная регистрация отключена" }, 403);
     if (op === "login") {

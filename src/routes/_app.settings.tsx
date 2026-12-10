@@ -5,7 +5,7 @@ import {useMe} from "@/hooks/use-auth";
 import {settingsSections,type SettingsSection,type SettingsSectionId} from "@/lib/settings-navigation";
 
 export const Route=createFileRoute("/_app/settings")({component:SettingsPage});
-const icons:Record<SettingsSectionId,typeof Workflow>={processes:Workflow,roles:ShieldCheck,organization:Network,boards:PanelsTopLeft,audit:History,system:Settings2,"legacy-boards":PanelsTopLeft,"legacy-administration":Settings2};
+const icons:Record<SettingsSectionId,typeof Workflow>={roles:ShieldCheck,organization:Network,boards:PanelsTopLeft,audit:History,system:Settings2};
 export function SettingsPage(){
  const me=useMe();
  const sections=settingsSections(me);
@@ -13,15 +13,7 @@ export function SettingsPage(){
  return <div className="space-y-6">
   <PageHeader title="Настройки CRM"/>
   <p className="max-w-3xl text-sm text-muted-foreground">Единая точка входа для управления конфигурацией. Доступность раздела не заменяет проверку разрешений и области доступа при выполнении операций.</p>
-  {(["canonical","legacy"] as const).map(group=>{
-   const items=sections.filter(s=>s.group===group);
-   if(!items.length)return null;
-   return <section key={group} className="space-y-3" aria-label={group==="canonical"?"Универсальная CRM":"Прежние разделы"}>
-    <h2 className="text-base font-semibold">{group==="canonical"?"Универсальная CRM":"Прежние разделы"}</h2>
-    {group==="legacy"&&<p className="text-sm text-muted-foreground">Оставлены на период перехода. Не используйте прежние воронки для настройки универсальных заявок. Операции этих разделов проверяются отдельно.</p>}
-    <div className="grid gap-3 md:grid-cols-2">{items.map(s=><SectionLink key={s.id} section={s}/>)}</div>
-   </section>;
-  })}
+  <section className="space-y-3" aria-label="Настройки CRM"><div className="grid gap-3 md:grid-cols-2">{sections.map(s=><SectionLink key={s.id} section={s}/>)}</div></section>
  </div>;
 }
 function SectionLink({section}:{section:SettingsSection}){

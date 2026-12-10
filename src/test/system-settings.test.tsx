@@ -30,6 +30,8 @@ describe("system presentation settings",()=>{
  it("edits name and navigation, blocks invalid timezone, resets without mutating snapshot",()=>{
   const save=vi.fn();
   render(<SettingsEditor snapshot={snapshot} disabled={false} onSave={save}/>);
+  expect(screen.queryByRole("checkbox",{name:"Прежняя аналитика"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox",{name:"Прежние заявки"})).not.toBeInTheDocument();
   const button=screen.getByRole("button",{name:"Сохранить настройки"});
   expect(button).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Название приложения"),{target:{value:"  Demo CRM  "}});

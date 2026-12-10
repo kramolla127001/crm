@@ -21,7 +21,7 @@ function Workspace({userId,timezone}:{userId:string;timezone:string}){
  const availability=useQuery({queryKey:["crm-module-availability",userId],queryFn:getModuleAvailability,retry:false,staleTime:0,gcTime:0});
  if(availability.isError)return <ErrorState error={availability.error} onRetry={()=>availability.refetch()}/>;
  if(!availability.data||availability.isFetching)return <LoadingState/>;
- if(!availability.data.canonical_analytics)return <div className="space-y-3"><PageHeader title="Универсальная аналитика"/><p role="status">Модуль отключён владельцем.</p><Button asChild variant="outline"><Link to="/requests">К заявкам</Link></Button></div>;
+ if(!availability.data.canonical_analytics)return <div className="space-y-3"><PageHeader title="Аналитика"/><p role="status">Модуль отключён владельцем.</p><Button asChild variant="outline"><Link to="/requests">К заявкам</Link></Button></div>;
  return <AnalyticsWorkspace key={timezone} userId={userId} timezone={timezone}/>;
 }
 function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
@@ -32,7 +32,7 @@ function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
  const flow=useQuery({queryKey:["crm-analytics-flow",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsFlow(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="flow"});
  const active=mode==="cohort"?result:flow;
  return <div className="space-y-5">
-  <PageHeader title="Универсальная аналитика"/>
+  <PageHeader title="Аналитика"/>
   <div className="flex flex-wrap gap-2" role="group" aria-label="Режим аналитики">
    <Button type="button" variant={mode==="cohort"?"default":"outline"} aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>Когорта создания</Button>
    <Button type="button" variant={mode==="flow"?"default":"outline"} aria-pressed={mode==="flow"} onClick={()=>setMode("flow")}>История переходов</Button>

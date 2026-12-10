@@ -9,7 +9,6 @@ import { AccountControls } from "@/components/layout/account-controls";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/common";
 import { personName } from "@/lib/format";
-import { canManageCategories, canManageEmployees } from "@/lib/permissions";
 import { isKanbanPageScroll } from "@/lib/kanban-scroll-mode";
 import { readTaskListView } from "@/lib/task-view-preference";
 
@@ -24,25 +23,18 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const { profile, profileLoading, profileError, refetchProfile, signOut, user } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const adminTab = useRouterState({ select: (state) =>
-    (state.location.search as { tab?: string })["tab"],
-  });
   const taskViewSearch=useRouterState({select:state=>
     (state.location.search as {view?:string})["view"]});
-  // The task list and Administration → Categories use the full-height workspace.
+  // The legacy task list uses the full-height workspace.
   // A request card opens as a modal over the list (/tasks/$taskId), so the list
   // keeps the same workspace layout underneath. Other admin tabs scroll normally.
   const isTaskList = /^\/tasks(\/[^/]+)?\/?$/.test(pathname);
-  const isCategoryWorkspace = /^\/employees\/?$/.test(pathname)
-    && (adminTab === "categories"
-      || (!adminTab && !!profile &&
-        canManageCategories(profile) && !canManageEmployees(profile)));
   // Page-scrolling Kanban must release the fixed-height app shell itself;
   // otherwise the outer page cannot grow beyond the viewport.
   const currentView=taskViewSearch==="kanban"||taskViewSearch==="table"
     ?taskViewSearch:readTaskListView(profile?.id??"none");
   const pageKanban=isKanbanPageScroll(isTaskList,currentView,profile?.kanban_scroll_mode);
-  const isFixedWorkspace=(isTaskList&&!pageKanban)||isCategoryWorkspace||pathname==="/storage";
+  const isFixedWorkspace=(isTaskList&&!pageKanban)||pathname==="/storage";
 
   if (profileLoading) return <div className="min-h-screen"><LoadingState label="Загружаем профиль…" /></div>;
 

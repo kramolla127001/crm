@@ -1,9 +1,8 @@
 import type { Profile } from "./types";
-import { canManageEmployees,canAdministerCategories,canUnlockAccounts } from "./permissions";
 
 type SettingsActor=Pick<Profile,"id"|"role"|"active"|"permissions">;
-export type SettingsSectionId="processes"|"roles"|"organization"|"boards"|"audit"|"system"|"legacy-boards"|"legacy-administration";
-export type SettingsSection={id:SettingsSectionId;to:"/processes"|"/roles"|"/organization"|"/canonical-boards"|"/admin-audit"|"/system-settings"|"/boards"|"/employees";title:string;description:string;group:"canonical"|"legacy"};
+export type SettingsSectionId="roles"|"organization"|"boards"|"audit"|"system";
+export type SettingsSection={id:SettingsSectionId;to:"/roles"|"/organization"|"/canonical-boards"|"/admin-audit"|"/system-settings";title:string;description:string;group:"canonical"};
 const canonical:readonly SettingsSection[]=[
  {id:"roles",to:"/roles",title:"Роли и разрешения",description:"Пользовательские роли, операции и области доступа.",group:"canonical"},
  {id:"organization",to:"/organization",title:"Организационная структура",description:"Подразделения, команды, членство и назначение ролей.",group:"canonical"},
@@ -11,15 +10,10 @@ const canonical:readonly SettingsSection[]=[
  {id:"audit",to:"/admin-audit",title:"Журнал настроек",description:"История административных операций и ревизий конфигурации.",group:"canonical"},
  {id:"system",to:"/system-settings",title:"Системные настройки",description:"Название приложения, часовой пояс и видимость пунктов меню.",group:"canonical"},
 ];
-const legacyAdmin:SettingsSection={id:"legacy-administration",to:"/employees",title:"Прежнее администрирование",description:"Существующие настройки сотрудников, категорий и безопасности в пределах ранее выданных прав.",group:"legacy"};
 /** Navigation projection only. Never substitutes for server authorization. */
 export function settingsSections(me:SettingsActor|null|undefined):SettingsSection[]{
- if(!me?.active||me.role==="pending")return [];
- const owner=me.role==="superuser";
- const result:SettingsSection[]=owner?[...canonical]:[];
- if(canManageEmployees(me)||canAdministerCategories(me)||canUnlockAccounts(me))result.push(legacyAdmin);
- return result;
+ return me?.active&&me.role==="superuser"?[...canonical]:[];
 }
 export function settingsNavigationActive(pathname:string):boolean{
- return ["/settings","/system-settings","/admin-audit","/processes","/roles","/organization","/canonical-boards","/boards","/employees","/categories"].some(path=>pathname===path||pathname.startsWith(path+"/"));
+ return ["/settings","/system-settings","/admin-audit","/processes","/roles","/organization","/canonical-boards"].some(path=>pathname===path||pathname.startsWith(path+"/"));
 }

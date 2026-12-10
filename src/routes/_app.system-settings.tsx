@@ -5,7 +5,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
-import {getAdminSystemSettings,saveSystemSettings,settingsDraft,systemSettingsProblem,NAVIGATION_MODULES,formatSystemTime,type AdminSystemSettings,type SystemSettings,type NavigationModule} from "@/lib/api/system-settings";
+import {getAdminSystemSettings,saveSystemSettings,settingsDraft,systemSettingsProblem,formatSystemTime,type AdminSystemSettings,type SystemSettings,type NavigationModule} from "@/lib/api/system-settings";
 import {getModuleAdmin,setAnalyticsEnabled,type ModuleAdmin} from "@/lib/api/canonical-analytics";
 export const Route=createFileRoute("/_app/system-settings")({component:SystemSettingsPage});
 export function SystemSettingsPage(){
@@ -85,16 +85,17 @@ function ModuleEditor({ownerId,disabled,onChanged}:{ownerId:string;disabled:bool
  }
  return <section className="max-w-3xl space-y-3 rounded-lg border bg-card p-4">
   <h2 className="font-semibold">Серверная доступность модулей</h2>
-  <p className="text-sm text-muted-foreground">Отключение новой аналитики блокирует её серверные запросы для всех пользователей. Права и данные сохраняются. Прежние модули пока управляются только через видимость меню.</p>
+  <p className="text-sm text-muted-foreground">Отключение аналитики блокирует её серверные запросы для всех пользователей. Права и данные сохраняются.</p>
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
   {query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:!query.data?<LoadingState/>:<div className="flex flex-wrap items-center gap-3">
-   <span>Универсальная аналитика: {query.data.canonical_analytics?"включена":"отключена"}</span>
+   <span>Аналитика: {query.data.canonical_analytics?"включена":"отключена"}</span>
    <Button variant="outline" type="button" disabled={disabled||busy||reload||query.isFetching} onClick={()=>void change(query.data!)}>{query.data.canonical_analytics?"Отключить":"Включить"}</Button>
   </div>}
   {reload&&<Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить доступность</Button>}
  </section>;
 }
-const labels:Record<NavigationModule,string>={legacy_tasks:"Прежние заявки",catalog:"Каталог товаров",storage:"Хранилище",analytics:"Прежняя аналитика"};
+const visibleModules=["catalog","storage"] as const satisfies readonly NavigationModule[];
+const labels={catalog:"Каталог товаров",storage:"Хранилище"};
 export function SettingsEditor({snapshot,disabled,onSave}:{snapshot:AdminSystemSettings;disabled:boolean;onSave:(s:SystemSettings)=>void}){
  const [draft,setDraft]=useState(()=>settingsDraft(snapshot));
  const problem=systemSettingsProblem(draft);
@@ -108,7 +109,7 @@ export function SettingsEditor({snapshot,disabled,onSave}:{snapshot:AdminSystemS
   </section>
   <fieldset disabled={disabled} className="space-y-2"><legend className="mb-2 font-semibold">Видимость пунктов меню</legend>
    <p className="text-sm text-muted-foreground">Скрытие ссылки не отключает серверный модуль и не отзывает разрешения. Универсальные заявки, доски и настройки остаются доступны по своим правилам.</p>
-   {NAVIGATION_MODULES.map(key=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.navigation[key]} onChange={e=>setDraft(s=>({...s,navigation:{...s.navigation,[key]:e.target.checked}}))}/>{labels[key]}</label>)}
+   {visibleModules.map(key=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.navigation[key]} onChange={e=>setDraft(s=>({...s,navigation:{...s.navigation,[key]:e.target.checked}}))}/>{labels[key]}</label>)}
   </fieldset>
   {problem&&<p role="alert" className="text-sm text-destructive">{problem}</p>}
   <div className="flex gap-2"><Button type="submit" disabled={disabled||!changed||!!problem}>Сохранить настройки</Button><Button type="button" variant="outline" disabled={disabled||!changed} onClick={()=>setDraft(settingsDraft(snapshot))}>Сбросить изменения</Button></div>

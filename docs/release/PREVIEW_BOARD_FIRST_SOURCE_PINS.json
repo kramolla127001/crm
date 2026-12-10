@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "46b12e9757a692f68139a3bff202faae20f15698"
+      "blob": "8e465bf5ca17cb81d49d3fd7823cea830ac650b2"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -230,7 +230,7 @@
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
-      "blob": "187c55d810baa6f92c103ddeed59d3da4e0f46be"
+      "blob": "988a2bd871c611a108e652725dbbd37bbfbdd408"
     },
     {
       "path": "src/components/boards/request-board-workspace.tsx",
@@ -262,11 +262,47 @@
     },
     {
       "path": "src/lib/settings-navigation.ts",
-      "blob": "1af7ddb803f57ae3f9935e50312d7a1974a59574"
+      "blob": "2035c4b26aba172787c79faadc4e49cd5ccc2d35"
     },
     {
       "path": "src/test/settings-navigation.test.ts",
-      "blob": "23c5d7b63653695c54502904b65cd9b57c46a3ed"
+      "blob": "16b48fc6db4fa77153d0af733670033509ab56b8"
+    },
+    {
+      "path": "src/routes/_app.settings.tsx",
+      "blob": "81f54b19dbed11bdfa4d22633f130ea17d9d4970"
+    },
+    {
+      "path": "src/routes/_app.analytics.tsx",
+      "blob": "c839d98bb5516e7ea8f3c2d5b5ebf79033a1f21f"
+    },
+    {
+      "path": "src/routes/_app.employees.tsx",
+      "blob": "beb741da5e49da21b3692c8194b3c8f93fb08c3a"
+    },
+    {
+      "path": "src/routes/_app.categories.tsx",
+      "blob": "e9c5be0e5e9f7cec45ffedfb30f28d982d09683d"
+    },
+    {
+      "path": "src/routes/_app.system-settings.tsx",
+      "blob": "82cd8c8e299026eb6965401d79c6e9146fe822ef"
+    },
+    {
+      "path": "src/routes/_app.tsx",
+      "blob": "5dbd360cc04114563f65006bbc49dd3998657fae"
+    },
+    {
+      "path": "src/routes/_app.canonical-analytics.tsx",
+      "blob": "487194a9c160c0617e6d54de563267c1c80b9954"
+    },
+    {
+      "path": "src/test/system-settings.test.tsx",
+      "blob": "63b2d457e6f82f5a4407b26ce7c18f7c03a2fc9b"
+    },
+    {
+      "path": "src/routes/_app.organization.tsx",
+      "blob": "dd4fed367a6c70a360e8b3b4cda492f8cf94f7f6"
     }
   ]
 }

@@ -16,7 +16,7 @@ import {useQuery} from "@tanstack/react-query";
 import {getModuleAvailability} from "@/lib/api/canonical-analytics";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {settingsSections,settingsNavigationActive} from "@/lib/settings-navigation";
-import { hasPermission, canViewAnalytics, canViewStylistStorage } from "@/lib/permissions";
+import { hasPermission, canViewStylistStorage } from "@/lib/permissions";
 
 /** Primary navigation only; account actions are in the top-right header. */
 export function AppSidebar() {
@@ -29,8 +29,7 @@ export function AppSidebar() {
     { to: "/requests", label: "Заявки", icon: FolderKanban, show: true },
     { to: "/products", label: "Товары", icon: Package, show: settings.navigation.catalog && hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: settings.navigation.storage && canViewStylistStorage(me) },
-    { to: "/canonical-analytics", label: "Универсальная аналитика", icon: BarChart3, show: !availability.isError&&availability.data?.canonical_analytics===true },
-    { to: "/analytics", label: "Аналитика", icon: BarChart3, show: settings.navigation.analytics && canViewAnalytics(me) },
+    { to: "/canonical-analytics", label: "Аналитика", icon: BarChart3, show: !availability.isError&&availability.data?.canonical_analytics===true },
   ] as const;
 
   return (
