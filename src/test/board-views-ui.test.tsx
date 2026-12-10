@@ -141,6 +141,7 @@ describe("silent board drag and drop",()=>{
   const card=(await screen.findByRole("button",{name:"Drag me"})).closest("article")!;
   const from=screen.getByRole("region",{name:"From"}),to=screen.getByRole("region",{name:"To"}),forbidden=screen.getByRole("region",{name:"Forbidden"});
   const dataTransfer={types:["application/x-crm-board-card"],setData:vi.fn(),effectAllowed:"move",dropEffect:"none"};
+  await waitFor(()=>expect(card).toHaveAttribute("draggable","true"));
   fireEvent.dragStart(card,{dataTransfer});
   await waitFor(()=>expect(to).toHaveAttribute("data-drop-allowed","true"));
   expect(from).not.toHaveAttribute("data-drop-allowed");
@@ -151,7 +152,7 @@ describe("silent board drag and drop",()=>{
   fireEvent.dragOver(to,{dataTransfer});expect(to).toHaveClass("ring-primary/50");
   fireEvent.drop(to,{dataTransfer});fireEvent.dragEnd(card,{dataTransfer});
   await waitFor(()=>expect(mock).toHaveBeenCalledWith("crm_board_move",{...source,target_column_id:"to",to_stage_id:"s1",confirmed:false}));
-  await within(to).findByRole("button",{name:"Drag me"});
+  await waitFor(()=>expect(within(screen.getByRole("region",{name:"To"})).getByRole("button",{name:"Drag me"})).toBeInTheDocument());
   expect(mock.mock.calls.filter(([op])=>op==="crm_board_move")).toHaveLength(1);
   expect(screen.queryByText("Этап заявки изменён.")).not.toBeInTheDocument();
   expect(screen.queryByRole("region",{name:"Перемещение карточки"})).not.toBeInTheDocument();

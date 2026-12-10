@@ -182,7 +182,7 @@ function Column({ userId, boardId, column, view, grouping, warning,filters,field
     e.preventDefault();e.dataTransfer.dropEffect="move";onDragEnter();
   }
   return <section aria-label={column.name} data-drop-allowed={accepts?"true":undefined}
-    className={(view==="kanban"?"w-[min(17rem,85vw)] shrink-0 space-y-2 rounded-lg border bg-muted/30 p-2 transition-colors":"min-w-0 space-y-2 rounded-lg border bg-card p-2")+(accepts?(highlighted?" border-primary bg-primary/10 ring-1 ring-primary/50":" border-primary/40"):"")}
+    className={view==="kanban"?("w-[min(17rem,85vw)] shrink-0 space-y-2 rounded-lg border p-2 transition-colors "+(accepts?(highlighted?"border-primary bg-primary/10 ring-1 ring-primary/50":"border-primary/40 bg-muted/30"):"bg-muted/30")):"min-w-0 space-y-2 rounded-lg border bg-card p-2"}
     onDragOver={allowDrop} onDragEnter={allowDrop}
     onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))onDragLeave();}}
     onDrop={e=>{if(accepts&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();onDrop();}}}>
