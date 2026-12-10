@@ -15,7 +15,7 @@ import { BoardWipSettings,BoardWipStatus } from "@/components/boards/board-wip-s
 import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
-import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
+import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export const Route = createFileRoute("/_app/canonical-boards")({ component: CanonicalBoardsPage });
 
@@ -96,7 +96,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [filters,setFilters]=useState<BoardFilters>(defaultBoardFilters);
   const [search,setSearch]=useState("");
   const [terminal,setTerminal]=useState("all");
-  const [grouping,setGrouping]=useState<"none"|"process"|"priority">("none");
+  const [grouping,setGrouping]=useState<BoardGrouping>("none");
   const [viewSource,setViewSource]=useState("Стандартный вид");
   const [columnLayout,setColumnLayout]=useState<BoardColumnLayout>(defaultColumnLayout);
   const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
@@ -107,6 +107,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     initialViewApplied.current=true;
     const preferred=initialViews.data?.view;
     if(!preferred)return;
+    setGrouping(normalizeBoardGrouping(preferred.group_by));
     const source=initialViews.data?.source;
     setViewSource((source==="personal"?"Личное по умолчанию":source==="employee"?"Назначено сотруднику":source==="team"?"Назначено команде":source==="role"?"Назначено роли":"Стандартный вид")+" — "+preferred.name);
     const next={search:preferred.search,terminal:preferred.terminal};
@@ -162,10 +163,10 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
       <Button type="submit" disabled={!!moving}>Применить</Button>
       <Button type="button" variant="outline" disabled={!!moving} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
     </form>
-    <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} disabled={!!moving}
-      onApply={(next,fields,layout)=>{setViewSource("Выбранное вручную представление");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
-    <BoardSavedViews shared userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} disabled={!!moving}
-      onApply={(next,fields,layout)=>{setViewSource("Выбранное вручную представление");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+    <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={!!moving}
+      onApply={(next,fields,layout,group,name)=>{setGrouping(normalizeBoardGrouping(group));setViewSource(name?"Выбрано вручную — "+name:"Стандартный вид");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+    <BoardSavedViews shared userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={!!moving}
+      onApply={(next,fields,layout,group,name)=>{setGrouping(normalizeBoardGrouping(group));setViewSource(name?"Выбрано вручную — "+name:"Стандартный вид");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
     {display.data.configuration_revision!==undefined&&<BoardViewAssignments userId={userId} boardId={boardId} disabled={!!moving}/>}
     {display.data.configuration_revision!==undefined&&<BoardAudienceSettings userId={userId} boardId={boardId} disabled={!!moving} onSaved={()=>{void display.refetch();void client.invalidateQueries({queryKey:["canonical-board-list",userId]});}}/>}
     {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
@@ -187,7 +188,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   </section>;
 }
 
-function Column({ userId, boardId, column, grouping, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; grouping:"none"|"process"|"priority"; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, grouping, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; grouping:BoardGrouping; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
@@ -222,7 +223,7 @@ function Column({ userId, boardId, column, grouping, warning,filters,fields,disa
   </section>;
 }
 
-function groupBoardCards(cards:RequestRow[],grouping:"none"|"process"|"priority"){
+function groupBoardCards(cards:RequestRow[],grouping:BoardGrouping){
  if(grouping==="none")return [{id:"all",name:"",cards}];
  const groups=new Map<string,{id:string;name:string;cards:RequestRow[]}>();
  const labels:Record<string,string>={urgent:"Срочный",critical:"Критический",high:"Высокий",normal:"Обычный",low:"Низкий",unknown:"Не указан"};
