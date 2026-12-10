@@ -3,8 +3,17 @@ import type {RequestPage} from "./requests";
 export type BoardRow={id:string;name:string;active:boolean};
 export type BoardColumn={id:string;name:string};
 export type BoardColumnConfig=BoardColumn&{stage_ids:string[]};
-export type BoardView=BoardRow&{columns:BoardColumn[]};
-export type BoardConfig=BoardRow&{columns:BoardColumnConfig[];allowed_roles:string[];configuration_revision:string};
+export type BoardCreationContext={process_id:string;version_id:string};
+export type BoardView=BoardRow&{columns:BoardColumn[];creation_contexts?:BoardCreationContext[]};
+export type BoardConfig=BoardRow&{columns:BoardColumnConfig[];allowed_roles:string[];configuration_revision:string;creation_contexts?:BoardCreationContext[]};
+/** Missing metadata from an older gateway fails closed, not as unrestricted creation. */
+export function boardCreationOptions<T extends {process_id:string}>(options:T[],contexts:readonly BoardCreationContext[]|undefined):T[]{
+ const allowed=new Set((contexts??[]).map(c=>c.process_id));
+ return options.filter(o=>allowed.has(o.process_id));
+}
+export function boardCreationMatches(contexts:readonly BoardCreationContext[]|undefined,process:string,version:string):boolean{
+ return (contexts??[]).some(c=>c.process_id===process&&c.version_id===version);
+}
 export type BoardPage={items:BoardRow[];next_offset:number|null;configuration_revision?:string};
 export type BoardSave={board_id:string|null;name:string;active:boolean;columns:BoardColumnConfig[];allowed_roles:string[];configuration_revision:string};
 export const listBoards=(offset=0)=>gateway<BoardPage>("crm_board_list",{limit:50,offset});

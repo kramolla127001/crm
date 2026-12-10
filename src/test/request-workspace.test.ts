@@ -1,9 +1,20 @@
 import {describe,it,expect,vi} from "vitest";
 import {requestRouteSearch,listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
 import {gateway} from "@/lib/local-client";
+import {boardCreationOptions,boardCreationMatches} from "@/lib/api/canonical-boards";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const option:CreateOption={process_id:"p",process_name:"Process",department_id:"d",department_name:"Department",team_id:"t",team_name:"Team"};
 describe("canonical request workspace",()=>{
+ it("limits board creation to the current allowed process and version, failing closed for older projections",()=>{
+  const other={...option,process_id:"other"};
+  const contexts=[{process_id:"p",version_id:"v2"}];
+  expect(boardCreationOptions([option,other],contexts)).toEqual([option]);
+  expect(boardCreationOptions([option],undefined)).toEqual([]);
+  expect(boardCreationMatches(contexts,"p","v2")).toBe(true);
+  expect(boardCreationMatches(contexts,"p","v1")).toBe(false);
+  expect(boardCreationMatches(contexts,"other","v2")).toBe(false);
+  expect(boardCreationMatches(undefined,"p","v2")).toBe(false);
+ });
  it("keeps context selections distinct",()=>{
   expect(optionKey(option)).not.toBe(optionKey({...option,team_id:null}));
   expect(optionLabel(option)).toBe("Process / Department / Team");

@@ -70,7 +70,7 @@
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
-      "blob": "c5769f588499e2c02d664a8b0ed2920f885558d1"
+      "blob": "e28e5524e90dfe3757956c0b49495c37c3769a93"
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
@@ -226,7 +226,7 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "a43d503bc4a1a9222f9282c27338f636076ad89a"
+      "blob": "3eeb0db2ed47c09b8b4a9964f039bf5594c81872"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
@@ -234,7 +234,7 @@
     },
     {
       "path": "src/components/boards/request-board-workspace.tsx",
-      "blob": "563017c7070a87dda0e221bd4415ff7489ff93de"
+      "blob": "657383c36b1d9207a9028565fd9a52ee63fb132d"
     },
     {
       "path": ".github/workflows/verify.yml",
@@ -242,7 +242,11 @@
     },
     {
       "path": "src/test/request-workspace.test.ts",
-      "blob": "3a8271bfe26c5d6e1deb8e936ee19d70fa3d6f11"
+      "blob": "b0d5fcce3c7e945a423944c3aa51242cac43faf9"
+    },
+    {
+      "path": "docs/sql/board_first_creation_context.sql",
+      "blob": "31ef70210a0967b85e3143d6077bb3a0629ca954"
     }
   ]
 }

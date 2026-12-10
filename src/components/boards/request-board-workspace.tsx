@@ -16,7 +16,7 @@ import { LocalApiError } from "@/lib/local-client";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
 import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
-export function RequestBoardWorkspace({userId,onOpenRequest,view,allRequests,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;view:TaskListView;allRequests:React.ReactNode;disabled?:boolean}) {
+export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;disabled?:boolean}) {
   const [designing,setDesigning]=useState(false);
   const [offset, setOffset] = useState(0);
   const [selectedBoard, setSelected] = useState<string | null | undefined>(undefined);
@@ -60,8 +60,8 @@ export function RequestBoardWorkspace({userId,onOpenRequest,view,allRequests,dis
           </select>
         </label>
         {list.data.configuration_revision !== undefined && <div className="flex flex-wrap gap-2">
-          <Button onClick={()=>setDesigning(true)}>Конструктор досок</Button>
-          <Button variant="outline" onClick={()=>setEditing({id:null,revision:list.data.configuration_revision!})}>Дополнительная доска</Button>
+          <Button disabled={disabled} onClick={()=>setDesigning(true)}>Конструктор досок</Button>
+          <Button disabled={disabled} variant="outline" onClick={()=>setEditing({id:null,revision:list.data.configuration_revision!})}>Дополнительная доска</Button>
           {selected && list.data.items.some(b=>b.id===selected) && <Button variant="outline" onClick={()=>setEditing({id:selected,revision:list.data.configuration_revision!})}>Настройки представления</Button>}
         </div>}
         {!list.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных досок.</p>}
@@ -71,16 +71,16 @@ export function RequestBoardWorkspace({userId,onOpenRequest,view,allRequests,dis
             if (list.data.next_offset !== null) changePage(list.data.next_offset);
           }}>Следующие доски</Button>
         </div>
-        {selected===null&&allRequests}
+        {selected===null&&<><Button disabled={disabled} onClick={()=>onCreateRequest(null)}>Создать заявку</Button>{allRequests}</>}
         {selected && list.data.items.some(board => board.id === selected) &&
-          <Board key={selected + ":" + refresh} userId={userId} boardId={selected} view={view} onOpenRequest={onOpenRequest} disabled={disabled}/>}
+          <Board key={selected + ":" + refresh} userId={userId} boardId={selected} view={view} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled}/>}
       </>}
   </div>;
 }
 
 type MoveSelection={card:RequestRow;source:string;target:string|null};
 
-function Board({ userId, boardId,onOpenRequest,disabled,view }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;disabled:boolean;view:TaskListView }) {
+function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;disabled:boolean;view:TaskListView }) {
   const client=useQueryClient();
   const [moving,setMoving]=useState<MoveSelection|null>(null);
   const [epoch,setEpoch]=useState(0);
@@ -145,7 +145,8 @@ function Board({ userId, boardId,onOpenRequest,disabled,view }: { userId: string
   if (board.isPending || board.isFetching || display.isPending || display.isFetching || initialViews.isPending) return <LoadingState/>;
   return <section className="space-y-3">
     {initialViews.isError&&<p className="text-sm text-muted-foreground">Не удалось загрузить назначенный вид по умолчанию. Используется стандартный вид доски.</p>}
-    <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2><Button disabled={disabled||!!moving||!board.data.active||!board.data.creation_contexts?.length} onClick={()=>onCreateRequest({id:boardId,name:board.data.name,contexts:board.data.creation_contexts??[]})}>Создать заявку</Button></div>
+    {!board.data.creation_contexts?.length&&<p className="text-sm text-muted-foreground">Нет доступных вариантов создания на этой доске. Для создания вне доски выберите «Все доступные заявки».</p>}
     {view==="kanban"&&<p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>}
     <p className="text-sm text-muted-foreground" role="status">Источник представления: {viewSource}</p>
     <label className="block text-sm">Группировка на текущей странице колонки<select className="ml-2 rounded border bg-background p-2" value={grouping} disabled={disabled||!!moving} onChange={e=>setGrouping(normalizeBoardGrouping(e.target.value))}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option><option value="responsible">По ответственным</option></select></label>

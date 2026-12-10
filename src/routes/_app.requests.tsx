@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader,LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { RequestBoardWorkspace } from "@/components/boards/request-board-workspace";
+import { getBoard,boardCreationOptions,boardCreationMatches,type BoardCreationContext } from "@/lib/api/canonical-boards";
 import { readTaskListView,saveTaskListView,type TaskListView } from "@/lib/task-view-preference";
 import { Columns3,Table2 } from "lucide-react";
 import { RequestHandoff } from "@/components/requests/request-handoff";
@@ -42,6 +43,8 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
   void navigate({search:selected?{request:selected,view:next}:{view:next},resetScroll:false});
  }
  const [creating,setCreating]=useState(false);
+ const [creationBoard,setCreationBoard]=useState<{id:string;name:string;contexts:BoardCreationContext[]}|null>(null);
+ function startCreate(board:{id:string;name:string;contexts:BoardCreationContext[]}|null){setCreationBoard(board);setCreating(true);setSelected(null);setOffset(0);setNotice("");}
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
  const options=useQuery({queryKey:["canonical-create-options",userId,offset],queryFn:()=>listCreationOptions(offset),enabled:creating&&!selected,retry:false,staleTime:0});
@@ -92,11 +95,10 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
     <Button type="button" size="sm" variant={view==="table"?"default":"ghost"} aria-pressed={view==="table"} disabled={busy} onClick={()=>changeView("table")}><Table2 className="size-4"/>Таблица</Button>
     <Button type="button" size="sm" variant={view==="kanban"?"default":"ghost"} aria-pressed={view==="kanban"} disabled={busy} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/>Canvas</Button>
    </div>
-   <Button disabled={disabled||creating} onClick={()=>{setCreating(true);setSelected(null);setOffset(0);setNotice("");}}>Создать заявку</Button>
    <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить список</Button>
   </div>
   {creating&&!selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
-   <div className="flex items-center justify-between"><h2 className="font-semibold">Новая заявка</h2><Button variant="outline" disabled={busy} onClick={()=>setCreating(false)}>Закрыть</Button></div>
+   <div className="flex items-center justify-between"><h2 className="font-semibold">Новая заявка{creationBoard?" — "+creationBoard.name:""}</h2><Button variant="outline" disabled={busy} onClick={()=>setCreating(false)}>Закрыть</Button></div>
    <p className="text-sm text-muted-foreground">Повторная отправка с теми же данными не создаст дубль, пока операция не подтверждена. Ключ сохраняется в этой вкладке.</p>
    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{
     if(!window.confirm("Сбросить ключ предыдущей отправки? Заявка могла уже сохраниться. Сначала проверьте список; новая отправка может создать дубль."))return;
@@ -104,7 +106,11 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
     catch(e){setError(e instanceof Error?e.message:"Не удалось сбросить ключ.");}
    }}>Сбросить незавершённую отправку</Button>
    {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
-    <CreateEditor key={offset} userId={userId} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
+    <CreateEditor key={offset} userId={userId} options={creationBoard?boardCreationOptions(options.data.items,creationBoard.contexts):options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
+     if(creationBoard){
+      const current=await getBoard(creationBoard.id);
+      if(!current.active||!boardCreationMatches(current.creation_contexts,option.process_id,version))throw new Error("Доска или начальный этап изменились. Закройте форму и выберите доску заново.");
+     }
      const operationId=await prepareConfiguredCreateAttempt(window.sessionStorage,userId,option,title,description,employees,reason,version,values);
      const created=await createConfiguredRequest(option,title,description,operationId,employees,reason,version,values).catch(e=>{
        // Exact server capacity rejection guarantees transaction rollback;
@@ -130,7 +136,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
     onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
-  <RequestBoardWorkspace userId={userId} view={view} disabled={disabled||creating||!!selected} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  <RequestBoardWorkspace userId={userId} view={view} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
     <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
