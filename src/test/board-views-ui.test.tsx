@@ -69,7 +69,7 @@ describe("operational request board selector",()=>{
   window.localStorage.removeItem(key);
   mock.mockImplementation(async(op,data)=>{
    if(op==="crm_board_list")return {items:boards,next_offset:null} as never;
-   if(op==="crm_board_get"){const board=boards.find(row=>row.id===data.board_id);if(!board)throw Error("Unknown board");return {...board,columns:[{id:"col",name:"Новые"}],creation_contexts:contexts} as never;}
+   if(op==="crm_board_get"){const board=boards.find(row=>row.id===data?.["board_id"]);if(!board)throw Error("Unknown board");return {...board,columns:[{id:"col",name:"Новые"}],creation_contexts:contexts} as never;}
    if(op==="crm_board_display")return {card_fields:["number"]} as never;
    if(op==="crm_board_effective_view")return {source:"standard",view:null} as never;
    if(op==="crm_board_wip_warnings"||op==="crm_board_views"||op==="crm_board_shared_views")return {items:[],can_manage:false} as never;
@@ -99,10 +99,11 @@ describe("operational request board selector",()=>{
  });
  it("lists only active boards and preserves selection and applied filters in both modes",async()=>{
   const {create,rerenderMode}=mount([a,b,inactive]);
-  const selector=await screen.findByLabelText("Доступные доски");
-  expect(selector).toHaveValue("a");
+  await screen.findByLabelText("Доступные доски");
+  await waitFor(()=>expect(screen.getByLabelText("Доступные доски")).toBeEnabled());
+  expect(screen.getByLabelText("Доступные доски")).toHaveValue("a");
   expect(screen.queryByRole("option",{name:"Архив"})).not.toBeInTheDocument();
-  fireEvent.change(selector,{target:{value:"b"}});
+  fireEvent.change(screen.getByLabelText("Доступные доски"),{target:{value:"b"}});
   await screen.findByText("Поддержка",{selector:"span"});
   const input=screen.getByLabelText("Поиск заявок на доске");
   fireEvent.change(input,{target:{value:"invoice"}});
@@ -112,6 +113,7 @@ describe("operational request board selector",()=>{
   expect(screen.getByLabelText("Доступные доски")).toHaveValue("b");
   expect(screen.getByLabelText("Поиск заявок на доске")).toHaveValue("invoice");
   expect(window.localStorage.getItem(key)).toBe("b");
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Новая заявка"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Новая заявка"}));
   expect(create).toHaveBeenCalledWith({id:"b",name:"Поддержка",contexts});
   expect(screen.queryByRole("button",{name:"Конструктор досок"})).not.toBeInTheDocument();
