@@ -78,7 +78,7 @@ export const getBoardDisplay=(board_id:string)=>gateway<BoardDisplay>("crm_board
 export const saveBoardDisplay=(board_id:string,configuration_revision:string,card_fields:CardField[])=>
  gateway<BoardDisplay>("crm_board_display_set",{board_id,configuration_revision,card_fields});
 
-export type SavedBoardView=BoardFilters&{id:string;name:string;card_fields:CardField[]|null;revision:string;column_order?:string[];hidden_columns?:string[];is_default?:boolean};
+export type SavedBoardView=BoardFilters&{id:string;name:string;card_fields:CardField[]|null;revision:string;column_order?:string[];hidden_columns?:string[];is_default?:boolean;group_by?:BoardGrouping};
 export type BoardViewSave=BoardFilters&{view_id:string|null;revision:string|null;name:string;card_fields:CardField[]|null};
 export const listBoardViews=(board_id:string)=>gateway<{items:SavedBoardView[]}>("crm_board_views",{board_id});
 export const saveBoardView=(board_id:string,input:BoardViewSave)=>gateway<SavedBoardView>("crm_board_view_save",{board_id,...input,name:input.name.trim(),search:input.search.trim()});
@@ -116,3 +116,7 @@ export type BoardAssignmentDirectory={configuration_revision:string;items:BoardV
 export const getEffectiveBoardView=(board_id:string)=>gateway<EffectiveBoardView>("crm_board_effective_view",{board_id});
 export const getBoardViewAssignments=(board_id:string)=>gateway<BoardAssignmentDirectory>("crm_board_view_assignments",{board_id});
 export const setBoardViewAssignment=(board_id:string,input:BoardAssignmentTarget&{configuration_revision:string;view_id:string|null;priority:number})=>gateway<{configuration_revision:string;assignment:BoardViewAssignment|null}>("crm_board_view_assignment_set",{board_id,...input});
+
+export type BoardGrouping="none"|"process"|"priority";
+export const normalizeBoardGrouping=(value:unknown):BoardGrouping=>value==="process"||value==="priority"?value:"none";
+export const saveBoardViewGrouped=(board_id:string,shared:boolean,input:BoardViewSave,layout:BoardColumnLayout,group_by:BoardGrouping)=>gateway<SavedBoardView>("crm_board_view_save_grouped",{board_id,shared,...input,...layout,group_by,name:input.name.trim(),search:input.search.trim()});
