@@ -9,6 +9,8 @@ const realEnv=process.env;
 const branch=realEnv.VERCEL_GIT_COMMIT_REF;
 const target=realEnv.VERCEL_ENV;
 const results=[];
+const fastPreview=process.argv.includes("--fast-preview");
+if(process.argv.slice(2).some(a=>a!=="--fast-preview"))throw Error("Unexpected preview verification argument");
 const testEnv=Object.fromEntries(["PATH","HOME","TMPDIR","LANG","LC_ALL","USER","SHELL","XDG_CACHE_HOME"].filter(k=>realEnv[k]!==undefined).map(k=>[k,realEnv[k]]));
 Object.assign(testEnv,{CI:"true",VITE_SUPABASE_URL:"https://crm-test.invalid",VITE_SUPABASE_PUBLISHABLE_KEY:"test-publishable-key"});
 function run(label,cmd,args,options={}){
@@ -39,6 +41,12 @@ console.log("[CRM_VERIFY] VERCEL_CONFIG_AFTER "+configBlob());
 run("inventory","node",["scripts/check-test-inventory.mjs"]);
 if(build)run("typescript","bun",["run","typecheck"]);
 else results.push({label:"typescript",pass:false,skipped:"route generation failed"});
+if(fastPreview){
+ // Interactive Preview is not an accepted release. CI independently runs the full suites.
+ console.log("[CRM_VERIFY] FAST_PREVIEW: full Vitest, Lint, SQL, Deno and historical release checks remain in GitHub Actions; deployment is not release approval.");
+ console.log("[CRM_VERIFY] SUMMARY "+JSON.stringify(results));
+ process.exit(results.some(r=>r.pass===false)?1:0);
+}
 run("lint-quality","bun",["run","lint:quality"]);
 // Node 26 exposes a different Web Storage environment to jsdom 20.
  // Use the same exact, independently verified Node runtime as the contracts.
