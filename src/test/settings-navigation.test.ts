@@ -5,6 +5,7 @@ describe("central settings navigation",()=>{
  it("shows owner configuration and distinguishes previous mechanisms",()=>{
   const sections=settingsSections(actor("superuser"));
   expect(sections.filter(s=>s.group==="canonical").map(s=>s.id)).toEqual(["roles","organization","boards","audit","system"]);
+  expect(sections.find(s=>s.id==="boards")?.to).toBe("/canonical-boards");
   expect(sections.filter(s=>s.group==="legacy").map(s=>s.id)).toEqual(["legacy-administration"]);
  });
  it("does not grant configuration access through ordinary business permissions",()=>{
@@ -19,7 +20,7 @@ describe("central settings navigation",()=>{
   expect(settingsSections(null)).toEqual([]);
  });
  it("highlights settings routes without misclassifying operational boards",()=>{
-  for(const path of ["/settings","/system-settings","/admin-audit","/processes","/roles","/organization","/boards","/employees","/categories","/settings/"])expect(settingsNavigationActive(path)).toBe(true);
-  for(const path of ["/requests","/canonical-boards","/analytics","/roles-other","/settings-other"])expect(settingsNavigationActive(path)).toBe(false);
+  for(const path of ["/settings","/system-settings","/admin-audit","/processes","/roles","/organization","/canonical-boards","/boards","/employees","/categories","/settings/"])expect(settingsNavigationActive(path)).toBe(true);
+  for(const path of ["/requests","/analytics","/roles-other","/settings-other"])expect(settingsNavigationActive(path)).toBe(false);
  });
 });

@@ -1,27 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { PageHeader, LoadingState, ErrorState } from "@/components/common";
-import { PrimaryBoardDesigner } from "@/components/boards/primary-board-designer";
-import { BoardEditor } from "@/components/boards/canonical-board-editor";
+import { LoadingState, ErrorState } from "@/components/common";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { TaskListView } from "@/lib/task-view-preference";
 import type { RequestRow } from "@/lib/api/requests";
-import { BoardAudienceSettings } from "@/components/boards/board-audience-settings";
-import { BoardViewAssignments } from "@/components/boards/board-view-assignments";
 import { BoardSavedViews } from "@/components/boards/board-saved-views";
-import { BoardWipSettings,BoardWipStatus } from "@/components/boards/board-wip-settings";
+import { BoardWipStatus } from "@/components/boards/board-wip-settings";
 import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
-import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
 import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;disabled?:boolean}) {
-  const [designing,setDesigning]=useState(false);
   const [offset, setOffset] = useState(0);
   const [selectedBoard, setSelected] = useState<string | null | undefined>(undefined);
   const [refresh, setRefresh] = useState(0);
-  const [editing, setEditing] = useState<{id: string | null; revision: string} | null>(null);
   const list = useQuery({
     queryKey: ["canonical-board-list", userId, offset, refresh],
     queryFn: () => listBoards(offset),
@@ -34,43 +27,26 @@ export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view
     setOffset(next);
   }
 
-  if(designing)return <PrimaryBoardDesigner onClose={()=>{setDesigning(false);setRefresh(v=>v+1);}} onPublished={id=>{setDesigning(false);setSelected(id);setOffset(0);setRefresh(v=>v+1);}}/>;
-  if (editing) return <div className="space-y-5"><PageHeader title="Конфигурация доски"/><BoardEditor key={editing.id ?? "new"} userId={userId} boardId={editing.id} revision={editing.revision}
-    onClose={()=>{setEditing(null);setRefresh(v=>v+1);}}
-    onSaved={board=>{setEditing(null);setSelected(board.id);setOffset(0);setRefresh(v=>v+1);}}/></div>;
-
   return <div className="space-y-5">
     <p className="text-sm text-muted-foreground">
-      Основная доска определяет колонки и переходы заявок. Дополнительные представления показывают те же заявки.
-      Доступ к доске не даёт дополнительных прав на заявки.
+      Выберите доступную доску или общий список. Личные представления не меняют права доступа к заявкам.
     </p>
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={disabled||list.isFetching} onClick={() => setRefresh(v => v + 1)}>Обновить доски и карточки</Button>
     </div>
     {list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()}/> :
       list.isPending || list.isFetching ? <LoadingState/> : list.data && <>
-        <label className="block max-w-md text-sm font-medium">
-          Доступная доска
-          <select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected ?? ""}
-            disabled={disabled} onChange={event => setSelected(event.target.value || null)}>
-            <option value="">Все доступные заявки (таблица)</option>
-            {list.data.items.map(board => <option key={board.id} value={board.id}>
-              {board.name}{board.active ? "" : " (неактивна)"}
-            </option>)}
-          </select>
-        </label>
-        {list.data.configuration_revision !== undefined && <div className="flex flex-wrap gap-2">
-          <Button disabled={disabled} onClick={()=>setDesigning(true)}>Конструктор досок</Button>
-          <Button disabled={disabled} variant="outline" onClick={()=>setEditing({id:null,revision:list.data.configuration_revision!})}>Дополнительная доска</Button>
-          {selected && list.data.items.some(b=>b.id===selected) && <Button variant="outline" onClick={()=>setEditing({id:selected,revision:list.data.configuration_revision!})}>Настройки представления</Button>}
-        </div>}
+        <div role="group" aria-label="Доступные доски" className="flex flex-wrap gap-2">
+          {list.data.items.map(board=><Button key={board.id} type="button" variant={selected===board.id?"default":"outline"} aria-pressed={selected===board.id} disabled={disabled} onClick={()=>setSelected(board.id)}>{board.name}{board.active?"":" (неактивна)"}</Button>)}
+          <Button type="button" variant={selected===null?"default":"outline"} aria-pressed={selected===null} disabled={disabled} onClick={()=>setSelected(null)}>Все доступные заявки (таблица)</Button>
+        </div>
         {!list.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных досок.</p>}
-        <div className="flex gap-2">
+        {(offset>0||list.data.next_offset!==null)&&<div className="flex gap-2">
           <Button variant="outline" disabled={disabled||offset === 0} onClick={() => changePage(Math.max(0, offset - 50))}>Предыдущие доски</Button>
           <Button variant="outline" disabled={disabled||list.data.next_offset === null} onClick={() => {
             if (list.data.next_offset !== null) changePage(list.data.next_offset);
           }}>Следующие доски</Button>
-        </div>
+        </div>}
         {selected===null&&<><Button disabled={disabled} onClick={()=>onCreateRequest(null)}>Создать заявку</Button>{allRequests}</>}
         {selected && list.data.items.some(board => board.id === selected) &&
           <Board key={selected + ":" + refresh} userId={userId} boardId={selected} view={view} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled}/>}
@@ -109,14 +85,6 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view }: 
   },[initialViews.isSuccess,initialViews.isError,initialViews.data]);
   const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
   const wip=useQuery({queryKey:["canonical-board-wip",userId,boardId],queryFn:()=>getBoardWipWarnings(boardId),retry:false,staleTime:0,gcTime:0});
-  const [wipRefresh,setWipRefresh]=useState(0);
-  async function refreshWip(){
-    const result=await wip.refetch();
-    if(result.isError)throw result.error;
-    setWipRefresh(v=>v+1);
-    void display.refetch();
-    void client.invalidateQueries({queryKey:["canonical-board-list",userId]});
-  }
   function applyFilters(next:BoardFilters){dragged.current=null;setFilters(next);setEpoch(v=>v+1);}
 
   const dragged=useRef<{card:RequestRow;source:string}|null>(null);
@@ -158,13 +126,9 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view }: 
     </form>
     <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={disabled||!!moving}
       onApply={(next,fields,layout,group,name)=>{setGrouping(normalizeBoardGrouping(group));setViewSource(name?"Выбрано вручную — "+name:"Стандартный вид");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
-    <BoardSavedViews shared userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={disabled||!!moving}
+    <BoardSavedViews shared readOnly userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={disabled||!!moving}
       onApply={(next,fields,layout,group,name)=>{setGrouping(normalizeBoardGrouping(group));setViewSource(name?"Выбрано вручную — "+name:"Стандартный вид");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
-    {display.data.configuration_revision!==undefined&&<BoardViewAssignments userId={userId} boardId={boardId} disabled={disabled||!!moving}/>}
-    {display.data.configuration_revision!==undefined&&<BoardAudienceSettings userId={userId} boardId={boardId} disabled={disabled||!!moving} onSaved={()=>{void display.refetch();void client.invalidateQueries({queryKey:["canonical-board-list",userId]});}}/>}
-    {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={disabled||!!moving} onRefresh={()=>display.refetch()}/>}
     {wip.isError&&!(wip.error instanceof LocalApiError&&wip.error.code==="WIP_NOT_AVAILABLE")&&<p className="text-sm text-muted-foreground">Информационные лимиты недоступны. <Button type="button" variant="outline" size="sm" onClick={()=>void wip.refetch()}>Повторить загрузку WIP</Button></p>}
-    {!wip.isError&&!wip.isFetching&&wip.data?.configuration_revision!==undefined&&<BoardWipSettings key={wip.data.configuration_revision+":"+wipRefresh} boardId={boardId} columns={board.data.columns} items={wip.data.items} revision={wip.data.configuration_revision} disabled={disabled||!!moving} onRefresh={refreshWip}/>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}

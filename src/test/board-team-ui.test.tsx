@@ -25,6 +25,17 @@ describe("team board UI",()=>{
   expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"process","Team template");
   expect(mock).toHaveBeenCalledWith("crm_board_shared_views",{board_id:"b"});
  });
+ it("owner can apply shared views in operational read-only mode without admin controls",async()=>{
+  mock.mockResolvedValue({items:[shared],can_manage:true} as never);
+  const apply=vi.fn();mount(<BoardSavedViews shared readOnly userId="owner" boardId="b" filters={{search:"",terminal:null}} personalFields={null} disabled={false} onApply={apply}/>);
+  fireEvent.click(screen.getByText("Общие представления"));
+  await screen.findByRole("option",{name:"Team template"});
+  expect(screen.queryByLabelText("Название представления")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Архивировать представление"})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Сохранённое представление"),{target:{value:"v"}});
+  fireEvent.click(screen.getByRole("button",{name:"Открыть представление"}));
+  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"process","Team template");
+ });
  it("owner saves a shared template atomically with shared scope",async()=>{
   let items=[shared];mock.mockImplementation(async(op,data)=>{
    if(op==="crm_board_shared_views")return {items,can_manage:true} as never;

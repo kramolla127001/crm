@@ -7,7 +7,7 @@ export type SettingsSection={id:SettingsSectionId;to:"/processes"|"/roles"|"/org
 const canonical:readonly SettingsSection[]=[
  {id:"roles",to:"/roles",title:"Роли и разрешения",description:"Пользовательские роли, операции и области доступа.",group:"canonical"},
  {id:"organization",to:"/organization",title:"Организационная структура",description:"Подразделения, команды, членство и назначение ролей.",group:"canonical"},
- {id:"boards",to:"/canonical-boards",title:"Доски и представления",description:"Графические схемы досок, колонки, переходы, доступ и представления. Настройки доступны при наличии серверного разрешения.",group:"canonical"},
+ {id:"boards",to:"/canonical-boards",title:"Настройки досок",description:"Конструктор, публикация, колонки, роли, аудитория, WIP и общие представления.",group:"canonical"},
  {id:"audit",to:"/admin-audit",title:"Журнал настроек",description:"История административных операций и ревизий конфигурации.",group:"canonical"},
  {id:"system",to:"/system-settings",title:"Системные настройки",description:"Название приложения, часовой пояс и видимость пунктов меню.",group:"canonical"},
 ];
@@ -21,5 +21,5 @@ export function settingsSections(me:SettingsActor|null|undefined):SettingsSectio
  return result;
 }
 export function settingsNavigationActive(pathname:string):boolean{
- return ["/settings","/system-settings","/admin-audit","/processes","/roles","/organization","/boards","/employees","/categories"].some(path=>pathname===path||pathname.startsWith(path+"/"));
+ return ["/settings","/system-settings","/admin-audit","/processes","/roles","/organization","/canonical-boards","/boards","/employees","/categories"].some(path=>pathname===path||pathname.startsWith(path+"/"));
 }

@@ -74,11 +74,11 @@
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
-      "blob": "1aba6b988f7633bcafd865becb1d974147f373cc"
+      "blob": "214e3d3ac4cfb91b169e52a32954ecadd3ef9daf"
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
-      "blob": "6c11e5f4dcff35a32bdf4a0f987b680513efccda"
+      "blob": "8aea05d83806adcca22ee5a56cc3fab8d370ac78"
     },
     {
       "path": "src/components/boards/primary-board-designer.tsx",
@@ -202,7 +202,7 @@
     },
     {
       "path": "src/test/board-team-ui.test.tsx",
-      "blob": "ff7cdb852af5d9002ef5844aec4c215cc9d5a24a"
+      "blob": "14b664463950057ba01c7ee554908a4815fef35d"
     },
     {
       "path": "src/components/processes/process-graph-editor.tsx",
@@ -234,7 +234,7 @@
     },
     {
       "path": "src/components/boards/request-board-workspace.tsx",
-      "blob": "657383c36b1d9207a9028565fd9a52ee63fb132d"
+      "blob": "808998b194965d535a259a8e3ac830b0b381327d"
     },
     {
       "path": ".github/workflows/verify.yml",
@@ -259,6 +259,14 @@
     {
       "path": "docs/sql/board_first_superuser_access.sql",
       "blob": "0f32043034bd2a3878e4efdc8e617290578bd52e"
+    },
+    {
+      "path": "src/lib/settings-navigation.ts",
+      "blob": "1af7ddb803f57ae3f9935e50312d7a1974a59574"
+    },
+    {
+      "path": "src/test/settings-navigation.test.ts",
+      "blob": "23c5d7b63653695c54502904b65cd9b57c46a3ed"
     }
   ]
 }
