@@ -112,7 +112,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
       if(!current.active||!boardCreationMatches(current.creation_contexts,option.process_id,version))throw new Error("Доска или начальный этап изменились. Закройте форму и выберите доску заново.");
      }
      const operationId=await prepareConfiguredCreateAttempt(window.sessionStorage,userId,option,title,description,employees,reason,version,values);
-     const created=await createConfiguredRequest(option,title,description,operationId,employees,reason,version,values).catch(e=>{
+     const created=await createConfiguredRequest(option,title,description,operationId,employees,reason,version,values,creationBoard?.id).catch(e=>{
        // Exact server capacity rejection guarantees transaction rollback;
        // only then may a new payload use a different key without manual discard.
        if(e instanceof LocalApiError&&e.status===409&&(e.code==="CRM_WIP_LIMIT"||e.code==="CRM_REQUIRED_FIELDS"))completeCreateAttempt(window.sessionStorage,userId,operationId);

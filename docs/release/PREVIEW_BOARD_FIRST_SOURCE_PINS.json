@@ -54,7 +54,7 @@
     },
     {
       "path": "supabase/functions/crm-gateway/wip-routes.ts",
-      "blob": "e19c97345867ef3e356588669e0dd22a60898150"
+      "blob": "b70c05d428856aeaa71e1895c19ba5883a8ab4a5"
     },
     {
       "path": "supabase/functions/crm-gateway/analytics-routes.ts",
@@ -66,7 +66,7 @@
     },
     {
       "path": "src/lib/api/requests.ts",
-      "blob": "216b2b61b61e4cac812e06968b8626058320fd77"
+      "blob": "5384861ecd7fb04113e585bb3def4ea317bee72a"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
@@ -226,7 +226,7 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "3eeb0db2ed47c09b8b4a9964f039bf5594c81872"
+      "blob": "e004b0d39a523895010f9301a6c5496fad89dd3d"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
@@ -242,11 +242,19 @@
     },
     {
       "path": "src/test/request-workspace.test.ts",
-      "blob": "b0d5fcce3c7e945a423944c3aa51242cac43faf9"
+      "blob": "33643a18f8f63835e2ca9d7ffb9947eb010587bd"
     },
     {
       "path": "docs/sql/board_first_creation_context.sql",
       "blob": "31ef70210a0967b85e3143d6077bb3a0629ca954"
+    },
+    {
+      "path": "docs/e3/wip-gateway.deno.test.ts",
+      "blob": "63496917f0a03752a437bb35a1043cbcdd0223c5"
+    },
+    {
+      "path": "docs/sql/board_first_atomic_creation.sql",
+      "blob": "d41bee498a76563514ea3d242b1f963af1bd192f"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {requestRouteSearch,listRequests,listCreationOptions,getRequest,createRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
+import {requestRouteSearch,listRequests,listCreationOptions,getRequest,createRequest,createConfiguredRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
 import {gateway} from "@/lib/local-client";
 import {boardCreationOptions,boardCreationMatches} from "@/lib/api/canonical-boards";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
@@ -14,6 +14,13 @@ describe("canonical request workspace",()=>{
   expect(boardCreationMatches(contexts,"p","v1")).toBe(false);
   expect(boardCreationMatches(contexts,"other","v2")).toBe(false);
   expect(boardCreationMatches(undefined,"p","v2")).toBe(false);
+ });
+ it("uses a distinct fail-closed board creation operation and preserves the original general API",async()=>{
+  const payload={operation_id:"op",process_id:"p",department_id:"d",team_id:"t",title:"Title",description:"Text",employee_ids:[],wip_reason:null,version_id:"v",initial_values:{}};
+  await createConfiguredRequest(option,"Title","Text","op",[],null,"v",{});
+  expect(gateway).toHaveBeenLastCalledWith("crm_request_create_configured",payload);
+  await createConfiguredRequest(option,"Title","Text","op",[],null,"v",{},"board");
+  expect(gateway).toHaveBeenLastCalledWith("crm_board_request_create_configured",{...payload,board_id:"board"});
  });
  it("keeps context selections distinct",()=>{
   expect(optionKey(option)).not.toBe(optionKey({...option,team_id:null}));

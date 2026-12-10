@@ -114,3 +114,14 @@ Deno.test("SQL errors yield stable safe HTTP contracts without leaking private d
  const result=await request("crm_request_responsibles_set",payload,unrelated.rpc);
  eq(result.body.code==="CRM_WIP_LIMIT",false);
 });
+
+Deno.test("board configured creation validates board UUID and uses atomic RPC",async()=>{
+ const id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+ const payload={board_id:id,operation_id:id,process_id:id,department_id:null,team_id:null,title:"Title",description:"",employee_ids:[],wip_reason:null,version_id:id,initial_values:{}};
+ let called=0;
+ const rpc=async(name:string,params:Record<string,unknown>)=>{called++;if(name!=="local_crm_board_request_create_configured"||params.p_board!==id||params.p_expected_version!==id)throw Error("Wrong RPC");return {data:{id},error:null};};
+ const invalid=await handleWipRoute("crm_board_request_create_configured",{...payload,board_id:"invalid"},"a".repeat(64),rpc);
+ if(invalid?.status!==400||called!==0)throw Error("Invalid board reached RPC");
+ const valid=await handleWipRoute("crm_board_request_create_configured",payload,"a".repeat(64),rpc);
+ if(valid?.status!==200||Number(called)!==1)throw Error("Valid board did not reach RPC");
+});
