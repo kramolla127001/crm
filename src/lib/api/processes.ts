@@ -309,3 +309,7 @@ export function graphProblems(graph: ProcessGraph): string[] {
 /** Atomic initial publication: the server creates board columns from the saved graph. */
 export const publishPrimaryBoard = (version_id:string, configuration_revision:string, allowed_roles:string[]) =>
   gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true}>("crm_primary_board_publish",{version_id,configuration_revision,allowed_roles});
+
+export type PrimaryBoardContext={board:Omit<import("./canonical-boards").BoardConfig,"configuration_revision">;latest_version_id:string;configuration_revision:string};
+export const getPrimaryBoardContext=(version_id:string)=>gateway<PrimaryBoardContext>("crm_primary_board_context",{version_id});
+export const updatePrimaryBoard=(version_id:string,configuration_revision:string,column_mapping:Record<string,string>)=>gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true}>("crm_primary_board_update",{version_id,configuration_revision,column_mapping});
