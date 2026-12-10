@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Plus,RefreshCw,SlidersHorizontal,Inbox } from "lucide-react";
 import { LoadingState, ErrorState } from "@/components/common";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { TaskListView } from "@/lib/task-view-preference";
@@ -11,7 +12,7 @@ import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
 import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,listActiveBoards,resolveActiveBoard, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
-export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;disabled?:boolean}) {
+export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,toolbar,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;toolbar:React.ReactNode;disabled?:boolean}) {
   const preferenceKey="crm.request-board:"+userId;
   const [preferred,setPreferred]=useState<string|null>(()=>{try{return window.localStorage.getItem(preferenceKey);}catch{return null;}});
   const [all,setAll]=useState(false);
@@ -27,26 +28,26 @@ export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view
     await list.refetch();
     await Promise.all(["canonical-board-view","canonical-board-display","canonical-board-cards","canonical-board-wip"].map(key=>client.invalidateQueries({queryKey:[key,userId]})));
   }
-  if(list.isError)return <ErrorState error={list.error} onRetry={()=>list.refetch()}/>;
-  if(list.isPending)return <LoadingState/>;
+  const header=(action?:React.ReactNode)=><div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold tracking-tight">Заявки</h1><div className="ml-auto flex flex-wrap items-center gap-2">{toolbar}{action}</div></div>;
+  if(list.isError)return <div className="space-y-3">{header()}<ErrorState error={list.error} onRetry={()=>list.refetch()}/></div>;
+  if(list.isPending)return <div className="space-y-3">{header()}<LoadingState/></div>;
   const boards=list.data;
   const controls=<div className="ml-auto flex flex-wrap items-center gap-2">
     {boards.length>1&&<select aria-label="Доступные доски" className="h-9 max-w-full rounded-md border bg-background px-3 text-sm" value={selected??""} disabled={disabled||list.isFetching} onChange={e=>{const id=e.target.value;if(boards.some(b=>b.id===id)){setPreferred(id);setAll(false);}}}>
       {boards.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
     </select>}
-    <Button size="sm" type="button" variant="outline" disabled={disabled||list.isFetching} onClick={()=>void refresh()}>Обновить доски</Button>
+    <Button size="icon" type="button" variant="outline" title="Обновить доски и карточки" aria-label="Обновить доски и карточки" className="h-9 w-9" disabled={disabled||list.isFetching} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button>
     {!!selected&&<Button size="sm" type="button" variant={all?"default":"outline"} aria-pressed={all} disabled={disabled||list.isFetching} onClick={()=>setAll(v=>!v)}>{all?"К доске":"Все заявки"}</Button>}
   </div>;
   return <div className="space-y-3">
-    {!selected&&<p className="text-sm text-muted-foreground">Нет доступных активных досок.</p>}
-    {(all||!selected)&&<div className="space-y-3"><div className="flex flex-wrap items-center gap-2">{controls}</div>{allRequests}</div>}
-    {selected&&<div hidden={all}><Board key={selected} userId={userId} boardId={selected} view={view} selector={all?null:controls} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled||all||list.isFetching}/></div>}
+    {(all||!selected)&&<div className="space-y-3">{header()}<div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">{selected?"Общий список заявок":"Нет доступных активных досок"}</span>{controls}</div>{allRequests}</div>}
+    {selected&&<div hidden={all}><Board key={selected} userId={userId} boardId={selected} view={view} header={header} selector={all?null:controls} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled||all||list.isFetching}/></div>}
   </div>;
 }
 
 type MoveSelection={card:RequestRow;source:string;target:string|null};
 
-function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,selector }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;disabled:boolean;view:TaskListView;selector:React.ReactNode }) {
+function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,selector,header }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;disabled:boolean;view:TaskListView;selector:React.ReactNode;header:(action?:React.ReactNode)=>React.ReactNode }) {
   const client=useQueryClient();
   const [moving,setMoving]=useState<MoveSelection|null>(null);
   const [epoch,setEpoch]=useState(0);
@@ -98,35 +99,37 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
     queryFn: () => getBoard(boardId),
     retry: false, staleTime: 0, gcTime: 0,
   });
-  if (board.isError) return <ErrorState error={board.error} onRetry={() => board.refetch()}/>;
-  if (display.isError) return <ErrorState error={display.error} onRetry={() => display.refetch()}/>;
-  if (board.isPending || board.isFetching || display.isPending || display.isFetching || initialViews.isPending) return <LoadingState/>;
+  if (board.isError) return <div className="space-y-3">{header()}{selector}<ErrorState error={board.error} onRetry={() => board.refetch()}/></div>;
+  if (display.isError) return <div className="space-y-3">{header()}{selector}<ErrorState error={display.error} onRetry={() => display.refetch()}/></div>;
+  if (board.isPending || display.isPending || initialViews.isPending) return <div className="space-y-3">{header()}{selector}<LoadingState/></div>;
+  const locked=disabled||!!moving||board.isFetching||display.isFetching;
+  const canCreate=board.data.active&&!!board.data.creation_contexts?.length;
   return <section className="space-y-3">
-    {initialViews.isError&&<p className="text-sm text-muted-foreground">Не удалось загрузить назначенный вид по умолчанию. Используется стандартный вид доски.</p>}
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2><Button disabled={disabled||!!moving||!board.data.active||!board.data.creation_contexts?.length} onClick={()=>onCreateRequest({id:boardId,name:board.data.name,contexts:board.data.creation_contexts??[]})}>Создать заявку</Button></div>
-    {!board.data.creation_contexts?.length&&<p className="text-sm text-muted-foreground">Нет доступных вариантов создания на этой доске. Создание доступно только при наличии разрешённого контекста доски.</p>}
-    {view==="kanban"&&<p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>}
-    <p className="text-sm text-muted-foreground" role="status">Источник представления: {viewSource}</p>
-    <form className="flex flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();if(!disabled&&!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
-      <input aria-label="Поиск заявок на доске" placeholder="Поиск по названию или номеру" className="h-9 min-w-40 flex-1 rounded-md border bg-background px-3 text-sm sm:max-w-xs" maxLength={120} value={search} disabled={disabled||!!moving} onChange={e=>setSearch(e.target.value)}/>
-      <select aria-label="Состояние заявок" className="h-9 rounded-md border bg-background px-2 text-sm" value={terminal} disabled={disabled||!!moving} onChange={e=>setTerminal(e.target.value)}><option value="all">Все состояния</option><option value="active">В работе</option><option value="done">Завершены</option></select>
-      <select aria-label="Группировка на текущей странице колонки" className="h-9 rounded-md border bg-background px-2 text-sm" value={grouping} disabled={disabled||!!moving} onChange={e=>setGrouping(normalizeBoardGrouping(e.target.value))}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option><option value="responsible">По ответственным</option></select>
-      <Button size="sm" type="submit" disabled={disabled||!!moving}>Применить</Button>
-      <Button size="sm" type="button" variant="ghost" disabled={disabled||!!moving} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
+    {header(<Button size="sm" type="button" className="gap-1.5" disabled={locked||!canCreate} title={canCreate?"Новая заявка":"Нет разрешённого контекста создания"} onClick={()=>onCreateRequest({id:boardId,name:board.data.name,contexts:board.data.creation_contexts??[]})}><Plus className="size-4"/>Новая заявка</Button>)}
+    {initialViews.isError&&<p className="text-xs text-muted-foreground">Не удалось загрузить назначенный вид. Используется стандартный вид доски.</p>}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="font-medium text-foreground">{board.data.name}{board.data.active?"":" (неактивна)"}</span><span role="status">{viewSource}</span></div>
+    <form className="flex flex-wrap items-center gap-2" onSubmit={e=>{e.preventDefault();if(!locked)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
+      <input aria-label="Поиск заявок на доске" placeholder="Поиск по названию или номеру" className="h-9 min-w-40 flex-1 rounded-md border bg-background px-3 text-sm sm:max-w-xs" maxLength={120} value={search} disabled={locked} onChange={e=>setSearch(e.target.value)}/>
+      <select aria-label="Состояние заявок" className="h-9 rounded-md border bg-background px-2 text-sm" value={terminal} disabled={locked} onChange={e=>setTerminal(e.target.value)}><option value="all">Все состояния</option><option value="active">В работе</option><option value="done">Завершены</option></select>
+      <select aria-label="Группировка на текущей странице колонки" className="h-9 rounded-md border bg-background px-2 text-sm" value={grouping} disabled={locked} onChange={e=>setGrouping(normalizeBoardGrouping(e.target.value))}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option><option value="responsible">По ответственным</option></select>
+      <Button size="sm" type="submit" disabled={locked}>Применить</Button>
+      <Button size="sm" type="button" variant="ghost" disabled={locked} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
       {selector}
     </form>
-    <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={disabled||!!moving}
+    <details className="rounded-md border bg-card/30 px-3 py-2"><summary className="cursor-pointer text-sm font-medium"><SlidersHorizontal className="mr-2 inline size-4"/>Представления</summary><div className="mt-2 grid gap-2 lg:grid-cols-2">
+    <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={locked}
       onApply={(next,fields,layout,group,name)=>{setGrouping(normalizeBoardGrouping(group));setViewSource(name?"Выбрано вручную — "+name:"Стандартный вид");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
-    <BoardSavedViews shared readOnly userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={disabled||!!moving}
+    <BoardSavedViews shared readOnly userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={locked}
       onApply={(next,fields,layout,group,name)=>{setGrouping(normalizeBoardGrouping(group));setViewSource(name?"Выбрано вручную — "+name:"Стандартный вид");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+    </div></details>
     {wip.isError&&!(wip.error instanceof LocalApiError&&wip.error.code==="WIP_NOT_AVAILABLE")&&<p className="text-sm text-muted-foreground">Информационные лимиты недоступны. <Button type="button" variant="outline" size="sm" onClick={()=>void wip.refetch()}>Повторить загрузку WIP</Button></p>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} wipEnabled={!!wip.data&&!wip.isError} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
-    <div className={view==="kanban"?"flex items-start gap-3 overflow-x-auto pb-3":"space-y-3"}>
+    <div className={view==="kanban"?"flex min-h-40 items-start gap-2 overflow-x-auto pb-3":"space-y-2"}>
       {applyBoardColumnLayout(board.data.columns,columnLayout).map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} view={view} grouping={grouping} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
-        disabled={disabled||!!moving||!board.data.active}
+        disabled={locked||!board.data.active}
         onOpenRequest={onOpenRequest}
         onMove={card=>openMove(card,column.id,null)}
         onDragStart={card=>{dragged.current={card,source:column.id};}}
@@ -152,7 +155,7 @@ function Column({ userId, boardId, column, view, grouping, warning,filters,field
     <BoardWipStatus warning={warning}/>
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>
-        {!page.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных заявок.</p>}
+        {!page.data.items.length && <div className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground"><Inbox className="size-4"/>Нет заявок</div>}
         {view==="table"?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b">{fields.includes("number")&&<th className="p-2">Номер</th>}<th className="p-2">Название</th>{fields.includes("process_name")&&<th className="p-2">Процесс</th>}{fields.includes("stage_name")&&<th className="p-2">Этап</th>}{fields.includes("terminal")&&<th className="p-2">Состояние</th>}{grouping!=="none"&&<th className="p-2">Группа</th>}<th className="p-2">Действия</th></tr></thead><tbody>{groupBoardCards(page.data.items,grouping).flatMap(group=>group.cards.map(card=><tr key={card.id} className="border-b last:border-0">{fields.includes("number")&&<td className="p-2">{card.number}</td>}<td className="p-2"><button type="button" className="text-left font-medium hover:underline" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button></td>{fields.includes("process_name")&&<td className="p-2">{card.process_name}</td>}{fields.includes("stage_name")&&<td className="p-2">{card.stage_name}</td>}{fields.includes("terminal")&&<td className="p-2">{card.terminal?"Завершена":"В работе"}</td>}{grouping!=="none"&&<td className="p-2">{group.name}</td>}<td className="p-2">{!card.terminal&&<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}</td></tr>))}</tbody></table></div>:groupBoardCards(page.data.items,grouping).map(group=><div key={group.id} className="space-y-2">{grouping!=="none"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-2 text-sm" draggable={!disabled&&!card.terminal}
           onDragStart={e=>{if(disabled||card.terminal){e.preventDefault();return;}e.dataTransfer.setData("application/x-crm-board-card","move");e.dataTransfer.effectAllowed="move";onDragStart(card);}} onDragEnd={onDragEnd}>
           {fields.includes("number")&&<p className="text-xs text-muted-foreground">№ {card.number}</p>}
