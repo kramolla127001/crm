@@ -305,3 +305,7 @@ export function graphProblems(graph: ProcessGraph): string[] {
   if (stages.some(s => !finishable.has(s.id))) problems.push("Не из всех этапов можно завершить процесс.");
   return problems;
 }
+
+/** Atomic initial publication: the server creates board columns from the saved graph. */
+export const publishPrimaryBoard = (version_id:string, configuration_revision:string, allowed_roles:string[]) =>
+  gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true}>("crm_primary_board_publish",{version_id,configuration_revision,allowed_roles});
