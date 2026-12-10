@@ -2,13 +2,14 @@ import {useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {ErrorState,LoadingState} from "@/components/common";
-import {applyBoardColumnLayout,defaultColumnLayout,setPersonalBoardDefault,saveBoardViewComplete,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
+import {applyBoardColumnLayout,defaultColumnLayout,setPersonalBoardDefault,saveBoardViewGrouped,normalizeBoardGrouping,type BoardGrouping,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
 const labels:Record<CardField,string>={number:"Номер заявки",process_name:"Процесс",stage_name:"Этап",terminal:"Признак завершения"};
-export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,onApply,columns=[],layout=defaultColumnLayout,shared=false}:{userId:string;boardId:string;filters:BoardFilters;personalFields:CardField[]|null;disabled:boolean;shared?:boolean;columns?:BoardColumn[];layout?:BoardColumnLayout;onApply:(filters:BoardFilters,fields:CardField[]|null,layout?:BoardColumnLayout)=>void}){
+export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,onApply,columns=[],layout=defaultColumnLayout,grouping="none",shared=false}:{userId:string;boardId:string;filters:BoardFilters;personalFields:CardField[]|null;disabled:boolean;shared?:boolean;columns?:BoardColumn[];layout?:BoardColumnLayout;grouping?:BoardGrouping;onApply:(filters:BoardFilters,fields:CardField[]|null,layout?:BoardColumnLayout,grouping?:BoardGrouping,name?:string)=>void}){
  const views=useQuery({queryKey:[shared?"canonical-board-shared-views":"canonical-board-views",userId,boardId],queryFn:async()=>shared?listSharedBoardViews(boardId):{...await listBoardViews(boardId),can_manage:true},retry:false,staleTime:0,gcTime:0});
  const [selected,setSelected]=useState<SavedBoardView|null>(null);
  const [name,setName]=useState("");
  const [fields,setFields]=useState<CardField[]|null>(personalFields);
+ const [draftGrouping,setDraftGrouping]=useState<BoardGrouping|null>(null);
  const [draftLayout,setDraftLayout]=useState<BoardColumnLayout>(layout);
  const ordered=applyBoardColumnLayout(columns,{column_order:draftLayout.column_order,hidden_columns:[]});
  const cleanLayout=():BoardColumnLayout=>({column_order:ordered.map(c=>c.id),hidden_columns:draftLayout.hidden_columns.filter(id=>columns.some(c=>c.id===id))});
@@ -21,7 +22,7 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
  const locked=disabled||busy||uncertain||views.isFetching||views.isError||views.isPending;
  const canManage=views.data?.can_manage===true;
  const stale=selected!==null&&!views.data?.items.some(v=>v.id===selected.id&&v.revision===selected.revision);
- function choose(view:SavedBoardView|null){setSelected(view);setName(view?.name??"");setFields(view?view.card_fields:personalFields);setDraftLayout(view?{column_order:view.column_order??[],hidden_columns:view.hidden_columns??[]}:layout);}
+ function choose(view:SavedBoardView|null){setSelected(view);setDraftGrouping(view?normalizeBoardGrouping(view.group_by):null);setName(view?.name??"");setFields(view?view.card_fields:personalFields);setDraftLayout(view?{column_order:view.column_order??[],hidden_columns:view.hidden_columns??[]}:layout);}
  async function reload(){
   const result=await views.refetch();
   if(result.isSuccess){choose(null);setUncertain(false);setMessage("");}
@@ -45,7 +46,7 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
   running.current=true;setBusy(true);setMessage("");
   try{
    if(archive&&selected){await (shared?archiveSharedBoardView:archiveBoardView)(boardId,selected.id,selected.revision);choose(null);}
-   else{const saved=await saveBoardViewComplete(boardId,shared,{view_id:selected?.id??null,revision:selected?.revision??null,name,search:filters.search,terminal:filters.terminal,card_fields:fields},columns.length?cleanLayout():draftLayout);choose(saved);}
+   else{const saved=await saveBoardViewGrouped(boardId,shared,{view_id:selected?.id??null,revision:selected?.revision??null,name,search:filters.search,terminal:filters.terminal,card_fields:fields},columns.length?cleanLayout():draftLayout,draftGrouping??grouping);choose(saved);}
    const result=await views.refetch();
    if(result.isError)throw result.error;
    setMessage(archive?"Представление архивировано.":"Представление сохранено.");
@@ -59,12 +60,13 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
   <label className="block text-sm">Сохранённое представление<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected?.id??""} disabled={locked} onChange={e=>choose(views.data?.items.find(v=>v.id===e.target.value)??null)}><option value="">{canManage?"Новое представление":"Выберите представление"}</option>{views.data?.items.map(v=><option key={v.id} value={v.id}>{v.name}{v.is_default?" (по умолчанию)":""}</option>)}</select></label>
   {stale&&<p role="alert" className="text-sm text-destructive">Представление изменилось. Обновите список.</p>}
   <div className="my-2 flex flex-wrap gap-2">
-   <Button variant="outline" disabled={locked||stale||!selected} onClick={()=>{if(selected)onApply({search:selected.search,terminal:selected.terminal},selected.card_fields,{column_order:selected.column_order??[],hidden_columns:selected.hidden_columns??[]});}}>Открыть представление</Button>
-   <Button variant="outline" disabled={locked} onClick={()=>onApply(defaultBoardFilters,null,defaultColumnLayout)}>Общий вид доски</Button>
+   <Button variant="outline" disabled={locked||stale||!selected} onClick={()=>{if(selected)onApply({search:selected.search,terminal:selected.terminal},selected.card_fields,{column_order:selected.column_order??[],hidden_columns:selected.hidden_columns??[]},normalizeBoardGrouping(selected.group_by),selected.name);}}>Открыть представление</Button>
+   <Button variant="outline" disabled={locked} onClick={()=>onApply(defaultBoardFilters,null,defaultColumnLayout,"none")}>Общий вид доски</Button>
   </div>
   {!shared&&<div className="my-2 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={locked||stale||!selected||selected.is_default===true} onClick={()=>void changeDefault(false)}>Назначить по умолчанию</Button><Button type="button" variant="outline" disabled={locked||!views.data?.items.some(v=>v.is_default)} onClick={()=>void changeDefault(true)}>Сбросить вид по умолчанию</Button></div>}
   {canManage&&<><label className="block text-sm">Название представления<input className="mt-1 block w-full rounded-md border bg-background p-2" value={name} maxLength={120} disabled={locked} onChange={e=>setName(e.target.value)}/></label>
   <p className="my-2 text-sm">Текущий применённый фильтр: {filters.search||"без поиска"} · {filters.terminal===null?"все заявки":filters.terminal?"завершены":"в работе"}</p>
+  <label className="my-2 block text-sm">Группировка представления<select className="mt-1 block w-full rounded-md border bg-background p-2" value={draftGrouping??grouping} disabled={locked} onChange={e=>setDraftGrouping(normalizeBoardGrouping(e.target.value))}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option></select></label>
   <fieldset disabled={locked} className="space-y-2">
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fields===null} onChange={e=>setFields(e.target.checked?null:[...cardFieldKeys])}/>Использовать общие поля доски</label>
    {fields!==null&&<div className="flex flex-wrap gap-3">{cardFieldKeys.map(key=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fields.includes(key)} onChange={e=>setFields(old=>cardFieldKeys.filter(k=>k===key?e.target.checked:old?.includes(k)))}/>{labels[key]}</label>)}</div>}
