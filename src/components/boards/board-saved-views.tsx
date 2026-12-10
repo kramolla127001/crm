@@ -2,7 +2,7 @@ import {useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {ErrorState,LoadingState} from "@/components/common";
-import {applyBoardColumnLayout,defaultColumnLayout,saveBoardViewLayout,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,saveBoardView,saveSharedBoardView,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
+import {applyBoardColumnLayout,defaultColumnLayout,saveBoardViewComplete,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
 const labels:Record<CardField,string>={number:"Номер заявки",process_name:"Процесс",stage_name:"Этап",terminal:"Признак завершения"};
 export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,onApply,columns=[],layout=defaultColumnLayout,shared=false}:{userId:string;boardId:string;filters:BoardFilters;personalFields:CardField[]|null;disabled:boolean;shared?:boolean;columns?:BoardColumn[];layout?:BoardColumnLayout;onApply:(filters:BoardFilters,fields:CardField[]|null,layout?:BoardColumnLayout)=>void}){
  const views=useQuery({queryKey:[shared?"canonical-board-shared-views":"canonical-board-views",userId,boardId],queryFn:async()=>shared?listSharedBoardViews(boardId):{...await listBoardViews(boardId),can_manage:true},retry:false,staleTime:0,gcTime:0});
@@ -32,7 +32,7 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
   running.current=true;setBusy(true);setMessage("");
   try{
    if(archive&&selected){await (shared?archiveSharedBoardView:archiveBoardView)(boardId,selected.id,selected.revision);choose(null);}
-   else{const saved=await (shared?saveSharedBoardView:saveBoardView)(boardId,{view_id:selected?.id??null,revision:selected?.revision??null,name,search:filters.search,terminal:filters.terminal,card_fields:fields});if(columns.length){const next=await saveBoardViewLayout(boardId,saved.id,saved.revision,shared,cleanLayout());choose({...saved,...next});}else choose(saved);}
+   else{const saved=await saveBoardViewComplete(boardId,shared,{view_id:selected?.id??null,revision:selected?.revision??null,name,search:filters.search,terminal:filters.terminal,card_fields:fields},columns.length?cleanLayout():draftLayout);choose(saved);}
    const result=await views.refetch();
    if(result.isError)throw result.error;
    setMessage(archive?"Представление архивировано.":"Представление сохранено.");
