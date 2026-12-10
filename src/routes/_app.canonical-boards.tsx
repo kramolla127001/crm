@@ -96,7 +96,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [filters,setFilters]=useState<BoardFilters>(defaultBoardFilters);
   const [search,setSearch]=useState("");
   const [terminal,setTerminal]=useState("all");
-  const [grouping,setGrouping]=useState<"none"|"process">("none");
+  const [grouping,setGrouping]=useState<"none"|"process"|"priority">("none");
   const [viewSource,setViewSource]=useState("Стандартный вид");
   const [columnLayout,setColumnLayout]=useState<BoardColumnLayout>(defaultColumnLayout);
   const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
@@ -155,7 +155,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
     <p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>
     <p className="text-sm text-muted-foreground" role="status">Источник представления: {viewSource}</p>
-    <label className="block text-sm">Группировка на текущей странице колонки<select className="ml-2 rounded border bg-background p-2" value={grouping} disabled={!!moving} onChange={e=>setGrouping(e.target.value==="process"?"process":"none")}><option value="none">Без группировки</option><option value="process">По процессу</option></select></label>
+    <label className="block text-sm">Группировка на текущей странице колонки<select className="ml-2 rounded border bg-background p-2" value={grouping} disabled={!!moving} onChange={e=>setGrouping(e.target.value==="priority"?"priority":e.target.value==="process"?"process":"none")}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option></select></label>
     <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
       <label className="block text-sm">Поиск по названию или номеру<input aria-label="Поиск заявок на доске" className="mt-1 block rounded-md border bg-background p-2" maxLength={120} value={search} disabled={!!moving} onChange={e=>setSearch(e.target.value)}/></label>
       <label className="block text-sm">Состояние<select aria-label="Состояние заявок" className="mt-1 block rounded-md border bg-background p-2" value={terminal} disabled={!!moving} onChange={e=>setTerminal(e.target.value)}><option value="all">Все</option><option value="active">В работе</option><option value="done">Завершены</option></select></label>
@@ -187,7 +187,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   </section>;
 }
 
-function Column({ userId, boardId, column, grouping, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; grouping:"none"|"process"; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, grouping, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; grouping:"none"|"process"|"priority"; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
@@ -203,7 +203,7 @@ function Column({ userId, boardId, column, grouping, warning,filters,fields,disa
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>
         {!page.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных заявок.</p>}
-        {(grouping==="process"?Array.from(new Map(page.data.items.map(card=>[card.process_id,card.process_name]))).map(([id,name])=>({id,name,cards:page.data.items.filter(card=>card.process_id===id)})):[{id:"all",name:"",cards:page.data.items}]).map(group=><div key={group.id} className="space-y-2">{grouping==="process"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-3 text-sm" draggable={!disabled&&!card.terminal}
+        {groupBoardCards(page.data.items,grouping).map(group=><div key={group.id} className="space-y-2">{grouping!=="none"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-3 text-sm" draggable={!disabled&&!card.terminal}
           onDragStart={e=>{if(disabled||card.terminal){e.preventDefault();return;}e.dataTransfer.setData("application/x-crm-board-card","move");e.dataTransfer.effectAllowed="move";onDragStart(card);}} onDragEnd={onDragEnd}>
           {fields.includes("number")&&<p className="text-xs text-muted-foreground">№ {card.number}</p>}
           <h4 className="break-words font-medium">{card.title}</h4>
@@ -220,4 +220,19 @@ function Column({ userId, boardId, column, grouping, warning,filters,fields,disa
         </div>
       </>}
   </section>;
+}
+
+function groupBoardCards(cards:RequestRow[],grouping:"none"|"process"|"priority"){
+ if(grouping==="none")return [{id:"all",name:"",cards}];
+ const groups=new Map<string,{id:string;name:string;cards:RequestRow[]}>();
+ const labels:Record<string,string>={urgent:"Срочный",critical:"Критический",high:"Высокий",normal:"Обычный",low:"Низкий",unknown:"Не указан"};
+ const rank=["critical","urgent","high","normal","low","unknown"];
+ for(const card of cards){
+  const id=grouping==="process"?card.process_id:card.priority??"unknown";
+  const name=grouping==="process"?card.process_name:labels[id]??id;
+  let group=groups.get(id);
+  if(!group){group={id,name,cards:[]};groups.set(id,group);}
+  group.cards.push(card);
+ }
+ return [...groups.values()].sort((a,b)=>grouping==="process"?a.name.localeCompare(b.name,"ru"):(rank.includes(a.id)?rank.indexOf(a.id):rank.length)-(rank.includes(b.id)?rank.indexOf(b.id):rank.length)||a.id.localeCompare(b.id));
 }
