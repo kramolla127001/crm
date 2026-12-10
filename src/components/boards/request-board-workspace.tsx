@@ -10,7 +10,7 @@ import { BoardSavedViews } from "@/components/boards/board-saved-views";
 import { BoardWipStatus } from "@/components/boards/board-wip-settings";
 import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
-import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,listActiveBoards,resolveActiveBoard, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
+import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,directBoardDrop,getBoardMoveOptions,moveBoardCard,type BoardMoveOptions,type BoardMoveSource,listActiveBoards,resolveActiveBoard, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,toolbar,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;toolbar:React.ReactNode;disabled?:boolean}) {
   const preferenceKey="crm.request-board:"+userId;
@@ -46,10 +46,19 @@ export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view
 }
 
 type MoveSelection={card:RequestRow;source:string;target:string|null};
+type DragSession={source:BoardMoveSource;options?:BoardMoveOptions};
 
 function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,selector,header }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;disabled:boolean;view:TaskListView;selector:(locked?:boolean)=>React.ReactNode;header:(action?:React.ReactNode)=>React.ReactNode }) {
   const client=useQueryClient();
   const [moving,setMoving]=useState<MoveSelection|null>(null);
+  const [dropping,setDropping]=useState(false);
+  const directMoveRunning=useRef(false);
+  const dragged=useRef<DragSession|null>(null);
+  const [drag,setDrag]=useState<DragSession|null>(null);
+  const [hovered,setHovered]=useState<string|null>(null);
+  function clearDrag(){dragged.current=null;setDrag(null);setHovered(null);}
+  useEffect(()=>()=>{dragged.current=null;},[]);
+  useEffect(()=>{if(view!=="kanban"||disabled){dragged.current=null;setDrag(null);setHovered(null);}},[view,disabled]);
   const [epoch,setEpoch]=useState(0);
   const [notice,setNotice]=useState("");
   const [filters,setFilters]=useState<BoardFilters>(defaultBoardFilters);
@@ -76,23 +85,39 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
   },[initialViews.isSuccess,initialViews.isError,initialViews.data]);
   const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
   const wip=useQuery({queryKey:["canonical-board-wip",userId,boardId],queryFn:()=>getBoardWipWarnings(boardId),retry:false,staleTime:0,gcTime:0});
-  function applyFilters(next:BoardFilters){dragged.current=null;setFilters(next);setEpoch(v=>v+1);}
+  function applyFilters(next:BoardFilters){clearDrag();setFilters(next);setEpoch(v=>v+1);}
 
-  const dragged=useRef<{card:RequestRow;source:string}|null>(null);
   function openMove(card:RequestRow,source:string,target:string|null){
-    if(disabled||moving||card.terminal)return;
-    dragged.current=null;setNotice("");setMoving({card,source,target});
+    if(disabled||moving||directMoveRunning.current||card.terminal)return;
+    clearDrag();setNotice("");setMoving({card,source,target});
   }
-  function refresh(message:string){
-    setMoving(null);dragged.current=null;setNotice(message);setEpoch(v=>v+1);
-    void client.invalidateQueries({queryKey:["canonical-board-view",userId,boardId]});
-    void client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
-    void client.invalidateQueries({queryKey:["canonical-requests",userId]});
-    void client.invalidateQueries({queryKey:["canonical-request-detail",userId]});
-    void client.invalidateQueries({queryKey:["canonical-history",userId]});
-    void client.invalidateQueries({queryKey:["canonical-participants",userId]});
-    void client.invalidateQueries({queryKey:["canonical-wip-audit",userId]});
-    void client.invalidateQueries({queryKey:["canonical-board-wip",userId,boardId]});
+  function startDrag(card:RequestRow,column:string){
+    if(disabled||moving||directMoveRunning.current||card.terminal||view!=="kanban")return;
+    const session:DragSession={source:{board_id:boardId,request_id:card.id,source_column_id:column,revision:card.revision}};
+    dragged.current=session;setDrag(session);setHovered(null);
+    // Fresh server projection for this exact revision, never trust cached or cross-board choices.
+    void getBoardMoveOptions(session.source).then(options=>{
+      if(dragged.current!==session)return;
+      session.options=options;setDrag({...session});
+    }).catch(()=>{if(dragged.current===session)clearDrag();});
+  }
+  async function dropOn(column:string){
+    const session=dragged.current;
+    const command=session?directBoardDrop(session.options,session.source,column):null;
+    clearDrag();
+    if(!command||disabled||moving||directMoveRunning.current||view!=="kanban")return;
+    directMoveRunning.current=true;setDropping(true);setNotice("");
+    try{const result=await moveBoardCard(command);if(result.id!==command.request_id||result.stage_id!==command.to_stage_id)throw Error("Unexpected board move receipt");}
+    catch{/* No dialog or notification for a failed drop; restore authoritative server state. Never retry a mutation automatically. */}
+    finally{try{await refresh("");}finally{directMoveRunning.current=false;setDropping(false);}}
+  }
+  async function refresh(message:string){
+    setMoving(null);clearDrag();setNotice(message);setEpoch(v=>v+1);
+    await Promise.all([
+      ["canonical-board-view",userId,boardId],["canonical-board-cards",userId],["canonical-requests",userId],
+      ["canonical-request-detail",userId],["canonical-history",userId],["canonical-participants",userId],
+      ["canonical-wip-audit",userId],["canonical-board-wip",userId,boardId],
+    ].map(queryKey=>client.invalidateQueries({queryKey})));
   }
   const board = useQuery({
     queryKey: ["canonical-board-view", userId, boardId],
@@ -102,7 +127,7 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
   if (board.isError) return <div className="space-y-3">{header()}{selector(true)}<ErrorState error={board.error} onRetry={() => board.refetch()}/></div>;
   if (display.isError) return <div className="space-y-3">{header()}{selector(true)}<ErrorState error={display.error} onRetry={() => display.refetch()}/></div>;
   if (board.isPending || display.isPending || initialViews.isPending) return <div className="space-y-3">{header()}{selector(true)}<LoadingState/></div>;
-  const locked=disabled||!!moving||board.isFetching||display.isFetching;
+  const locked=disabled||!!moving||dropping||board.isFetching||display.isFetching;
   const canCreate=board.data.active&&!!board.data.creation_contexts?.length;
   return <section className="space-y-3">
     {header(<Button size="sm" type="button" className="gap-1.5" disabled={locked||!canCreate} title={canCreate?"Новая заявка":"Нет разрешённого контекста создания"} onClick={()=>onCreateRequest({id:boardId,name:board.data.name,contexts:board.data.creation_contexts??[]})}><Plus className="size-4"/>Новая заявка</Button>)}
@@ -127,20 +152,22 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} wipEnabled={!!wip.data&&!wip.isError} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
-    <div className={view==="kanban"?"flex min-h-40 w-full min-w-0 items-start gap-2 overflow-x-auto pb-3":"space-y-2"}>
+    <div className={view==="kanban"?"flex min-h-[60vh] w-full min-w-0 items-stretch gap-2 overflow-x-auto overscroll-x-contain pb-3":"space-y-2"}>
       {applyBoardColumnLayout(board.data.columns,columnLayout).map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} view={view} grouping={grouping} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
         disabled={locked||!board.data.active}
         onOpenRequest={onOpenRequest}
         onMove={card=>openMove(card,column.id,null)}
-        onDragStart={card=>{dragged.current={card,source:column.id};}}
-        onDragEnd={()=>{dragged.current=null;}}
-        onDrop={()=>{const payload=dragged.current;dragged.current=null;if(payload&&payload.source!==column.id)openMove(payload.card,payload.source,column.id);}}
+        canReceive={!locked&&board.data.active&&view==="kanban"&&!!drag&&!!directBoardDrop(drag.options,drag.source,column.id)}
+        highlighted={hovered===column.id} draggingId={drag?.source.request_id??null}
+        onDragStart={card=>startDrag(card,column.id)} onDragEnd={clearDrag}
+        onDragEnter={()=>setHovered(column.id)} onDragLeave={()=>setHovered(old=>old===column.id?null:old)}
+        onDrop={()=>{void dropOn(column.id);}}
       />)}
     </div>
   </section>;
 }
 
-function Column({ userId, boardId, column, view, grouping, warning,filters,fields,disabled,onOpenRequest,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; view:TaskListView; grouping:BoardGrouping; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onOpenRequest:(id:string)=>void;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, view, grouping, warning,filters,fields,disabled,canReceive,highlighted,draggingId,onOpenRequest,onMove,onDragStart,onDragEnd,onDragEnter,onDragLeave,onDrop }: { userId: string; boardId: string; column: BoardColumn; view:TaskListView; grouping:BoardGrouping; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;canReceive:boolean;highlighted:boolean;draggingId:string|null;onOpenRequest:(id:string)=>void;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDragEnter:()=>void;onDragLeave:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
@@ -148,15 +175,23 @@ function Column({ userId, boardId, column, view, grouping, warning,filters,field
     queryFn: () => listFilteredBoardCards(boardId, column.id, before,filters),
     retry: false, staleTime: 0, gcTime: 0,
   });
-  return <section aria-label={column.name} className={view==="kanban"?"w-[min(17rem,85vw)] shrink-0 space-y-2 rounded-lg border bg-muted/30 p-2":"min-w-0 space-y-2 rounded-lg border bg-card p-2"}
-    onDragOver={e=>{if(view==="kanban"&&!disabled&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
-    onDrop={e=>{if(view==="kanban"&&!disabled&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();onDrop();}}}>
+  const accepts=view==="kanban"&&!disabled&&canReceive;
+  function allowDrop(e:React.DragEvent<HTMLElement>){
+    if(!e.dataTransfer.types.includes("application/x-crm-board-card"))return;
+    if(!accepts){e.dataTransfer.dropEffect="none";return;}
+    e.preventDefault();e.dataTransfer.dropEffect="move";onDragEnter();
+  }
+  return <section aria-label={column.name} data-drop-allowed={accepts?"true":undefined}
+    className={(view==="kanban"?"w-[min(17rem,85vw)] shrink-0 space-y-2 rounded-lg border bg-muted/30 p-2 transition-colors":"min-w-0 space-y-2 rounded-lg border bg-card p-2")+(accepts?(highlighted?" border-primary bg-primary/10 ring-1 ring-primary/50":" border-primary/40"):"")}
+    onDragOver={allowDrop} onDragEnter={allowDrop}
+    onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))onDragLeave();}}
+    onDrop={e=>{if(accepts&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();onDrop();}}}>
     <div className="flex items-center justify-between gap-2"><h3 className="break-words text-sm font-semibold">{column.name}</h3>{page.data&&!page.isFetching&&<span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground" title="Количество заявок на текущей странице">{page.data.items.length}{page.data.next_before!==null?"+":""}</span>}</div>
     <BoardWipStatus warning={warning}/>
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>
         {!page.data.items.length && <div className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground"><Inbox className="size-4"/>Нет заявок</div>}
-        {page.data.items.length>0&&(view==="table"?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b bg-muted/40 text-xs text-muted-foreground">{fields.includes("number")&&<th className="p-2">Номер</th>}<th className="p-2">Название</th>{fields.includes("process_name")&&<th className="p-2">Процесс</th>}{fields.includes("stage_name")&&<th className="p-2">Этап</th>}{fields.includes("terminal")&&<th className="p-2">Состояние</th>}{grouping!=="none"&&<th className="p-2">Группа</th>}<th className="p-2">Действия</th></tr></thead><tbody>{groupBoardCards(page.data.items,grouping).flatMap(group=>group.cards.map(card=><tr key={card.id} className="border-b last:border-0 hover:bg-muted/30">{fields.includes("number")&&<td className="p-2">{card.number}</td>}<td className="p-2"><button type="button" className="text-left font-medium hover:underline" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button></td>{fields.includes("process_name")&&<td className="p-2">{card.process_name}</td>}{fields.includes("stage_name")&&<td className="p-2">{card.stage_name}</td>}{fields.includes("terminal")&&<td className="p-2">{card.terminal?"Завершена":"В работе"}</td>}{grouping!=="none"&&<td className="p-2">{group.name}</td>}<td className="p-2">{!card.terminal&&<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}</td></tr>))}</tbody></table></div>:groupBoardCards(page.data.items,grouping).map(group=><div key={group.id} className="space-y-2">{grouping!=="none"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-2 text-sm" draggable={!disabled&&!card.terminal}
+        {page.data.items.length>0&&(view==="table"?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b bg-muted/40 text-xs text-muted-foreground">{fields.includes("number")&&<th className="p-2">Номер</th>}<th className="p-2">Название</th>{fields.includes("process_name")&&<th className="p-2">Процесс</th>}{fields.includes("stage_name")&&<th className="p-2">Этап</th>}{fields.includes("terminal")&&<th className="p-2">Состояние</th>}{grouping!=="none"&&<th className="p-2">Группа</th>}<th className="p-2">Действия</th></tr></thead><tbody>{groupBoardCards(page.data.items,grouping).flatMap(group=>group.cards.map(card=><tr key={card.id} className="border-b last:border-0 hover:bg-muted/30">{fields.includes("number")&&<td className="p-2">{card.number}</td>}<td className="p-2"><button type="button" className="text-left font-medium hover:underline" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button></td>{fields.includes("process_name")&&<td className="p-2">{card.process_name}</td>}{fields.includes("stage_name")&&<td className="p-2">{card.stage_name}</td>}{fields.includes("terminal")&&<td className="p-2">{card.terminal?"Завершена":"В работе"}</td>}{grouping!=="none"&&<td className="p-2">{group.name}</td>}<td className="p-2">{!card.terminal&&<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}</td></tr>))}</tbody></table></div>:groupBoardCards(page.data.items,grouping).map(group=><div key={group.id} className="space-y-2">{grouping!=="none"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className={"space-y-1 rounded-md border bg-card p-2 text-sm transition-opacity "+(!disabled&&!card.terminal?"cursor-grab active:cursor-grabbing ":"")+(draggingId===card.id?"opacity-50":"")} draggable={!disabled&&!card.terminal}
           onDragStart={e=>{if(disabled||card.terminal){e.preventDefault();return;}e.dataTransfer.setData("application/x-crm-board-card","move");e.dataTransfer.effectAllowed="move";onDragStart(card);}} onDragEnd={onDragEnd}>
           {fields.includes("number")&&<p className="text-xs text-muted-foreground">№ {card.number}</p>}
           <button type="button" className="block w-full break-words text-left font-medium hover:underline focus-visible:outline-ring" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button>

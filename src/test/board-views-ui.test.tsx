@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {RequestBoardWorkspace} from "@/components/boards/request-board-workspace";
 import {BoardSavedViews} from "@/components/boards/board-saved-views";
@@ -117,5 +117,43 @@ describe("operational request board selector",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Новая заявка"}));
   expect(create).toHaveBeenCalledWith({id:"b",name:"Поддержка",contexts});
   expect(screen.queryByRole("button",{name:"Конструктор досок"})).not.toBeInTheDocument();
+ });
+});
+
+describe("silent board drag and drop",()=>{
+ it("highlights only immediate targets, ignores forbidden drops and submits exactly one move without opening the editor",async()=>{
+  let stage="from";
+  const request={id:"q",number:"1",title:"Drag me",process_id:"p",process_name:"P",stage_id:"s0",stage_name:"From",revision:"9",terminal:false};
+  const source={board_id:"drag-board",request_id:"q",source_column_id:"from",revision:"9"};
+  mock.mockImplementation(async(op,data)=>{
+   if(op==="crm_board_list")return {items:[{id:"drag-board",name:"Drag board",active:true}],next_offset:null} as never;
+   if(op==="crm_board_get")return {id:"drag-board",name:"Drag board",active:true,columns:[{id:"from",name:"From"},{id:"to",name:"To"},{id:"forbidden",name:"Forbidden"}],creation_contexts:[]} as never;
+   if(op==="crm_board_display")return {card_fields:["number"]} as never;
+   if(op==="crm_board_effective_view")return {source:"standard",view:null} as never;
+   if(["crm_board_wip_warnings","crm_board_views","crm_board_shared_views"].includes(op))return {items:[],can_manage:false} as never;
+   if(op==="crm_board_cards_filtered")return {items:data?.["column_id"]===stage?[request]:[],next_before:null} as never;
+   if(op==="crm_board_move_options")return {request_id:"q",source_column_id:"from",revision:"9",choices:[{column_id:"to",column_name:"To",to_stage_id:"s1",name:"Next",require_confirmation:false,responsible_required:false,blocked_reason:null}]} as never;
+   if(op==="crm_board_move"){stage="to";return {id:"q",revision:"10",stage_id:"s1"} as never;}
+   throw Error("Unexpected "+op);
+  });
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<QueryClientProvider client={client}><RequestBoardWorkspace userId="drag-test" view="kanban" toolbar={null} allRequests={null} onOpenRequest={vi.fn()} onCreateRequest={vi.fn()}/></QueryClientProvider>);
+  const card=(await screen.findByRole("button",{name:"Drag me"})).closest("article")!;
+  const from=screen.getByRole("region",{name:"From"}),to=screen.getByRole("region",{name:"To"}),forbidden=screen.getByRole("region",{name:"Forbidden"});
+  const dataTransfer={types:["application/x-crm-board-card"],setData:vi.fn(),effectAllowed:"move",dropEffect:"none"};
+  fireEvent.dragStart(card,{dataTransfer});
+  await waitFor(()=>expect(to).toHaveAttribute("data-drop-allowed","true"));
+  expect(from).not.toHaveAttribute("data-drop-allowed");
+  expect(forbidden).not.toHaveAttribute("data-drop-allowed");
+  fireEvent.dragOver(forbidden,{dataTransfer});fireEvent.drop(forbidden,{dataTransfer});
+  expect(mock.mock.calls.filter(([op])=>op==="crm_board_move")).toHaveLength(0);
+  expect(screen.queryByRole("region",{name:"Перемещение карточки"})).not.toBeInTheDocument();
+  fireEvent.dragOver(to,{dataTransfer});expect(to).toHaveClass("ring-primary/50");
+  fireEvent.drop(to,{dataTransfer});fireEvent.dragEnd(card,{dataTransfer});
+  await waitFor(()=>expect(mock).toHaveBeenCalledWith("crm_board_move",{...source,target_column_id:"to",to_stage_id:"s1",confirmed:false}));
+  await within(to).findByRole("button",{name:"Drag me"});
+  expect(mock.mock.calls.filter(([op])=>op==="crm_board_move")).toHaveLength(1);
+  expect(screen.queryByText("Этап заявки изменён.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region",{name:"Перемещение карточки"})).not.toBeInTheDocument();
  });
 });

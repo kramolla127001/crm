@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from "vitest";
 import {requestRouteSearch,listRequests,listCreationOptions,getRequest,createRequest,createConfiguredRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
 import {gateway} from "@/lib/local-client";
-import {boardCreationOptions,boardCreationMatches,listActiveBoards,resolveActiveBoard} from "@/lib/api/canonical-boards";
+import {boardCreationOptions,boardCreationMatches,listActiveBoards,resolveActiveBoard,directBoardDrop,type BoardMoveSource,type BoardMoveOptions} from "@/lib/api/canonical-boards";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const option:CreateOption={process_id:"p",process_name:"Process",department_id:"d",department_name:"Department",team_id:"t",team_name:"Team"};
 describe("canonical request workspace",()=>{
@@ -65,5 +65,24 @@ describe("canonical request workspace",()=>{
   await createRequest(option,"Title","Text","operation-1");expect(gateway).toHaveBeenLastCalledWith("crm_request_create",{operation_id:"operation-1",process_id:"p",department_id:"d",team_id:"t",title:"Title",description:"Text"});
   await editRequestDescription("q",revision,"Ready");expect(gateway).toHaveBeenLastCalledWith("crm_request_edit_description",{request_id:"q",revision,description:"Ready"});
   await transitionRequest("q",revision,"end",true);expect(gateway).toHaveBeenLastCalledWith("crm_request_transition",{request_id:"q",revision,to_stage_id:"end",confirmed:true});
+ });
+});
+
+describe("direct board drop",()=>{
+ const source:BoardMoveSource={board_id:"b",request_id:"q",source_column_id:"from",revision:"9"};
+ const choice={column_id:"to",column_name:"Next",to_stage_id:"s",name:"Next",require_confirmation:false,responsible_required:false,blocked_reason:null};
+ const options:BoardMoveOptions={request_id:"q",source_column_id:"from",revision:"9",choices:[choice]};
+ it("uses the exact source revision and one unblocked immediate target",()=>{
+  expect(directBoardDrop(options,source,"to")).toEqual({...source,target_column_id:"to",to_stage_id:"s",confirmed:false});
+  expect(directBoardDrop(options,source,"from")).toBeNull();
+  expect(directBoardDrop(options,source,"absent")).toBeNull();
+  expect(directBoardDrop(undefined,source,"to")).toBeNull();
+  expect(directBoardDrop({...options,revision:"8"},source,"to")).toBeNull();
+  expect(directBoardDrop({...options,request_id:"other"},source,"to")).toBeNull();
+ });
+ it("does not bypass conditions, confirmation, responsibility or ambiguity",()=>{
+  for(const choices of [[{...choice,blocked_reason:"fields" as const}],[{...choice,require_confirmation:true}],[{...choice,responsible_required:true}],[choice,{...choice,to_stage_id:"s2"}]]){
+   expect(directBoardDrop({...options,choices},source,"to")).toBeNull();
+  }
  });
 });

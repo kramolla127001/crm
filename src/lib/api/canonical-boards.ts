@@ -91,6 +91,16 @@ export const getBoardMoveOptions=(input:BoardMoveSource)=>gateway<BoardMoveOptio
 export const moveBoardCard=(input:BoardMoveCommand)=>gateway<{id:string;revision:string;stage_id:string}>("crm_board_move",input);
 export const boardMoveChoices=(options:BoardMoveOptions,target:string|null)=>options.choices.filter(c=>target===null||c.column_id===target);
 
+/** Only unambiguous transitions requiring no additional input may be dropped directly. */
+export function directBoardDrop(options:BoardMoveOptions|undefined,source:BoardMoveSource,target:string):BoardMoveCommand|null{
+ if(!options||target===source.source_column_id||options.request_id!==source.request_id||options.revision!==source.revision||options.source_column_id!==source.source_column_id)return null;
+ const choices=boardMoveChoices(options,target).filter(c=>c.blocked_reason===null);
+ if(choices.length!==1)return null;
+ const choice=choices[0]!;
+ if(choice.require_confirmation!==false||choice.responsible_required===true)return null;
+ return {...source,target_column_id:target,to_stage_id:choice.to_stage_id,confirmed:false};
+}
+
 export type BoardFilters={search:string;terminal:boolean|null};
 export const defaultBoardFilters:BoardFilters={search:"",terminal:null};
 export const cardFieldKeys=["number","process_name","stage_name","terminal"] as const;
