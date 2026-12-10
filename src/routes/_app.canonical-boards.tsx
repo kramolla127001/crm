@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
@@ -14,7 +14,7 @@ import { BoardWipSettings,BoardWipStatus } from "@/components/boards/board-wip-s
 import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
-import { applyBoardColumnLayout,defaultColumnLayout,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
+import { applyBoardColumnLayout,defaultColumnLayout,listBoardViews,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export const Route = createFileRoute("/_app/canonical-boards")({ component: CanonicalBoardsPage });
 
@@ -97,6 +97,18 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [terminal,setTerminal]=useState("all");
   const [columnLayout,setColumnLayout]=useState<BoardColumnLayout>(defaultColumnLayout);
   const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
+  const initialViewApplied=useRef(false);
+  const initialViews=useQuery({queryKey:["canonical-board-initial-view",userId,boardId],queryFn:()=>listBoardViews(boardId),retry:false,staleTime:0,gcTime:0});
+  useEffect(()=>{
+    if(initialViewApplied.current||(!initialViews.isSuccess&&!initialViews.isError))return;
+    initialViewApplied.current=true;
+    const preferred=initialViews.data?.items.find(v=>v.is_default===true);
+    if(!preferred)return;
+    const next={search:preferred.search,terminal:preferred.terminal};
+    setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");
+    setPersonalFields(preferred.card_fields);setColumnLayout({column_order:preferred.column_order??[],hidden_columns:preferred.hidden_columns??[]});
+    setFilters(next);setEpoch(v=>v+1);
+  },[initialViews.isSuccess,initialViews.isError,initialViews.data]);
   const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
   const wip=useQuery({queryKey:["canonical-board-wip",userId,boardId],queryFn:()=>getBoardWipWarnings(boardId),retry:false,staleTime:0,gcTime:0});
   const [wipRefresh,setWipRefresh]=useState(0);
@@ -132,8 +144,9 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   });
   if (board.isError) return <ErrorState error={board.error} onRetry={() => board.refetch()}/>;
   if (display.isError) return <ErrorState error={display.error} onRetry={() => display.refetch()}/>;
-  if (board.isPending || board.isFetching || display.isPending || display.isFetching) return <LoadingState/>;
+  if (board.isPending || board.isFetching || display.isPending || display.isFetching || initialViews.isPending) return <LoadingState/>;
   return <section className="space-y-3">
+    {initialViews.isError&&<p className="text-sm text-muted-foreground">Не удалось загрузить личный вид по умолчанию. Используется стандартный вид доски.</p>}
     <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
     <p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>
     <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
