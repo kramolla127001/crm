@@ -248,6 +248,14 @@ Deno.serve(async (req) => {
       return error?safeRpcResponse(error):respond({data:result});
     }
     // E3.5 shared board templates; owner-only mutations.
+    if (op === "crm_board_view_default") {
+      const rev=data.revision;
+      if(!isUuid(data.board_id)||!((data.view_id===null&&rev===null)||(isUuid(data.view_id)&&typeof rev==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(rev)&&BigInt(rev)<=9223372036854775807n)))
+        return respond({error:"Некорректное представление по умолчанию."},400);
+      const {data:result,error}=await admin.rpc("local_crm_board_view_default",{p_token:token,p_board:data.board_id,p_view:data.view_id,p_revision:rev});
+      if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_board_view_save_complete") {
       const order=data.column_order,hidden=data.hidden_columns,rev=data.revision;
       const validRevision=typeof rev==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(rev)&&BigInt(rev)<=9223372036854775807n;
