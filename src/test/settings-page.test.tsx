@@ -13,7 +13,7 @@ describe("central CRM settings workspace",()=>{
  it("shows owner-only canonical settings and separate previous mechanisms",()=>{
   me.mockReturnValue({id:"synthetic",role:"superuser",active:true});
   render(<SettingsPage/>);
-  expect(screen.getByRole("link",{name:/Бизнес-процессы/})).toHaveAttribute("href","/processes");
+  expect(screen.queryByRole("link",{name:/Бизнес-процессы/})).not.toBeInTheDocument();
   expect(screen.getByRole("link",{name:/Роли и разрешения/})).toHaveAttribute("href","/roles");
   expect(screen.getByRole("link",{name:/Организационная структура/})).toHaveAttribute("href","/organization");
   expect(screen.getByRole("link",{name:/Доски и представления/})).toHaveAttribute("href","/canonical-boards");
