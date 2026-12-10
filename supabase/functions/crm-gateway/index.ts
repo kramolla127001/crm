@@ -248,6 +248,26 @@ Deno.serve(async (req) => {
       return error?safeRpcResponse(error):respond({data:result});
     }
     // E3.5 shared board templates; owner-only mutations.
+    if (op === "crm_board_effective_view" || op === "crm_board_view_assignments" || op === "crm_board_view_assignment_set") {
+      if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
+      const params:Record<string,unknown>={p_token:token,p_board:data.board_id};
+      if(op==="crm_board_view_assignment_set"){
+        const rev=data.configuration_revision;
+        const employee=data.employee_id,team=data.team_id,role=data.role_slug;
+        if(typeof rev!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(rev)||BigInt(rev)>9223372036854775807n||
+          !(data.view_id===null||isUuid(data.view_id))||
+          !(employee===null||isUuid(employee))||!(team===null||isUuid(team))||
+          !(role===null||(typeof role==="string"&&role.length>0&&role.length<=120))||
+          [employee,team,role].filter(x=>x!==null).length!==1||
+          typeof data.priority!=="number"||!Number.isInteger(data.priority)||data.priority<0||data.priority>10000)
+          return respond({error:"Некорректное назначение представления."},400);
+        Object.assign(params,{p_revision:rev,p_view:data.view_id,p_employee:employee,p_team:team,p_role:role,p_priority:data.priority});
+      }
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте назначение представления.",code:"INVALID_VIEW_ASSIGNMENT"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_board_view_default") {
       const rev=data.revision;
       if(!isUuid(data.board_id)||!((data.view_id===null&&rev===null)||(isUuid(data.view_id)&&typeof rev==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(rev)&&BigInt(rev)<=9223372036854775807n)))
