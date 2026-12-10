@@ -74,7 +74,7 @@
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
-      "blob": "214e3d3ac4cfb91b169e52a32954ecadd3ef9daf"
+      "blob": "247383fc41633d305193dbcf8e9349b7834ba128"
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
