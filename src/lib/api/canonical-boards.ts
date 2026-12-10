@@ -17,6 +17,21 @@ export function boardCreationMatches(contexts:readonly BoardCreationContext[]|un
 export type BoardPage={items:BoardRow[];next_offset:number|null;configuration_revision?:string};
 export type BoardSave={board_id:string|null;name:string;active:boolean;columns:BoardColumnConfig[];allowed_roles:string[];configuration_revision:string};
 export const listBoards=(offset=0)=>gateway<BoardPage>("crm_board_list",{limit:50,offset});
+export async function listActiveBoards(load:(offset:number)=>Promise<BoardPage>=listBoards):Promise<BoardRow[]>{
+ const boards=new Map<string,BoardRow>();
+ let offset=0;
+ for(let page=0;page<1000;page++){
+  const result=await load(offset);
+  for(const row of result.items){if(row.active)boards.set(row.id,row);else boards.delete(row.id);}
+  if(result.next_offset===null)return [...boards.values()];
+  if(!Number.isSafeInteger(result.next_offset)||result.next_offset<=offset)throw new Error("Некорректная пагинация досок.");
+  offset=result.next_offset;
+ }
+ throw new Error("Не удалось подтвердить полный список досок.");
+}
+export function resolveActiveBoard(boards:BoardRow[],preferred:string|null):string|null{
+ return boards.find(row=>row.active&&row.id===preferred)?.id??boards.find(row=>row.active)?.id??null;
+}
 export const getBoard=(board_id:string)=>gateway<BoardView|BoardConfig>("crm_board_get",{board_id});
 export const saveBoard=(input:BoardSave)=>gateway<BoardConfig>("crm_board_save",input);
 export const listBoardCards=(board_id:string,column_id:string,before:string|null=null)=>gateway<RequestPage>("crm_board_cards",{board_id,column_id,limit:50,before});
