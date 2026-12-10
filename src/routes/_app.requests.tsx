@@ -29,7 +29,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
  const client=useQueryClient();
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),enabled:view==="table",retry:false,staleTime:0});
+ const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),enabled:true,retry:false,staleTime:0});
  const navigate=useNavigate({from:"/requests"});
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -41,8 +41,6 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
   saveTaskListView(userId,next);
   void navigate({search:selected?{request:selected,view:next}:{view:next},resetScroll:false});
  }
- const [boardVisited,setBoardVisited]=useState(view==="kanban");
- useEffect(()=>{if(view==="kanban")setBoardVisited(true);},[view]);
  const [creating,setCreating]=useState(false);
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
@@ -73,7 +71,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
  async function refresh(){
   if(running.current)return;running.current=true;setBusy(true);setNotice("");setError("");
   try{
-   const results=await Promise.all([...(view==="table"?[list.refetch()]:[]),...(selected?[detail.refetch()]:[]),...(creating?[options.refetch()]:[])]);
+   const results=await Promise.all([list.refetch(),...(selected?[detail.refetch()]:[]),...(creating?[options.refetch()]:[])]);
    if(results.some(v=>v.isError)){setError("Не удалось обновить данные.");return;}
    await client.invalidateQueries({queryKey:["canonical-request-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-create-fields",userId]});
@@ -132,8 +130,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
     onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
-  {(boardVisited||view==="kanban")&&<div hidden={view!=="kanban"}><RequestBoardWorkspace userId={userId} disabled={disabled} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}}/></div>}
-  {view==="table"&&(list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  <RequestBoardWorkspace userId={userId} view={view} disabled={disabled||creating||!!selected} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
     <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
@@ -141,7 +138,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
    </table></div>}
    <div className="flex gap-2"><Button variant="outline" disabled={busy||cursors.length===1||list.isFetching} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button>
     <Button variant="outline" disabled={busy||list.data.next_before===null||list.isFetching} onClick={()=>{const next=list.data?.next_before;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div>
-  </section>)}
+  </section>}/>
  </div>;
 }
 function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[];userId:string;disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,employees:string[],r:string|null,version:string,values:Record<string,string|boolean>)=>void}){
