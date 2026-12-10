@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader,LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import { RequestBoardWorkspace } from "@/components/boards/request-board-workspace";
+import { readTaskListView,saveTaskListView,type TaskListView } from "@/lib/task-view-preference";
+import { Columns3,Table2 } from "lucide-react";
 import { RequestHandoff } from "@/components/requests/request-handoff";
 import { TransitionCompletion } from "@/components/requests/transition-completion";
 import { StageResponsibility } from "@/components/requests/stage-responsibility";
@@ -19,20 +22,27 @@ import { listRequests,listCreationOptions,getRequest,createConfiguredRequest,get
 export const Route=createFileRoute("/_app/requests")({validateSearch:requestRouteSearch,component:RequestsPage});
 function RequestsPage(){
  const me=useMe();
- const {request}=Route.useSearch();
- return <Workspace key={me.id} userId={me.id} selected={request??null}/>;
+ const {request,view}=Route.useSearch();
+ return <Workspace key={me.id} userId={me.id} selected={request??null} view={view??readTaskListView(me.id)}/>;
 }
-function Workspace({userId,selected}:{userId:string;selected:string|null}){
+function Workspace({userId,selected,view}:{userId:string;selected:string|null;view:TaskListView}){
  const client=useQueryClient();
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),retry:false,staleTime:0});
+ const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),enabled:view==="table",retry:false,staleTime:0});
  const navigate=useNavigate({from:"/requests"});
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  function setSelected(next:string|null){
-  if(mounted.current)void navigate({search:next?{request:next}:{},replace:next===null,resetScroll:next!==null});
+  if(mounted.current)void navigate({search:next?{request:next,view}:{view},replace:next===null,resetScroll:next!==null});
  }
+ function changeView(next:TaskListView){
+  if(view===next||!mounted.current)return;
+  saveTaskListView(userId,next);
+  void navigate({search:selected?{request:selected,view:next}:{view:next},resetScroll:false});
+ }
+ const [boardVisited,setBoardVisited]=useState(view==="kanban");
+ useEffect(()=>{if(view==="kanban")setBoardVisited(true);},[view]);
  const [creating,setCreating]=useState(false);
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
@@ -63,21 +73,27 @@ function Workspace({userId,selected}:{userId:string;selected:string|null}){
  async function refresh(){
   if(running.current)return;running.current=true;setBusy(true);setNotice("");setError("");
   try{
-   const results=await Promise.all([list.refetch(),...(selected?[detail.refetch()]:[]),...(creating?[options.refetch()]:[])]);
+   const results=await Promise.all([...(view==="table"?[list.refetch()]:[]),...(selected?[detail.refetch()]:[]),...(creating?[options.refetch()]:[])]);
    if(results.some(v=>v.isError)){setError("Не удалось обновить данные.");return;}
    await client.invalidateQueries({queryKey:["canonical-request-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-create-fields",userId]});
+   await client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
+   await client.invalidateQueries({queryKey:["canonical-board-wip",userId]});
    setReload(false);
   }finally{running.current=false;setBusy(false);}
  }
  const disabled=busy||reload;
  return <div className="space-y-5">
-  <PageHeader title="Универсальные заявки"/>
+  <PageHeader title="Заявки"/>
   <p className="text-sm text-muted-foreground">Заявки по опубликованным бизнес-процессам. Список и действия определяются серверными разрешениями.</p>
   {error&&<p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
   {notice&&<p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
   {reload&&<div className="space-y-2 rounded-md border p-3 text-sm"><p>Перед повторной записью обновите данные. Если создание прервалось, повторите отправку с теми же данными: ключ сохранён в этой вкладке.</p><Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить</Button></div>}
-  <div className="flex flex-wrap gap-2">
+  <div className="flex flex-wrap items-center gap-2">
+   <div role="group" aria-label="Вид заявок" className="inline-flex rounded-md border p-1">
+    <Button type="button" size="sm" variant={view==="table"?"default":"ghost"} aria-pressed={view==="table"} disabled={busy} onClick={()=>changeView("table")}><Table2 className="size-4"/>Таблица</Button>
+    <Button type="button" size="sm" variant={view==="kanban"?"default":"ghost"} aria-pressed={view==="kanban"} disabled={busy} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/>Canvas</Button>
+   </div>
    <Button disabled={disabled||creating} onClick={()=>{setCreating(true);setSelected(null);setOffset(0);setNotice("");}}>Создать заявку</Button>
    <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить список</Button>
   </div>
@@ -116,7 +132,8 @@ function Workspace({userId,selected}:{userId:string;selected:string|null}){
     onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
-  {list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  {(boardVisited||view==="kanban")&&<div hidden={view!=="kanban"}><RequestBoardWorkspace userId={userId} disabled={disabled} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}}/></div>}
+  {view==="table"&&(list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
     <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
@@ -124,7 +141,7 @@ function Workspace({userId,selected}:{userId:string;selected:string|null}){
    </table></div>}
    <div className="flex gap-2"><Button variant="outline" disabled={busy||cursors.length===1||list.isFetching} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button>
     <Button variant="outline" disabled={busy||list.data.next_before===null||list.isFetching} onClick={()=>{const next=list.data?.next_before;if(next)setCursors(c=>[...c,next]);}}>Далее</Button></div>
-  </section>}
+  </section>)}
  </div>;
 }
 function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[];userId:string;disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,employees:string[],r:string|null,version:string,values:Record<string,string|boolean>)=>void}){
