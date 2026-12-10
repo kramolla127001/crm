@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import { PrimaryBoardDesigner } from "@/components/boards/primary-board-designer";
 import { BoardEditor } from "@/components/boards/canonical-board-editor";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { RequestRow } from "@/lib/api/requests";
@@ -23,6 +24,7 @@ function CanonicalBoardsPage() {
 }
 
 function Workspace({ userId }: { userId: string }) {
+  const [designing,setDesigning]=useState(false);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -38,14 +40,15 @@ function Workspace({ userId }: { userId: string }) {
     setOffset(next);
   }
 
-  if (editing) return <div className="space-y-5"><PageHeader title="Универсальные доски"/><BoardEditor key={editing.id ?? "new"} userId={userId} boardId={editing.id} revision={editing.revision}
+  if(designing)return <PrimaryBoardDesigner onClose={()=>{setDesigning(false);setRefresh(v=>v+1);}} onPublished={id=>{setDesigning(false);setSelected(id);setOffset(0);setRefresh(v=>v+1);}}/>;
+  if (editing) return <div className="space-y-5"><PageHeader title="Доски"/><BoardEditor key={editing.id ?? "new"} userId={userId} boardId={editing.id} revision={editing.revision}
     onClose={()=>{setEditing(null);setRefresh(v=>v+1);}}
     onSaved={board=>{setEditing(null);setSelected(board.id);setOffset(0);setRefresh(v=>v+1);}}/></div>;
 
   return <div className="space-y-5">
-    <PageHeader title="Универсальные доски"/>
+    <PageHeader title="Доски"/>
     <p className="text-sm text-muted-foreground">
-      Доски объединяют этапы опубликованных процессов. Карточки показывают те же заявки, что и универсальный список.
+      Основная доска определяет колонки и переходы заявок. Дополнительные представления показывают те же заявки.
       Доступ к доске не даёт дополнительных прав на заявки.
     </p>
     <div className="flex flex-wrap gap-2">
@@ -65,8 +68,9 @@ function Workspace({ userId }: { userId: string }) {
           </select>
         </label>
         {list.data.configuration_revision !== undefined && <div className="flex flex-wrap gap-2">
-          <Button onClick={()=>setEditing({id:null,revision:list.data.configuration_revision!})}>Создать доску</Button>
-          {selected && list.data.items.some(b=>b.id===selected) && <Button variant="outline" onClick={()=>setEditing({id:selected,revision:list.data.configuration_revision!})}>Настройки доски</Button>}
+          <Button onClick={()=>setDesigning(true)}>Конструктор досок</Button>
+          <Button variant="outline" onClick={()=>setEditing({id:null,revision:list.data.configuration_revision!})}>Дополнительная доска</Button>
+          {selected && list.data.items.some(b=>b.id===selected) && <Button variant="outline" onClick={()=>setEditing({id:selected,revision:list.data.configuration_revision!})}>Настройки представления</Button>}
         </div>}
         {!list.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных досок.</p>}
         <div className="flex gap-2">
