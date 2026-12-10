@@ -2,13 +2,18 @@ import {useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {ErrorState,LoadingState} from "@/components/common";
-import {archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,saveBoardView,saveSharedBoardView,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
+import {applyBoardColumnLayout,defaultColumnLayout,saveBoardViewLayout,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,saveBoardView,saveSharedBoardView,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
 const labels:Record<CardField,string>={number:"Номер заявки",process_name:"Процесс",stage_name:"Этап",terminal:"Признак завершения"};
-export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,onApply,shared=false}:{userId:string;boardId:string;filters:BoardFilters;personalFields:CardField[]|null;disabled:boolean;shared?:boolean;onApply:(filters:BoardFilters,fields:CardField[]|null)=>void}){
+export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,onApply,columns=[],layout=defaultColumnLayout,shared=false}:{userId:string;boardId:string;filters:BoardFilters;personalFields:CardField[]|null;disabled:boolean;shared?:boolean;columns?:BoardColumn[];layout?:BoardColumnLayout;onApply:(filters:BoardFilters,fields:CardField[]|null,layout?:BoardColumnLayout)=>void}){
  const views=useQuery({queryKey:[shared?"canonical-board-shared-views":"canonical-board-views",userId,boardId],queryFn:async()=>shared?listSharedBoardViews(boardId):{...await listBoardViews(boardId),can_manage:true},retry:false,staleTime:0,gcTime:0});
  const [selected,setSelected]=useState<SavedBoardView|null>(null);
  const [name,setName]=useState("");
  const [fields,setFields]=useState<CardField[]|null>(personalFields);
+ const [draftLayout,setDraftLayout]=useState<BoardColumnLayout>(layout);
+ const ordered=applyBoardColumnLayout(columns,{column_order:draftLayout.column_order,hidden_columns:[]});
+ const cleanLayout=():BoardColumnLayout=>({column_order:ordered.map(c=>c.id),hidden_columns:draftLayout.hidden_columns.filter(id=>columns.some(c=>c.id===id))});
+ const allHidden=columns.length>0&&columns.every(c=>draftLayout.hidden_columns.includes(c.id));
+ function moveColumn(id:string,delta:number){const ids=ordered.map(c=>c.id);const from=ids.indexOf(id),to=from+delta;if(from<0||to<0||to>=ids.length)return;[ids[from],ids[to]]=[ids[to],ids[from]];setDraftLayout(old=>({...old,column_order:ids}));}
  const [busy,setBusy]=useState(false);
  const [uncertain,setUncertain]=useState(false);
  const [message,setMessage]=useState("");
@@ -16,18 +21,18 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
  const locked=disabled||busy||uncertain||views.isFetching||views.isError||views.isPending;
  const canManage=views.data?.can_manage===true;
  const stale=selected!==null&&!views.data?.items.some(v=>v.id===selected.id&&v.revision===selected.revision);
- function choose(view:SavedBoardView|null){setSelected(view);setName(view?.name??"");setFields(view?view.card_fields:personalFields);}
+ function choose(view:SavedBoardView|null){setSelected(view);setName(view?.name??"");setFields(view?view.card_fields:personalFields);setDraftLayout(view?{column_order:view.column_order??[],hidden_columns:view.hidden_columns??[]}:layout);}
  async function reload(){
   const result=await views.refetch();
   if(result.isSuccess){choose(null);setUncertain(false);setMessage("");}
  }
  async function mutate(archive=false){
-  if(!canManage||running.current||locked||stale||(!archive&&!name.trim())||(archive&&!selected))return;
+  if(!canManage||running.current||locked||stale||(!archive&&(!name.trim()||allHidden))||(archive&&!selected))return;
   if(archive&&!window.confirm(shared?"Архивировать общее представление? Оно исчезнет у всех пользователей доски.":"Архивировать личное представление? Заявки не изменятся."))return;
   running.current=true;setBusy(true);setMessage("");
   try{
    if(archive&&selected){await (shared?archiveSharedBoardView:archiveBoardView)(boardId,selected.id,selected.revision);choose(null);}
-   else{const saved=await (shared?saveSharedBoardView:saveBoardView)(boardId,{view_id:selected?.id??null,revision:selected?.revision??null,name,search:filters.search,terminal:filters.terminal,card_fields:fields});choose(saved);}
+   else{const saved=await (shared?saveSharedBoardView:saveBoardView)(boardId,{view_id:selected?.id??null,revision:selected?.revision??null,name,search:filters.search,terminal:filters.terminal,card_fields:fields});if(columns.length){const next=await saveBoardViewLayout(boardId,saved.id,saved.revision,shared,cleanLayout());choose({...saved,...next});}else choose(saved);}
    const result=await views.refetch();
    if(result.isError)throw result.error;
    setMessage(archive?"Представление архивировано.":"Представление сохранено.");
@@ -41,8 +46,8 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
   <label className="block text-sm">Сохранённое представление<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected?.id??""} disabled={locked} onChange={e=>choose(views.data?.items.find(v=>v.id===e.target.value)??null)}><option value="">{canManage?"Новое представление":"Выберите представление"}</option>{views.data?.items.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
   {stale&&<p role="alert" className="text-sm text-destructive">Представление изменилось. Обновите список.</p>}
   <div className="my-2 flex flex-wrap gap-2">
-   <Button variant="outline" disabled={locked||stale||!selected} onClick={()=>{if(selected)onApply({search:selected.search,terminal:selected.terminal},selected.card_fields);}}>Открыть представление</Button>
-   <Button variant="outline" disabled={locked} onClick={()=>onApply(defaultBoardFilters,null)}>Общий вид доски</Button>
+   <Button variant="outline" disabled={locked||stale||!selected} onClick={()=>{if(selected)onApply({search:selected.search,terminal:selected.terminal},selected.card_fields,{column_order:selected.column_order??[],hidden_columns:selected.hidden_columns??[]});}}>Открыть представление</Button>
+   <Button variant="outline" disabled={locked} onClick={()=>onApply(defaultBoardFilters,null,defaultColumnLayout)}>Общий вид доски</Button>
   </div>
   {canManage&&<><label className="block text-sm">Название представления<input className="mt-1 block w-full rounded-md border bg-background p-2" value={name} maxLength={120} disabled={locked} onChange={e=>setName(e.target.value)}/></label>
   <p className="my-2 text-sm">Текущий применённый фильтр: {filters.search||"без поиска"} · {filters.terminal===null?"все заявки":filters.terminal?"завершены":"в работе"}</p>
@@ -50,10 +55,11 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fields===null} onChange={e=>setFields(e.target.checked?null:[...cardFieldKeys])}/>Использовать общие поля доски</label>
    {fields!==null&&<div className="flex flex-wrap gap-3">{cardFieldKeys.map(key=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fields.includes(key)} onChange={e=>setFields(old=>cardFieldKeys.filter(k=>k===key?e.target.checked:old?.includes(k)))}/>{labels[key]}</label>)}</div>}
   </fieldset>
+  {columns.length>0&&<fieldset disabled={locked} className="my-3 space-y-2"><legend className="text-sm font-medium">Порядок и видимость колонок</legend>{ordered.map((column,index)=><div key={column.id} className="flex items-center gap-2"><label className="flex flex-1 items-center gap-2 text-sm"><input type="checkbox" checked={!draftLayout.hidden_columns.includes(column.id)} onChange={e=>{const visible=e.target.checked;setDraftLayout(old=>({...old,hidden_columns:visible?old.hidden_columns.filter(id=>id!==column.id):[...old.hidden_columns,column.id]}));}}/>{column.name}</label><Button type="button" size="sm" variant="outline" aria-label={"Поднять "+column.name} disabled={locked||index===0} onClick={()=>moveColumn(column.id,-1)}>↑</Button><Button type="button" size="sm" variant="outline" aria-label={"Опустить "+column.name} disabled={locked||index===ordered.length-1} onClick={()=>moveColumn(column.id,1)}>↓</Button></div>)}{allHidden&&<p role="alert" className="text-sm text-destructive">Оставьте хотя бы одну видимую колонку.</p>}<Button type="button" size="sm" variant="outline" onClick={()=>setDraftLayout(defaultColumnLayout)}>Стандартный порядок</Button></fieldset>}
   </>}
   {message&&<p role="status" className="my-2 text-sm">{message}</p>}
   <div className="mt-3 flex flex-wrap gap-2">
-   {canManage&&<><Button disabled={locked||stale||!name.trim()} onClick={()=>void mutate()}>{selected?"Обновить представление":"Сохранить представление"}</Button>
+   {canManage&&<><Button disabled={locked||stale||!name.trim()||allHidden} onClick={()=>void mutate()}>{selected?"Обновить представление":"Сохранить представление"}</Button>
    <Button variant="outline" disabled={locked||stale||!selected} onClick={()=>void mutate(true)}>Архивировать представление</Button></>}
    <Button variant="outline" disabled={busy||disabled} onClick={()=>void reload()}>Обновить список представлений</Button>
   </div>
