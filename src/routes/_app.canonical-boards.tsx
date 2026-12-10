@@ -156,7 +156,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
     <p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>
     <p className="text-sm text-muted-foreground" role="status">Источник представления: {viewSource}</p>
-    <label className="block text-sm">Группировка на текущей странице колонки<select className="ml-2 rounded border bg-background p-2" value={grouping} disabled={!!moving} onChange={e=>setGrouping(e.target.value==="priority"?"priority":e.target.value==="process"?"process":"none")}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option></select></label>
+    <label className="block text-sm">Группировка на текущей странице колонки<select className="ml-2 rounded border bg-background p-2" value={grouping} disabled={!!moving} onChange={e=>setGrouping(normalizeBoardGrouping(e.target.value))}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option><option value="responsible">По ответственным</option></select></label>
     <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
       <label className="block text-sm">Поиск по названию или номеру<input aria-label="Поиск заявок на доске" className="mt-1 block rounded-md border bg-background p-2" maxLength={120} value={search} disabled={!!moving} onChange={e=>setSearch(e.target.value)}/></label>
       <label className="block text-sm">Состояние<select aria-label="Состояние заявок" className="mt-1 block rounded-md border bg-background p-2" value={terminal} disabled={!!moving} onChange={e=>setTerminal(e.target.value)}><option value="all">Все</option><option value="active">В работе</option><option value="done">Завершены</option></select></label>
@@ -229,11 +229,11 @@ function groupBoardCards(cards:RequestRow[],grouping:BoardGrouping){
  const labels:Record<string,string>={urgent:"Срочный",critical:"Критический",high:"Высокий",normal:"Обычный",low:"Низкий",unknown:"Не указан"};
  const rank=["critical","urgent","high","normal","low","unknown"];
  for(const card of cards){
-  const id=grouping==="process"?card.process_id:card.priority??"unknown";
-  const name=grouping==="process"?card.process_name:labels[id]??id;
+  const id=grouping==="process"?card.process_id:grouping==="responsible"?card.responsible_group?.id??"unknown":card.priority??"unknown";
+  const name=grouping==="process"?card.process_name:grouping==="responsible"?card.responsible_group?.name??"Нет данных об ответственном":labels[id]??id;
   let group=groups.get(id);
   if(!group){group={id,name,cards:[]};groups.set(id,group);}
   group.cards.push(card);
  }
- return [...groups.values()].sort((a,b)=>grouping==="process"?a.name.localeCompare(b.name,"ru"):(rank.includes(a.id)?rank.indexOf(a.id):rank.length)-(rank.includes(b.id)?rank.indexOf(b.id):rank.length)||a.id.localeCompare(b.id));
+ return [...groups.values()].sort((a,b)=>grouping==="responsible"?((["unassigned","multiple","unknown"].includes(a.id)?1:0)-(["unassigned","multiple","unknown"].includes(b.id)?1:0)||a.name.localeCompare(b.name,"ru")||a.id.localeCompare(b.id)):grouping==="process"?a.name.localeCompare(b.name,"ru"):(rank.includes(a.id)?rank.indexOf(a.id):rank.length)-(rank.includes(b.id)?rank.indexOf(b.id):rank.length)||a.id.localeCompare(b.id));
 }
