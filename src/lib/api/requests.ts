@@ -1,5 +1,5 @@
 import { gateway } from "../local-client";
-export type RequestRow={id:string;number:string;title:string;process_id:string;process_name:string;stage_id:string;stage_name:string;revision:string;terminal:boolean;priority?:string};
+export type RequestRow={id:string;number:string;title:string;process_id:string;process_name:string;stage_id:string;stage_name:string;revision:string;terminal:boolean;priority?:string;responsible_group?:{id:string;name:string}};
 export type RequestPage={items:RequestRow[];next_before:string|null};
 export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null};
 export type CreatePage={items:CreateOption[];next_offset:number|null};
