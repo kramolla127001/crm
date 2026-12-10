@@ -2,7 +2,7 @@ import {useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {ErrorState,LoadingState} from "@/components/common";
-import {applyBoardColumnLayout,defaultColumnLayout,saveBoardViewComplete,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
+import {applyBoardColumnLayout,defaultColumnLayout,setPersonalBoardDefault,saveBoardViewComplete,type BoardColumn,type BoardColumnLayout,archiveBoardView,archiveSharedBoardView,cardFieldKeys,defaultBoardFilters,listBoardViews,listSharedBoardViews,type BoardFilters,type CardField,type SavedBoardView} from "@/lib/api/canonical-boards";
 const labels:Record<CardField,string>={number:"Номер заявки",process_name:"Процесс",stage_name:"Этап",terminal:"Признак завершения"};
 export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,onApply,columns=[],layout=defaultColumnLayout,shared=false}:{userId:string;boardId:string;filters:BoardFilters;personalFields:CardField[]|null;disabled:boolean;shared?:boolean;columns?:BoardColumn[];layout?:BoardColumnLayout;onApply:(filters:BoardFilters,fields:CardField[]|null,layout?:BoardColumnLayout)=>void}){
  const views=useQuery({queryKey:[shared?"canonical-board-shared-views":"canonical-board-views",userId,boardId],queryFn:async()=>shared?listSharedBoardViews(boardId):{...await listBoardViews(boardId),can_manage:true},retry:false,staleTime:0,gcTime:0});
@@ -26,6 +26,19 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
   const result=await views.refetch();
   if(result.isSuccess){choose(null);setUncertain(false);setMessage("");}
  }
+ async function changeDefault(clear:boolean){
+  if(shared||running.current||locked||stale||(!clear&&!selected))return;
+  running.current=true;setBusy(true);setMessage("");
+  try{
+   await setPersonalBoardDefault(boardId,clear?null:selected!.id,clear?null:selected!.revision);
+   const result=await views.refetch();
+   if(result.isError)throw result.error;
+   const current=result.data?.items.find(v=>v.id===selected?.id)??null;
+   choose(current);
+   setMessage(clear?"Представление по умолчанию сброшено.":"Личное представление назначено по умолчанию.");
+  }catch(e){setUncertain(true);setMessage(e instanceof Error?e.message:"Не удалось изменить представление по умолчанию.");}
+  finally{running.current=false;setBusy(false);}
+ }
  async function mutate(archive=false){
   if(!canManage||running.current||locked||stale||(!archive&&(!name.trim()||allHidden))||(archive&&!selected))return;
   if(archive&&!window.confirm(shared?"Архивировать общее представление? Оно исчезнет у всех пользователей доски.":"Архивировать личное представление? Заявки не изменятся."))return;
@@ -43,12 +56,13 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
   <summary className="cursor-pointer font-medium">{shared?"Общие представления":"Мои представления"}</summary>
   <p className="my-2 text-sm text-muted-foreground">{shared?"До 20 общих шаблонов доски. Создаёт системный владелец, применяют сотрудники с доступом. Не сохраняйте конфиденциальный текст в общих фильтрах.":"До 20 личных представлений на доску. Сохраняются применённые фильтры и выбранное ниже оформление. Представления не расширяют права доступа."}</p>
   {views.isError?<ErrorState error={views.error} onRetry={()=>void reload()}/>:views.isPending?<LoadingState/>:null}
-  <label className="block text-sm">Сохранённое представление<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected?.id??""} disabled={locked} onChange={e=>choose(views.data?.items.find(v=>v.id===e.target.value)??null)}><option value="">{canManage?"Новое представление":"Выберите представление"}</option>{views.data?.items.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+  <label className="block text-sm">Сохранённое представление<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected?.id??""} disabled={locked} onChange={e=>choose(views.data?.items.find(v=>v.id===e.target.value)??null)}><option value="">{canManage?"Новое представление":"Выберите представление"}</option>{views.data?.items.map(v=><option key={v.id} value={v.id}>{v.name}{v.is_default?" (по умолчанию)":""}</option>)}</select></label>
   {stale&&<p role="alert" className="text-sm text-destructive">Представление изменилось. Обновите список.</p>}
   <div className="my-2 flex flex-wrap gap-2">
    <Button variant="outline" disabled={locked||stale||!selected} onClick={()=>{if(selected)onApply({search:selected.search,terminal:selected.terminal},selected.card_fields,{column_order:selected.column_order??[],hidden_columns:selected.hidden_columns??[]});}}>Открыть представление</Button>
    <Button variant="outline" disabled={locked} onClick={()=>onApply(defaultBoardFilters,null,defaultColumnLayout)}>Общий вид доски</Button>
   </div>
+  {!shared&&<div className="my-2 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={locked||stale||!selected||selected.is_default===true} onClick={()=>void changeDefault(false)}>Назначить по умолчанию</Button><Button type="button" variant="outline" disabled={locked||!views.data?.items.some(v=>v.is_default)} onClick={()=>void changeDefault(true)}>Сбросить вид по умолчанию</Button></div>}
   {canManage&&<><label className="block text-sm">Название представления<input className="mt-1 block w-full rounded-md border bg-background p-2" value={name} maxLength={120} disabled={locked} onChange={e=>setName(e.target.value)}/></label>
   <p className="my-2 text-sm">Текущий применённый фильтр: {filters.search||"без поиска"} · {filters.terminal===null?"все заявки":filters.terminal?"завершены":"в работе"}</p>
   <fieldset disabled={locked} className="space-y-2">
