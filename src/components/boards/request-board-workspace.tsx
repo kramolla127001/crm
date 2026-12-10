@@ -32,22 +32,22 @@ export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view
   if(list.isError)return <div className="space-y-3">{header()}<ErrorState error={list.error} onRetry={()=>list.refetch()}/></div>;
   if(list.isPending)return <div className="space-y-3">{header()}<LoadingState/></div>;
   const boards=list.data;
-  const controls=<div className="ml-auto flex flex-wrap items-center gap-2">
-    {boards.length>1&&<select aria-label="Доступные доски" className="h-9 max-w-full rounded-md border bg-background px-3 text-sm" value={selected??""} disabled={disabled||list.isFetching} onChange={e=>{const id=e.target.value;if(boards.some(b=>b.id===id)){setPreferred(id);setAll(false);}}}>
+  const controls=(locked=false)=><div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+    <Button size="icon" type="button" variant="outline" title="Обновить доски и карточки" aria-label="Обновить доски и карточки" className="h-9 w-9" disabled={disabled||locked||list.isFetching} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button>
+    {!!selected&&<Button size="sm" type="button" variant={all?"default":"outline"} aria-pressed={all} disabled={disabled||locked||list.isFetching} onClick={()=>setAll(v=>!v)}>{all?"К доске":"Все заявки"}</Button>}
+    {boards.length>1&&<select aria-label="Доступные доски" className="h-9 w-full max-w-60 sm:w-auto rounded-md border bg-background px-3 text-sm" value={selected??""} disabled={disabled||locked||list.isFetching} onChange={e=>{const id=e.target.value;if(boards.some(b=>b.id===id)){setPreferred(id);setAll(false);}}}>
       {boards.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
     </select>}
-    <Button size="icon" type="button" variant="outline" title="Обновить доски и карточки" aria-label="Обновить доски и карточки" className="h-9 w-9" disabled={disabled||list.isFetching} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button>
-    {!!selected&&<Button size="sm" type="button" variant={all?"default":"outline"} aria-pressed={all} disabled={disabled||list.isFetching} onClick={()=>setAll(v=>!v)}>{all?"К доске":"Все заявки"}</Button>}
   </div>;
   return <div className="space-y-3">
-    {(all||!selected)&&<div className="space-y-3">{header()}<div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">{selected?"Общий список заявок":"Нет доступных активных досок"}</span>{controls}</div>{allRequests}</div>}
-    {selected&&<div hidden={all}><Board key={selected} userId={userId} boardId={selected} view={view} header={header} selector={all?null:controls} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled||all||list.isFetching}/></div>}
+    {(all||!selected)&&<div className="space-y-3">{header()}<div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">{selected?"Общий список заявок":"Нет доступных активных досок"}</span>{controls()}</div>{allRequests}</div>}
+    {selected&&<div hidden={all}><Board key={selected} userId={userId} boardId={selected} view={view} header={header} selector={locked=>all?null:controls(locked)} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled||all||list.isFetching}/></div>}
   </div>;
 }
 
 type MoveSelection={card:RequestRow;source:string;target:string|null};
 
-function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,selector,header }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;disabled:boolean;view:TaskListView;selector:React.ReactNode;header:(action?:React.ReactNode)=>React.ReactNode }) {
+function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,selector,header }: { userId: string; boardId: string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;disabled:boolean;view:TaskListView;selector:(locked?:boolean)=>React.ReactNode;header:(action?:React.ReactNode)=>React.ReactNode }) {
   const client=useQueryClient();
   const [moving,setMoving]=useState<MoveSelection|null>(null);
   const [epoch,setEpoch]=useState(0);
@@ -99,9 +99,9 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
     queryFn: () => getBoard(boardId),
     retry: false, staleTime: 0, gcTime: 0,
   });
-  if (board.isError) return <div className="space-y-3">{header()}{selector}<ErrorState error={board.error} onRetry={() => board.refetch()}/></div>;
-  if (display.isError) return <div className="space-y-3">{header()}{selector}<ErrorState error={display.error} onRetry={() => display.refetch()}/></div>;
-  if (board.isPending || display.isPending || initialViews.isPending) return <div className="space-y-3">{header()}{selector}<LoadingState/></div>;
+  if (board.isError) return <div className="space-y-3">{header()}{selector(true)}<ErrorState error={board.error} onRetry={() => board.refetch()}/></div>;
+  if (display.isError) return <div className="space-y-3">{header()}{selector(true)}<ErrorState error={display.error} onRetry={() => display.refetch()}/></div>;
+  if (board.isPending || display.isPending || initialViews.isPending) return <div className="space-y-3">{header()}{selector(true)}<LoadingState/></div>;
   const locked=disabled||!!moving||board.isFetching||display.isFetching;
   const canCreate=board.data.active&&!!board.data.creation_contexts?.length;
   return <section className="space-y-3">
@@ -114,7 +114,7 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
       <select aria-label="Группировка на текущей странице колонки" className="h-9 rounded-md border bg-background px-2 text-sm" value={grouping} disabled={locked} onChange={e=>setGrouping(normalizeBoardGrouping(e.target.value))}><option value="none">Без группировки</option><option value="process">По процессу</option><option value="priority">По приоритету</option><option value="responsible">По ответственным</option></select>
       <Button size="sm" type="submit" disabled={locked}>Применить</Button>
       <Button size="sm" type="button" variant="ghost" disabled={locked} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
-      {selector}
+      {selector(locked)}
     </form>
     <details className="rounded-md border bg-card/30 px-3 py-2"><summary className="cursor-pointer text-sm font-medium"><SlidersHorizontal className="mr-2 inline size-4"/>Представления</summary><div className="mt-2 grid gap-2 lg:grid-cols-2">
     <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} grouping={grouping} disabled={locked}
@@ -127,7 +127,7 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
     {moving&&<BoardCardMove key={moving.card.id+":"+moving.card.revision+":"+(moving.target??"all")} userId={userId}
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} wipEnabled={!!wip.data&&!wip.isError} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
-    <div className={view==="kanban"?"flex min-h-40 items-start gap-2 overflow-x-auto pb-3":"space-y-2"}>
+    <div className={view==="kanban"?"flex min-h-40 w-full min-w-0 items-start gap-2 overflow-x-auto pb-3":"space-y-2"}>
       {applyBoardColumnLayout(board.data.columns,columnLayout).map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} view={view} grouping={grouping} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
         disabled={locked||!board.data.active}
         onOpenRequest={onOpenRequest}
@@ -148,29 +148,29 @@ function Column({ userId, boardId, column, view, grouping, warning,filters,field
     queryFn: () => listFilteredBoardCards(boardId, column.id, before,filters),
     retry: false, staleTime: 0, gcTime: 0,
   });
-  return <section aria-label={column.name} className={view==="kanban"?"w-64 shrink-0 space-y-2 rounded-lg border bg-muted/30 p-2":"min-w-0 space-y-3 rounded-lg border bg-card p-3"}
+  return <section aria-label={column.name} className={view==="kanban"?"w-[min(17rem,85vw)] shrink-0 space-y-2 rounded-lg border bg-muted/30 p-2":"min-w-0 space-y-2 rounded-lg border bg-card p-2"}
     onDragOver={e=>{if(view==="kanban"&&!disabled&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
     onDrop={e=>{if(view==="kanban"&&!disabled&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();onDrop();}}}>
-    <h3 className="font-semibold break-words">{column.name}</h3>
+    <div className="flex items-center justify-between gap-2"><h3 className="break-words text-sm font-semibold">{column.name}</h3>{page.data&&!page.isFetching&&<span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground" title="Количество заявок на текущей странице">{page.data.items.length}{page.data.next_before!==null?"+":""}</span>}</div>
     <BoardWipStatus warning={warning}/>
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>
         {!page.data.items.length && <div className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground"><Inbox className="size-4"/>Нет заявок</div>}
-        {view==="table"?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b">{fields.includes("number")&&<th className="p-2">Номер</th>}<th className="p-2">Название</th>{fields.includes("process_name")&&<th className="p-2">Процесс</th>}{fields.includes("stage_name")&&<th className="p-2">Этап</th>}{fields.includes("terminal")&&<th className="p-2">Состояние</th>}{grouping!=="none"&&<th className="p-2">Группа</th>}<th className="p-2">Действия</th></tr></thead><tbody>{groupBoardCards(page.data.items,grouping).flatMap(group=>group.cards.map(card=><tr key={card.id} className="border-b last:border-0">{fields.includes("number")&&<td className="p-2">{card.number}</td>}<td className="p-2"><button type="button" className="text-left font-medium hover:underline" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button></td>{fields.includes("process_name")&&<td className="p-2">{card.process_name}</td>}{fields.includes("stage_name")&&<td className="p-2">{card.stage_name}</td>}{fields.includes("terminal")&&<td className="p-2">{card.terminal?"Завершена":"В работе"}</td>}{grouping!=="none"&&<td className="p-2">{group.name}</td>}<td className="p-2">{!card.terminal&&<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}</td></tr>))}</tbody></table></div>:groupBoardCards(page.data.items,grouping).map(group=><div key={group.id} className="space-y-2">{grouping!=="none"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-2 text-sm" draggable={!disabled&&!card.terminal}
+        {page.data.items.length>0&&(view==="table"?<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b bg-muted/40 text-xs text-muted-foreground">{fields.includes("number")&&<th className="p-2">Номер</th>}<th className="p-2">Название</th>{fields.includes("process_name")&&<th className="p-2">Процесс</th>}{fields.includes("stage_name")&&<th className="p-2">Этап</th>}{fields.includes("terminal")&&<th className="p-2">Состояние</th>}{grouping!=="none"&&<th className="p-2">Группа</th>}<th className="p-2">Действия</th></tr></thead><tbody>{groupBoardCards(page.data.items,grouping).flatMap(group=>group.cards.map(card=><tr key={card.id} className="border-b last:border-0 hover:bg-muted/30">{fields.includes("number")&&<td className="p-2">{card.number}</td>}<td className="p-2"><button type="button" className="text-left font-medium hover:underline" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button></td>{fields.includes("process_name")&&<td className="p-2">{card.process_name}</td>}{fields.includes("stage_name")&&<td className="p-2">{card.stage_name}</td>}{fields.includes("terminal")&&<td className="p-2">{card.terminal?"Завершена":"В работе"}</td>}{grouping!=="none"&&<td className="p-2">{group.name}</td>}<td className="p-2">{!card.terminal&&<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}</td></tr>))}</tbody></table></div>:groupBoardCards(page.data.items,grouping).map(group=><div key={group.id} className="space-y-2">{grouping!=="none"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-2 text-sm" draggable={!disabled&&!card.terminal}
           onDragStart={e=>{if(disabled||card.terminal){e.preventDefault();return;}e.dataTransfer.setData("application/x-crm-board-card","move");e.dataTransfer.effectAllowed="move";onDragStart(card);}} onDragEnd={onDragEnd}>
           {fields.includes("number")&&<p className="text-xs text-muted-foreground">№ {card.number}</p>}
           <button type="button" className="block w-full break-words text-left font-medium hover:underline focus-visible:outline-ring" disabled={disabled} onClick={()=>onOpenRequest(card.id)}>{card.title}</button>
           {fields.includes("process_name")&&<p className="break-words text-muted-foreground">{card.process_name}</p>}
           {fields.includes("stage_name")&&<p className="break-words text-muted-foreground">{card.stage_name}</p>}
           {card.terminal ? (fields.includes("terminal")&&<p className="text-xs text-muted-foreground">Завершающий этап</p>):<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}
-        </article>)}</div>)}
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" disabled={cursors.length === 1} onClick={() => setCursors(v => v.slice(0, -1))}>Назад</Button>
-          <Button size="sm" variant="outline" disabled={page.data.next_before === null} onClick={() => {
+        </article>)}</div>))}
+        {(cursors.length>1||page.data.next_before!==null)&&<div className="flex gap-2">
+          <Button size="sm" variant="outline" disabled={disabled||cursors.length === 1} onClick={() => setCursors(v => v.slice(0, -1))}>Назад</Button>
+          <Button size="sm" variant="outline" disabled={disabled||page.data.next_before === null} onClick={() => {
             const next = page.data.next_before;
             if (next !== null) setCursors(v => [...v, next]);
           }}>Далее</Button>
-        </div>
+        </div>}
       </>}
   </section>;
 }

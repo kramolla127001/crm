@@ -2,6 +2,7 @@
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import {RequestBoardWorkspace} from "@/components/boards/request-board-workspace";
 import {BoardSavedViews} from "@/components/boards/board-saved-views";
 import {gateway} from "@/lib/local-client";
 import type {SavedBoardView} from "@/lib/api/canonical-boards";
@@ -56,5 +57,63 @@ describe("personal saved views UI",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Обновить список представлений"}));
   await waitFor(()=>expect(screen.getByLabelText("Название представления")).toBeEnabled());
   expect(screen.getByLabelText("Название представления")).toHaveValue("");
+ });
+});
+
+
+describe("operational request board selector",()=>{
+ const a={id:"a",name:"Клиенты",active:true},b={id:"b",name:"Поддержка",active:true},inactive={id:"x",name:"Архив",active:false};
+ const contexts=[{process_id:"p",version_id:"v"}];
+ const key="crm.request-board:selector-test";
+ function mount(boards:Array<typeof a>){
+  window.localStorage.removeItem(key);
+  mock.mockImplementation(async(op,data)=>{
+   if(op==="crm_board_list")return {items:boards,next_offset:null} as never;
+   if(op==="crm_board_get"){const board=boards.find(row=>row.id===data.board_id);if(!board)throw Error("Unknown board");return {...board,columns:[{id:"col",name:"Новые"}],creation_contexts:contexts} as never;}
+   if(op==="crm_board_display")return {card_fields:["number"]} as never;
+   if(op==="crm_board_effective_view")return {source:"standard",view:null} as never;
+   if(op==="crm_board_wip_warnings"||op==="crm_board_views"||op==="crm_board_shared_views")return {items:[],can_manage:false} as never;
+   if(op==="crm_board_cards_filtered")return {items:[],next_before:null} as never;
+   throw Error("Unexpected "+op);
+  });
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const create=vi.fn(),open=vi.fn();
+  const element=(view:"table"|"kanban")=><QueryClientProvider client={client}><RequestBoardWorkspace userId="selector-test" view={view} toolbar={null} allRequests={<p>Общий список</p>} onCreateRequest={create} onOpenRequest={open}/></QueryClientProvider>;
+  const result=render(element("kanban"));
+  return {create,client,rerenderMode:(view:"table"|"kanban")=>result.rerender(element(view))};
+ }
+ afterEach(()=>window.localStorage.removeItem(key));
+ it("does not render a selector or creation button without an active board",async()=>{
+  mount([inactive]);await screen.findByText("Нет доступных активных досок");
+  expect(screen.queryByLabelText("Доступные доски")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Новая заявка"})).not.toBeInTheDocument();
+ });
+ it("automatically selects the only active board and creates in its context",async()=>{
+  const {create}=mount([a,inactive]);
+  const button=await screen.findByRole("button",{name:"Новая заявка"});
+  await waitFor(()=>expect(button).toBeEnabled());
+  expect(screen.queryByLabelText("Доступные доски")).not.toBeInTheDocument();
+  fireEvent.click(button);
+  expect(create).toHaveBeenCalledWith({id:"a",name:"Клиенты",contexts});
+  await waitFor(()=>expect(window.localStorage.getItem(key)).toBe("a"));
+ });
+ it("lists only active boards and preserves selection and applied filters in both modes",async()=>{
+  const {create,rerenderMode}=mount([a,b,inactive]);
+  const selector=await screen.findByLabelText("Доступные доски");
+  expect(selector).toHaveValue("a");
+  expect(screen.queryByRole("option",{name:"Архив"})).not.toBeInTheDocument();
+  fireEvent.change(selector,{target:{value:"b"}});
+  await screen.findByText("Поддержка",{selector:"span"});
+  const input=screen.getByLabelText("Поиск заявок на доске");
+  fireEvent.change(input,{target:{value:"invoice"}});
+  fireEvent.click(screen.getByRole("button",{name:"Применить"}));
+  await waitFor(()=>expect(mock).toHaveBeenCalledWith("crm_board_cards_filtered",{board_id:"b",column_id:"col",before:null,limit:50,search:"invoice",terminal:null}));
+  rerenderMode("table");
+  expect(screen.getByLabelText("Доступные доски")).toHaveValue("b");
+  expect(screen.getByLabelText("Поиск заявок на доске")).toHaveValue("invoice");
+  expect(window.localStorage.getItem(key)).toBe("b");
+  fireEvent.click(screen.getByRole("button",{name:"Новая заявка"}));
+  expect(create).toHaveBeenCalledWith({id:"b",name:"Поддержка",contexts});
+  expect(screen.queryByRole("button",{name:"Конструктор досок"})).not.toBeInTheDocument();
  });
 });

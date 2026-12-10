@@ -98,7 +98,7 @@
     },
     {
       "path": "src/test/board-views-ui.test.tsx",
-      "blob": "5a7bc8e270ae2b473c17274ae2bac9f995ed6270"
+      "blob": "74d90dad5a6aeb94f5cefc7d1e5de8a3ce9f5ae7"
     },
     {
       "path": "src/test/board-views.test.ts",
@@ -234,7 +234,7 @@
     },
     {
       "path": "src/components/boards/request-board-workspace.tsx",
-      "blob": "40ccef9c658ddbf03be5f300a7c2f3a60ee3817f"
+      "blob": "48a9c8c415b8edd28188e74baa0976024862a6b2"
     },
     {
       "path": ".github/workflows/verify.yml",
