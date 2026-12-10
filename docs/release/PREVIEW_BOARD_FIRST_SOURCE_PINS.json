@@ -66,7 +66,7 @@
     },
     {
       "path": "src/lib/api/requests.ts",
-      "blob": "2a002a74ed52166900ee96278d7bd26c004492f8"
+      "blob": "216b2b61b61e4cac812e06968b8626058320fd77"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
@@ -78,7 +78,7 @@
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
-      "blob": "8d3c4fa34990ef085ca89af7bfc07b71fe0c2d23"
+      "blob": "6c11e5f4dcff35a32bdf4a0f987b680513efccda"
     },
     {
       "path": "src/components/boards/primary-board-designer.tsx",
@@ -138,7 +138,7 @@
     },
     {
       "path": "vercel.json",
-      "blob": "695ba27afe8d840af6fcddf82bd53ee8e624aa4a"
+      "blob": "36cc8122042deef17bd0c719086ad19d5693726c"
     },
     {
       "path": "package.json",
@@ -214,15 +214,35 @@
     },
     {
       "path": "scripts/verify-board-first-preview.mjs",
-      "blob": "0b76d8be7b414dd7014b9ccd8484bd2983da2cc7"
+      "blob": "07a022b3fbdb96d0f86bf49c93c6f132414d6812"
     },
     {
       "path": "scripts/preview-verify-build.mjs",
-      "blob": "61d86c8bcea46b98eb6c4318e6e8972138d602cb"
+      "blob": "f5bb0879de707de08b766c12ed1ff5df824b63c7"
     },
     {
       "path": "scripts/verify-preview-vercel-config.mjs",
       "blob": "8deac4004fe1944edf92f3a2139f819bc62e2911"
+    },
+    {
+      "path": "src/routes/_app.requests.tsx",
+      "blob": "87f17c2384111947e28a44ee2a4dcd2986eb8d60"
+    },
+    {
+      "path": "src/components/layout/app-sidebar.tsx",
+      "blob": "187c55d810baa6f92c103ddeed59d3da4e0f46be"
+    },
+    {
+      "path": "src/components/boards/request-board-workspace.tsx",
+      "blob": "f2d79f31ddce8a174e76f309e0d7f4966114490b"
+    },
+    {
+      "path": ".github/workflows/verify.yml",
+      "blob": "facb4c11adefd3c9c81861fa15a776471f748968"
+    },
+    {
+      "path": "src/test/request-workspace.test.ts",
+      "blob": "3a8271bfe26c5d6e1deb8e936ee19d70fa3d6f11"
     }
   ]
 }
