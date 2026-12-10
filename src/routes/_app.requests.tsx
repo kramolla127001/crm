@@ -3,12 +3,12 @@ import { useState,useRef,useEffect } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PageHeader,LoadingState,ErrorState } from "@/components/common";
+import { LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { RequestBoardWorkspace } from "@/components/boards/request-board-workspace";
 import { getBoard,boardCreationOptions,boardCreationMatches,type BoardCreationContext } from "@/lib/api/canonical-boards";
 import { readTaskListView,saveTaskListView,type TaskListView } from "@/lib/task-view-preference";
-import { Columns3,Table2 } from "lucide-react";
+import { Columns3,Table2,RefreshCw } from "lucide-react";
 import { RequestHandoff } from "@/components/requests/request-handoff";
 import { TransitionCompletion } from "@/components/requests/transition-completion";
 import { StageResponsibility } from "@/components/requests/stage-responsibility";
@@ -80,23 +80,15 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
    await client.invalidateQueries({queryKey:["canonical-create-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-wip",userId]});
+   await client.invalidateQueries({queryKey:["canonical-active-board-list",userId]});
    setReload(false);
   }finally{running.current=false;setBusy(false);}
  }
  const disabled=busy||reload;
- return <div className="space-y-5">
-  <PageHeader title="Заявки"/>
-  <p className="text-sm text-muted-foreground">Заявки по опубликованным бизнес-процессам. Список и действия определяются серверными разрешениями.</p>
+ return <div className="space-y-3">
   {error&&<p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
   {notice&&<p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
   {reload&&<div className="space-y-2 rounded-md border p-3 text-sm"><p>Перед повторной записью обновите данные. Если создание прервалось, повторите отправку с теми же данными: ключ сохранён в этой вкладке.</p><Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить</Button></div>}
-  <div className="flex flex-wrap items-center gap-2">
-   <div role="group" aria-label="Вид заявок" className="inline-flex rounded-md border p-1">
-    <Button type="button" size="sm" variant={view==="table"?"default":"ghost"} aria-pressed={view==="table"} disabled={busy} onClick={()=>changeView("table")}><Table2 className="size-4"/>Таблица</Button>
-    <Button type="button" size="sm" variant={view==="kanban"?"default":"ghost"} aria-pressed={view==="kanban"} disabled={busy} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/>Canvas</Button>
-   </div>
-   <Button variant="outline" disabled={busy} onClick={()=>void refresh()}>Обновить список</Button>
-  </div>
   {creating&&!selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Новая заявка{creationBoard?" — "+creationBoard.name:""}</h2><Button variant="outline" disabled={busy} onClick={()=>setCreating(false)}>Закрыть</Button></div>
    <p className="text-sm text-muted-foreground">Повторная отправка с теми же данными не создаст дубль, пока операция не подтверждена. Ключ сохраняется в этой вкладке.</p>
@@ -136,7 +128,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
     onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
-  <RequestBoardWorkspace userId={userId} view={view} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  <RequestBoardWorkspace userId={userId} view={view} toolbar={<><div role="group" aria-label="Вид заявок" className="inline-flex items-center gap-1"><Button type="button" size="icon" className="h-8 w-8" variant={view==="kanban"?"default":"outline"} title="Canvas" aria-label="Canvas" aria-pressed={view==="kanban"} disabled={disabled||creating||!!selected} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/></Button><Button type="button" size="icon" className="h-8 w-8" variant={view==="table"?"default":"outline"} title="Таблица" aria-label="Таблица" aria-pressed={view==="table"} disabled={disabled||creating||!!selected} onClick={()=>changeView("table")}><Table2 className="size-4"/></Button></div><Button size="icon" className="h-8 w-8" variant="outline" title="Обновить список" aria-label="Обновить список" disabled={busy} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button></>} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
     <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
