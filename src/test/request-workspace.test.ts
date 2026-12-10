@@ -1,10 +1,23 @@
 import {describe,it,expect,vi} from "vitest";
 import {requestRouteSearch,listRequests,listCreationOptions,getRequest,createRequest,createConfiguredRequest,editRequestDescription,transitionRequest,optionKey,optionLabel,blockedReason,type CreateOption} from "@/lib/api/requests";
 import {gateway} from "@/lib/local-client";
-import {boardCreationOptions,boardCreationMatches} from "@/lib/api/canonical-boards";
+import {boardCreationOptions,boardCreationMatches,listActiveBoards,resolveActiveBoard} from "@/lib/api/canonical-boards";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const option:CreateOption={process_id:"p",process_name:"Process",department_id:"d",department_name:"Department",team_id:"t",team_name:"Team"};
 describe("canonical request workspace",()=>{
+ it("counts active accessible boards across pages and validates saved preferences",async()=>{
+  const a={id:"a",name:"A",active:true},b={id:"b",name:"B",active:true},inactive={id:"x",name:"X",active:false};
+  const load=vi.fn(async(offset:number)=>offset===0?{items:[inactive,a],next_offset:50}:{items:[a,b],next_offset:null});
+  const boards=await listActiveBoards(load);
+  expect(boards).toEqual([a,b]);
+  expect(load.mock.calls).toEqual([[0],[50]]);
+  expect(resolveActiveBoard(boards,"b")).toBe("b");
+  expect(resolveActiveBoard(boards,"revoked")).toBe("a");
+  expect(resolveActiveBoard([inactive,b],"x")).toBe("b");
+  expect(resolveActiveBoard([inactive],null)).toBeNull();
+  expect(resolveActiveBoard([],null)).toBeNull();
+  await expect(listActiveBoards(async()=>({items:[],next_offset:0}))).rejects.toThrow("пагинация");
+ });
  it("limits board creation to the current allowed process and version, failing closed for older projections",()=>{
   const other={...option,process_id:"other"};
   const contexts=[{process_id:"p",version_id:"v2"}];
