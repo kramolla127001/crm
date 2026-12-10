@@ -9,12 +9,13 @@ import { BoardEditor } from "@/components/boards/canonical-board-editor";
 import { BoardCardMove } from "@/components/boards/board-card-move";
 import type { RequestRow } from "@/lib/api/requests";
 import { BoardAudienceSettings } from "@/components/boards/board-audience-settings";
+import { BoardViewAssignments } from "@/components/boards/board-view-assignments";
 import { BoardSavedViews } from "@/components/boards/board-saved-views";
 import { BoardWipSettings,BoardWipStatus } from "@/components/boards/board-wip-settings";
 import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
 import { BoardDisplaySettings } from "@/components/boards/board-display-settings";
-import { applyBoardColumnLayout,defaultColumnLayout,listBoardViews,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
+import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,type BoardColumnLayout,listBoards, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
 export const Route = createFileRoute("/_app/canonical-boards")({ component: CanonicalBoardsPage });
 
@@ -98,11 +99,11 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [columnLayout,setColumnLayout]=useState<BoardColumnLayout>(defaultColumnLayout);
   const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
   const initialViewApplied=useRef(false);
-  const initialViews=useQuery({queryKey:["canonical-board-initial-view",userId,boardId],queryFn:()=>listBoardViews(boardId),retry:false,staleTime:0,gcTime:0});
+  const initialViews=useQuery({queryKey:["canonical-board-initial-view",userId,boardId],queryFn:()=>getEffectiveBoardView(boardId),retry:false,staleTime:0,gcTime:0});
   useEffect(()=>{
     if(initialViewApplied.current||(!initialViews.isSuccess&&!initialViews.isError))return;
     initialViewApplied.current=true;
-    const preferred=initialViews.data?.items.find(v=>v.is_default===true);
+    const preferred=initialViews.data?.view;
     if(!preferred)return;
     const next={search:preferred.search,terminal:preferred.terminal};
     setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");
@@ -146,7 +147,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   if (display.isError) return <ErrorState error={display.error} onRetry={() => display.refetch()}/>;
   if (board.isPending || board.isFetching || display.isPending || display.isFetching || initialViews.isPending) return <LoadingState/>;
   return <section className="space-y-3">
-    {initialViews.isError&&<p className="text-sm text-muted-foreground">Не удалось загрузить личный вид по умолчанию. Используется стандартный вид доски.</p>}
+    {initialViews.isError&&<p className="text-sm text-muted-foreground">Не удалось загрузить назначенный вид по умолчанию. Используется стандартный вид доски.</p>}
     <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
     <p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>
     <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
@@ -159,6 +160,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
       onApply={(next,fields,layout)=>{setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
     <BoardSavedViews shared userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} disabled={!!moving}
       onApply={(next,fields,layout)=>{setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+    {display.data.configuration_revision!==undefined&&<BoardViewAssignments userId={userId} boardId={boardId} disabled={!!moving}/>}
     {display.data.configuration_revision!==undefined&&<BoardAudienceSettings userId={userId} boardId={boardId} disabled={!!moving} onSaved={()=>{void display.refetch();void client.invalidateQueries({queryKey:["canonical-board-list",userId]});}}/>}
     {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
     {wip.isError&&!(wip.error instanceof LocalApiError&&wip.error.code==="WIP_NOT_AVAILABLE")&&<p className="text-sm text-muted-foreground">Информационные лимиты недоступны. <Button type="button" variant="outline" size="sm" onClick={()=>void wip.refetch()}>Повторить загрузку WIP</Button></p>}
