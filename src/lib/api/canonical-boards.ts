@@ -106,3 +106,13 @@ export function applyBoardColumnLayout<T extends BoardColumn>(columns:T[],layout
 export const saveBoardViewComplete=(board_id:string,shared:boolean,input:BoardViewSave,layout:BoardColumnLayout)=>gateway<SavedBoardView>("crm_board_view_save_complete",{board_id,shared,...input,...layout,name:input.name.trim(),search:input.search.trim()});
 
 export const setPersonalBoardDefault=(board_id:string,view_id:string|null,revision:string|null)=>gateway<{default_view_id:string|null}>("crm_board_view_default",{board_id,view_id,revision});
+
+export type ViewAssignmentSource="personal"|"employee"|"team"|"role"|"standard";
+export type EffectiveBoardView={source:ViewAssignmentSource;view:SavedBoardView|null};
+export type BoardAssignmentTarget={employee_id:string|null;team_id:string|null;role_slug:string|null};
+export type BoardViewAssignment=BoardAssignmentTarget&{id:string;board_id:string;view_id:string;priority:number};
+export type AssignmentOption={id:string;name:string};
+export type BoardAssignmentDirectory={configuration_revision:string;items:BoardViewAssignment[];employees:AssignmentOption[];teams:AssignmentOption[];roles:AssignmentOption[];views:AssignmentOption[]};
+export const getEffectiveBoardView=(board_id:string)=>gateway<EffectiveBoardView>("crm_board_effective_view",{board_id});
+export const getBoardViewAssignments=(board_id:string)=>gateway<BoardAssignmentDirectory>("crm_board_view_assignments",{board_id});
+export const setBoardViewAssignment=(board_id:string,input:BoardAssignmentTarget&{configuration_revision:string;view_id:string|null;priority:number})=>gateway<{configuration_revision:string;assignment:BoardViewAssignment|null}>("crm_board_view_assignment_set",{board_id,...input});
