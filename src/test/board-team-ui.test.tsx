@@ -8,7 +8,7 @@ import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const mock=vi.mocked(gateway);
 const rev="9007199254740993";
-const shared={id:"v",name:"Team template",search:"invoice",terminal:false,card_fields:["number"],revision:rev};
+const shared={id:"v",name:"Team template",search:"invoice",terminal:false,card_fields:["number"],revision:rev,group_by:"process"};
 function mount(node:React.ReactNode){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);}
 beforeEach(()=>{mock.mockReset();vi.spyOn(window,"confirm").mockReturnValue(true);});
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
@@ -22,20 +22,21 @@ describe("team board UI",()=>{
   expect(screen.queryByRole("button",{name:"Архивировать представление"})).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Сохранённое представление"),{target:{value:"v"}});
   fireEvent.click(screen.getByRole("button",{name:"Открыть представление"}));
-  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"]);
+  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"process","Team template");
   expect(mock).toHaveBeenCalledWith("crm_board_shared_views",{board_id:"b"});
  });
- it("owner saves a shared template through separate RPC",async()=>{
+ it("owner saves a shared template atomically with shared scope",async()=>{
   let items=[shared];mock.mockImplementation(async(op,data)=>{
    if(op==="crm_board_shared_views")return {items,can_manage:true} as never;
-   if(op==="crm_board_shared_view_save"){const saved={...shared,...data,id:"new",revision:"0"};items=[...items,saved];return saved as never;}
+   if(op==="crm_board_view_save_grouped"){const saved={...shared,...data,id:"new",revision:"0"};items=[...items,saved];return saved as never;}
    throw new Error("Unexpected "+op);
   });
   mount(<BoardSavedViews shared userId="owner" boardId="b" filters={{search:"ready",terminal:true}} personalFields={null} disabled={false} onApply={vi.fn()}/>);
   fireEvent.click(screen.getByText("Общие представления"));await screen.findByRole("option",{name:"Team template"});
   fireEvent.change(screen.getByLabelText("Название представления"),{target:{value:"Ready"}});
+  fireEvent.change(screen.getByLabelText("Группировка представления"),{target:{value:"priority"}});
   fireEvent.click(screen.getByRole("button",{name:"Сохранить представление"}));await screen.findByText("Представление сохранено.");
-  expect(mock).toHaveBeenCalledWith("crm_board_shared_view_save",{board_id:"b",view_id:null,revision:null,name:"Ready",search:"ready",terminal:true,card_fields:null});
+  expect(mock).toHaveBeenCalledWith("crm_board_view_save_grouped",{board_id:"b",view_id:null,revision:null,name:"Ready",search:"ready",terminal:true,card_fields:null,shared:true,column_order:[],hidden_columns:[],group_by:"priority"});
  });
  it("owner restricts audience using active team and exact revision",async()=>{
   mock.mockImplementation(async(op)=>{
