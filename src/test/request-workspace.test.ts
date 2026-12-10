@@ -19,6 +19,13 @@ describe("canonical request workspace",()=>{
   }
   expect(requestRouteSearch({})).toEqual({});
  });
+ it("preserves the selected view and request independently without trusting arbitrary URL state",()=>{
+  const id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  expect(requestRouteSearch({view:"table",request:id})).toEqual({view:"table",request:id});
+  expect(requestRouteSearch({view:"kanban",request:id.toUpperCase()})).toEqual({view:"kanban",request:id});
+  expect(requestRouteSearch({view:"kanban",request:"invalid"})).toEqual({view:"kanban"});
+  for(const view of ["canvas","admin","",["kanban"],null,1])expect(requestRouteSearch({view,request:id})).toEqual({request:id});
+ });
  it("sends explicit read and write operations with decimal revisions",async()=>{
   const revision="9007199254740993";
   await listRequests(revision);expect(gateway).toHaveBeenLastCalledWith("crm_request_list",{limit:50,before:revision});
