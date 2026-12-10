@@ -78,7 +78,7 @@ export const getBoardDisplay=(board_id:string)=>gateway<BoardDisplay>("crm_board
 export const saveBoardDisplay=(board_id:string,configuration_revision:string,card_fields:CardField[])=>
  gateway<BoardDisplay>("crm_board_display_set",{board_id,configuration_revision,card_fields});
 
-export type SavedBoardView=BoardFilters&{id:string;name:string;card_fields:CardField[]|null;revision:string};
+export type SavedBoardView=BoardFilters&{id:string;name:string;card_fields:CardField[]|null;revision:string;column_order?:string[];hidden_columns?:string[]};
 export type BoardViewSave=BoardFilters&{view_id:string|null;revision:string|null;name:string;card_fields:CardField[]|null};
 export const listBoardViews=(board_id:string)=>gateway<{items:SavedBoardView[]}>("crm_board_views",{board_id});
 export const saveBoardView=(board_id:string,input:BoardViewSave)=>gateway<SavedBoardView>("crm_board_view_save",{board_id,...input,name:input.name.trim(),search:input.search.trim()});
@@ -90,3 +90,15 @@ export const setBoardAudience=(board_id:string,input:BoardAudience)=>gateway<Boa
 export const listSharedBoardViews=(board_id:string)=>gateway<{items:SavedBoardView[];can_manage:boolean}>("crm_board_shared_views",{board_id});
 export const saveSharedBoardView=(board_id:string,input:BoardViewSave)=>gateway<SavedBoardView>("crm_board_shared_view_save",{board_id,...input,name:input.name.trim(),search:input.search.trim()});
 export const archiveSharedBoardView=(board_id:string,view_id:string,revision:string)=>gateway<{id:string;archived:boolean}>("crm_board_shared_view_archive",{board_id,view_id,revision});
+
+export type BoardColumnLayout={column_order:string[];hidden_columns:string[]};
+export const defaultColumnLayout:BoardColumnLayout={column_order:[],hidden_columns:[]};
+export const saveBoardViewLayout=(board_id:string,view_id:string,revision:string,shared:boolean,layout:BoardColumnLayout)=>gateway<BoardColumnLayout & {id:string;revision:string}>("crm_board_view_layout",{board_id,view_id,revision,shared,...layout});
+/** Ignore removed IDs; append new columns in canonical order; never render an empty board due to a stale layout. */
+export function applyBoardColumnLayout<T extends BoardColumn>(columns:T[],layout:BoardColumnLayout):T[]{
+ const byId=new Map(columns.map(c=>[c.id,c]));
+ const ids=[...new Set([...layout.column_order,...columns.map(c=>c.id)])];
+ const ordered=ids.flatMap(id=>{const c=byId.get(id);return c?[c]:[];});
+ const visible=ordered.filter(c=>!layout.hidden_columns.includes(c.id));
+ return visible.length?visible:ordered;
+}
