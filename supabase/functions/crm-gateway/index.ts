@@ -248,6 +248,18 @@ Deno.serve(async (req) => {
       return error?safeRpcResponse(error):respond({data:result});
     }
     // E3.5 shared board templates; owner-only mutations.
+    if (op === "crm_board_view_layout") {
+      const order=data.column_order,hidden=data.hidden_columns,rev=data.revision;
+      if(!isUuid(data.board_id)||!isUuid(data.view_id)||typeof data.shared!=="boolean"||
+        typeof rev!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(rev)||BigInt(rev)>9223372036854775807n||
+        !Array.isArray(order)||order.length>24||!order.every(isUuid)||new Set(order).size!==order.length||
+        !Array.isArray(hidden)||hidden.length>24||!hidden.every(isUuid)||new Set(hidden).size!==hidden.length)
+        return respond({error:"Некорректное расположение колонок."},400);
+      const {data:result,error}=await admin.rpc("local_crm_board_view_layout",{p_token:token,p_board:data.board_id,p_view:data.view_id,p_shared:data.shared,p_revision:rev,p_order:order,p_hidden:hidden});
+      if(error?.code==="40001")return respond({error:"Представление изменилось. Обновите список.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="22023")return respond({error:"Проверьте порядок и видимость колонок.",code:"INVALID_BOARD_LAYOUT"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_board_shared_views" || op === "crm_board_shared_view_save" || op === "crm_board_shared_view_archive") {
       const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
       const fields=["number","process_name","stage_name","terminal"];
