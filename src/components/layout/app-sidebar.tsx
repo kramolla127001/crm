@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { PanelsTopLeft, BarChart3, FolderKanban, HardDrive, Package, Settings2 } from "lucide-react";
+import { BarChart3, FolderKanban, HardDrive, Package, Settings2 } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -27,7 +27,6 @@ export function AppSidebar() {
 
   const items = [
     { to: "/requests", label: "Заявки", icon: FolderKanban, show: true },
-    { to: "/canonical-boards", label: "Доски", icon: PanelsTopLeft, show: true },
     { to: "/products", label: "Товары", icon: Package, show: settings.navigation.catalog && hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: settings.navigation.storage && canViewStylistStorage(me) },
     { to: "/canonical-analytics", label: "Универсальная аналитика", icon: BarChart3, show: !availability.isError&&availability.data?.canonical_analytics===true },
