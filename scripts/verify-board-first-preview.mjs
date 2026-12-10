@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+// Offline source integrity check for the current Board-first Preview only.
+import {createHash} from "node:crypto";
+import {readFileSync,readdirSync,lstatSync,realpathSync} from "node:fs";
+import {resolve,join} from "node:path";
+import {verifyVercelConfig} from "./verify-preview-vercel-config.mjs";
+const root=realpathSync(process.cwd());
+const normalized=process.argv.length===3&&process.argv[2]==="--vercel-normalized-config";
+if(process.argv.length!==2&&!normalized)throw Error("Unexpected arguments");
+const manifest=JSON.parse(readFileSync(join(root,"docs/release/PREVIEW_BOARD_FIRST_SOURCE_PINS.json"),"utf8"));
+if(manifest.version!==1||manifest.target?.branch!=="preview"||manifest.target?.project_ref!=="viyntuqohngjqdtdlnhg"||manifest.historical_release_approved!==false||!Array.isArray(manifest.pins))throw Error("Invalid preview boundary");
+const hash=b=>createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex");
+const seen=new Set(),gateway="supabase/functions/crm-gateway/";
+const required=["supabase/config.toml","package.json","bun.lock","vercel.json","src/lib/api/requests.ts","src/lib/api/canonical-boards.ts","src/lib/api/processes.ts","src/routes/_app.canonical-boards.tsx","src/components/boards/primary-board-designer.tsx","src/components/boards/board-saved-views.tsx","src/components/boards/board-view-assignments.tsx","src/components/boards/board-graph-canvas.tsx","src/test/board-views-ui.test.tsx","src/test/board-views.test.ts","docs/release/PREVIEW_E3_E6_RELEASE_CANDIDATE.json","docs/release/PREVIEW_E3_E6_REHEARSAL.json","docs/release/PREVIEW_E3_E4_MANIFEST.json","docs/release/PREVIEW_E3_E6_BACKEND_CANDIDATE.json",...readdirSync(join(root,gateway)).filter(n=>n.endsWith(".ts")).map(n=>gateway+n),...readdirSync(join(root,"docs/sql")).filter(n=>/^board_(first_|view_|cards_priority).*\.sql$/.test(n)).map(n=>"docs/sql/"+n)];
+for(const p of manifest.pins){
+ if(typeof p.path!=="string"||! /^[A-Za-z0-9_./-]+$/.test(p.path)||p.path.split("/").some(s=>!s||s==="."||s==="..")||seen.has(p.path)||! /^[a-f0-9]{40}$/.test(p.blob))throw Error("Invalid or duplicate pin");
+ seen.add(p.path);
+ const file=resolve(root,p.path);
+ if(realpathSync(file)!==file||!lstatSync(file).isFile())throw Error("Non-regular source "+p.path);
+ const bytes=readFileSync(file);
+ if(p.path==="vercel.json"? !verifyVercelConfig(bytes,p.blob,normalized):hash(bytes)!==p.blob)throw Error("Current source pin mismatch "+p.path);
+}
+for(const p of required)if(!seen.has(p))throw Error("Missing required pin "+p);
+console.log("BOARD_FIRST_PREVIEW_PINS_OK count="+seen.size+"; historical release not approved");
