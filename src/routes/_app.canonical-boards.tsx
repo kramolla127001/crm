@@ -96,6 +96,8 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   const [filters,setFilters]=useState<BoardFilters>(defaultBoardFilters);
   const [search,setSearch]=useState("");
   const [terminal,setTerminal]=useState("all");
+  const [grouping,setGrouping]=useState<"none"|"process">("none");
+  const [viewSource,setViewSource]=useState("Стандартный вид");
   const [columnLayout,setColumnLayout]=useState<BoardColumnLayout>(defaultColumnLayout);
   const [personalFields,setPersonalFields]=useState<CardField[]|null>(null);
   const initialViewApplied=useRef(false);
@@ -105,6 +107,8 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     initialViewApplied.current=true;
     const preferred=initialViews.data?.view;
     if(!preferred)return;
+    const source=initialViews.data?.source;
+    setViewSource((source==="personal"?"Личное по умолчанию":source==="employee"?"Назначено сотруднику":source==="team"?"Назначено команде":source==="role"?"Назначено роли":"Стандартный вид")+" — "+preferred.name);
     const next={search:preferred.search,terminal:preferred.terminal};
     setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");
     setPersonalFields(preferred.card_fields);setColumnLayout({column_order:preferred.column_order??[],hidden_columns:preferred.hidden_columns??[]});
@@ -150,6 +154,8 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
     {initialViews.isError&&<p className="text-sm text-muted-foreground">Не удалось загрузить назначенный вид по умолчанию. Используется стандартный вид доски.</p>}
     <h2 className="text-lg font-semibold">{board.data.name}{board.data.active ? "" : " (неактивна)"}</h2>
     <p className="text-sm text-muted-foreground">Перетащите карточку в другую колонку или используйте кнопку «Переместить». Изменения выполняются только после проверки перехода сервером.</p>
+    <p className="text-sm text-muted-foreground" role="status">Источник представления: {viewSource}</p>
+    <label className="block text-sm">Группировка на текущей странице колонки<select className="ml-2 rounded border bg-background p-2" value={grouping} disabled={!!moving} onChange={e=>setGrouping(e.target.value==="process"?"process":"none")}><option value="none">Без группировки</option><option value="process">По процессу</option></select></label>
     <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!moving)applyFilters({search:search.trim(),terminal:terminal==="all"?null:terminal==="done"});}}>
       <label className="block text-sm">Поиск по названию или номеру<input aria-label="Поиск заявок на доске" className="mt-1 block rounded-md border bg-background p-2" maxLength={120} value={search} disabled={!!moving} onChange={e=>setSearch(e.target.value)}/></label>
       <label className="block text-sm">Состояние<select aria-label="Состояние заявок" className="mt-1 block rounded-md border bg-background p-2" value={terminal} disabled={!!moving} onChange={e=>setTerminal(e.target.value)}><option value="all">Все</option><option value="active">В работе</option><option value="done">Завершены</option></select></label>
@@ -157,9 +163,9 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
       <Button type="button" variant="outline" disabled={!!moving} onClick={()=>{setSearch("");setTerminal("all");applyFilters(defaultBoardFilters);}}>Сбросить</Button>
     </form>
     <BoardSavedViews userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} disabled={!!moving}
-      onApply={(next,fields,layout)=>{setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+      onApply={(next,fields,layout)=>{setViewSource("Выбранное вручную представление");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
     <BoardSavedViews shared userId={userId} boardId={boardId} filters={filters} personalFields={personalFields} columns={board.data.columns} layout={columnLayout} disabled={!!moving}
-      onApply={(next,fields,layout)=>{setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
+      onApply={(next,fields,layout)=>{setViewSource("Выбранное вручную представление");setColumnLayout(layout??defaultColumnLayout);setSearch(next.search);setTerminal(next.terminal===null?"all":next.terminal?"done":"active");setPersonalFields(fields);applyFilters(next);}}/>
     {display.data.configuration_revision!==undefined&&<BoardViewAssignments userId={userId} boardId={boardId} disabled={!!moving}/>}
     {display.data.configuration_revision!==undefined&&<BoardAudienceSettings userId={userId} boardId={boardId} disabled={!!moving} onSaved={()=>{void display.refetch();void client.invalidateQueries({queryKey:["canonical-board-list",userId]});}}/>}
     {display.data.configuration_revision!==undefined&&<BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={!!moving} onRefresh={()=>display.refetch()}/>}
@@ -170,7 +176,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
       source={{board_id:boardId,request_id:moving.card.id,source_column_id:moving.source,revision:moving.card.revision}}
       title={moving.card.title} target={moving.target} wipEnabled={!!wip.data&&!wip.isError} onClose={()=>setMoving(null)} onRefresh={refresh}/>}
     <div className="flex items-start gap-3 overflow-x-auto pb-3">
-      {applyBoardColumnLayout(board.data.columns,columnLayout).map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
+      {applyBoardColumnLayout(board.data.columns,columnLayout).map(column => <Column key={column.id+":"+epoch} userId={userId} boardId={boardId} column={column} grouping={grouping} warning={!wip.isError&&!wip.isFetching?wip.data?.items.find(i=>i.column_id===column.id):undefined} filters={filters} fields={personalFields??display.data.card_fields}
         disabled={!!moving||!board.data.active}
         onMove={card=>openMove(card,column.id,null)}
         onDragStart={card=>{dragged.current={card,source:column.id};}}
@@ -181,7 +187,7 @@ function Board({ userId, boardId }: { userId: string; boardId: string }) {
   </section>;
 }
 
-function Column({ userId, boardId, column, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
+function Column({ userId, boardId, column, grouping, warning,filters,fields,disabled,onMove,onDragStart,onDragEnd,onDrop }: { userId: string; boardId: string; column: BoardColumn; grouping:"none"|"process"; warning?:BoardWipWarning|undefined; filters:BoardFilters;fields:CardField[];disabled:boolean;onMove:(card:RequestRow)=>void;onDragStart:(card:RequestRow)=>void;onDragEnd:()=>void;onDrop:()=>void }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const before = cursors[cursors.length - 1] ?? null;
   const page = useQuery({
@@ -197,14 +203,14 @@ function Column({ userId, boardId, column, warning,filters,fields,disabled,onMov
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>
         {!page.data.items.length && <p className="text-sm text-muted-foreground">Нет доступных заявок.</p>}
-        {page.data.items.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-3 text-sm" draggable={!disabled&&!card.terminal}
+        {(grouping==="process"?Array.from(new Map(page.data.items.map(card=>[card.process_id,card.process_name]))).map(([id,name])=>({id,name,cards:page.data.items.filter(card=>card.process_id===id)})):[{id:"all",name:"",cards:page.data.items}]).map(group=><div key={group.id} className="space-y-2">{grouping==="process"&&<h4 className="text-xs font-semibold text-muted-foreground">{group.name} · {group.cards.length}</h4>}{group.cards.map(card => <article key={card.id} className="space-y-1 rounded-md border bg-card p-3 text-sm" draggable={!disabled&&!card.terminal}
           onDragStart={e=>{if(disabled||card.terminal){e.preventDefault();return;}e.dataTransfer.setData("application/x-crm-board-card","move");e.dataTransfer.effectAllowed="move";onDragStart(card);}} onDragEnd={onDragEnd}>
           {fields.includes("number")&&<p className="text-xs text-muted-foreground">№ {card.number}</p>}
           <h4 className="break-words font-medium">{card.title}</h4>
           {fields.includes("process_name")&&<p className="break-words text-muted-foreground">{card.process_name}</p>}
           {fields.includes("stage_name")&&<p className="break-words text-muted-foreground">{card.stage_name}</p>}
           {card.terminal ? (fields.includes("terminal")&&<p className="text-xs text-muted-foreground">Завершающий этап</p>):<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={()=>onMove(card)}>Переместить</Button>}
-        </article>)}
+        </article>)}</div>)}
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={cursors.length === 1} onClick={() => setCursors(v => v.slice(0, -1))}>Назад</Button>
           <Button size="sm" variant="outline" disabled={page.data.next_before === null} onClick={() => {
