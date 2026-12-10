@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
   "installCommand": "bun install --frozen-lockfile",
-  "buildCommand": "node scripts/preview-verify-build.mjs",
+  "buildCommand": "node scripts/preview-verify-build.mjs --fast-preview",
   "regions": [
     "fra1"
   ]
