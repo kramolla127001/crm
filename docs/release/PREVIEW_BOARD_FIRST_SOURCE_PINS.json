@@ -74,7 +74,7 @@
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
-      "blob": "a5d89497451887ba0375e49270665316905178c2"
+      "blob": "1aba6b988f7633bcafd865becb1d974147f373cc"
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
@@ -199,6 +199,30 @@
     {
       "path": "docs/sql/board_view_responsible_grouping.sql",
       "blob": "ec1ba9344fe488620c7a900b9bbb82917f6d8d55"
+    },
+    {
+      "path": "src/test/board-team-ui.test.tsx",
+      "blob": "ff7cdb852af5d9002ef5844aec4c215cc9d5a24a"
+    },
+    {
+      "path": "src/components/processes/process-graph-editor.tsx",
+      "blob": "198b99baaa58a0e4e28c7b065a32ea27ad7c9cc5"
+    },
+    {
+      "path": "src/routes/_app.processes.tsx",
+      "blob": "2f34b8d078344454fe56c0135fe3510cf6e8ba12"
+    },
+    {
+      "path": "scripts/verify-board-first-preview.mjs",
+      "blob": "0b76d8be7b414dd7014b9ccd8484bd2983da2cc7"
+    },
+    {
+      "path": "scripts/preview-verify-build.mjs",
+      "blob": "61d86c8bcea46b98eb6c4318e6e8972138d602cb"
+    },
+    {
+      "path": "scripts/verify-preview-vercel-config.mjs",
+      "blob": "8deac4004fe1944edf92f3a2139f819bc62e2911"
     }
   ]
 }
