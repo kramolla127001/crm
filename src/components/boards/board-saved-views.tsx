@@ -14,7 +14,7 @@ export function BoardSavedViews({userId,boardId,filters,personalFields,disabled,
  const ordered=applyBoardColumnLayout(columns,{column_order:draftLayout.column_order,hidden_columns:[]});
  const cleanLayout=():BoardColumnLayout=>({column_order:ordered.map(c=>c.id),hidden_columns:draftLayout.hidden_columns.filter(id=>columns.some(c=>c.id===id))});
  const allHidden=columns.length>0&&columns.every(c=>draftLayout.hidden_columns.includes(c.id));
- function moveColumn(id:string,delta:number){const ids=ordered.map(c=>c.id);const from=ids.indexOf(id),to=from+delta;if(from<0||to<0||to>=ids.length)return;[ids[from],ids[to]]=[ids[to],ids[from]];setDraftLayout(old=>({...old,column_order:ids}));}
+ function moveColumn(id:string,delta:number){const ids=ordered.map(c=>c.id);const from=ids.indexOf(id),to=from+delta;if(from<0||to<0||to>=ids.length)return;const source=ids[from],target=ids[to];if(source===undefined||target===undefined)return;ids[from]=target;ids[to]=source;setDraftLayout(old=>({...old,column_order:ids}));}
  const [busy,setBusy]=useState(false);
  const [uncertain,setUncertain]=useState(false);
  const [message,setMessage]=useState("");
