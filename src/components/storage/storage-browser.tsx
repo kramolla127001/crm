@@ -8,6 +8,7 @@ import {createStylistStorageFolder,fetchStylistStorage,uploadStylistStorageFile,
 import {validateStylistStorageFolderName,validateStylistStorageImage} from "@/lib/stylist-storage-write";
 import {toast} from "@/lib/toast";
 import {cn} from "@/lib/utils";
+import {LocalApiError} from "@/lib/local-client";
 
 const PAGE_SIZE=100;
 const storageKey=["stylist-storage","page"] as const;
@@ -35,14 +36,14 @@ function Thumbnail({file,large=false}:{file:StylistLibraryFile;large?:boolean}) 
 /** Permission-aware, full-page explorer of the private stylist-library Storage bucket.
  * Folder names use their Russian SQL labels; immutable Storage keys drive navigation.
  */
-export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
+export function StorageBrowser({canManage=false,userId=""}:{canManage?:boolean;userId?:string}) {
  const qc=useQueryClient();
  const [folder,setFolder]=useState("");
  const [offset,setOffset]=useState(0);
  const [searchInput,setSearchInput]=useState("");
  const [search,setSearch]=useState("");
  const [view,setView]=useState<"list"|"grid">("grid");
- const [preview,setPreview]=useState<StylistLibraryFile|null>(null);
+ const [previewPath,setPreviewPath]=useState<string|null>(null);
  const filePicker=useRef<HTMLInputElement>(null);
  const [folderDialog,setFolderDialog]=useState(false);
  const [folderName,setFolderName]=useState("");
@@ -54,17 +55,21 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
   return ()=>clearTimeout(id);
  },[searchInput]);
  const root=useQuery({
-  queryKey:[...storageKey,"",0,""],
+  queryKey:[...storageKey,userId,"",0,""],
   queryFn:()=>fetchStylistStorage("",0,""),
-  staleTime:30_000,
+  staleTime:0,gcTime:0,retry:false,refetchOnMount:"always",refetchOnWindowFocus:true,refetchOnReconnect:true,refetchInterval:90_000,
  });
  const page=useQuery({
-  queryKey:[...storageKey,folder,offset,search],
+  queryKey:[...storageKey,userId,folder,offset,search],
   queryFn:()=>fetchStylistStorage(folder,offset,search),
-  staleTime:15_000,
+  staleTime:0,gcTime:0,retry:false,refetchOnMount:"always",refetchOnWindowFocus:true,refetchOnReconnect:true,refetchInterval:90_000,
  });
- const data=page.data;
- const rootFolders=root.data?.folders??[];
+ const data=page.isError||page.isFetching?undefined:page.data;
+ const rootFolders=root.isError||root.isFetching?[]:root.data?.folders??[];
+ const managementAllowed=canManage&&data?.can_manage===true;
+ const preview=data?.files.find(file=>file.path===previewPath)??null;
+ useEffect(()=>{if(page.isError){setPreviewPath(null);setFolderDialog(false);}},[page.isError]);
+ useEffect(()=>{if(!canManage||data?.can_manage===false)setFolderDialog(false);},[canManage,data?.can_manage]);
  const labels=new Map((data?.breadcrumbs??[]).map(item=>[item.path,item.name]));
  const parts=folder.split("/").filter(Boolean);
  const breadcrumbs=[{path:"",name:"Все папки"},...parts.map((part,index)=>{
@@ -74,10 +79,10 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
  function goTo(path:string) {
   setFolder(path);
   setOffset(0);setSearchInput("");setSearch("");
-  setPreview(null);
+  setPreviewPath(null);
  }
  async function createFolder() {
-  if(!canManage||creating||uploading)return;
+  if(!managementAllowed||creating||uploading)return;
   const name=folderName.trim();
   const invalid=validateStylistStorageFolderName(name);
   if(invalid){toast.error(invalid);return;}
@@ -93,7 +98,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
   }finally{setCreating(false);}
  }
  async function uploadFiles(files:File[]) {
-  if(!canManage||uploading||creating||files.length===0)return;
+  if(!managementAllowed||uploading||creating||files.length===0)return;
   if(files.length>20){toast.error("Можно загрузить не более 20 фотографий за раз");return;}
   for(const file of files){
    const error=validateStylistStorageImage(file);
@@ -111,6 +116,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
      succeeded++;
     }catch(error){
      failures.push(file.name+": "+(error instanceof Error?error.message:"Ошибка загрузки"));
+     if(error instanceof LocalApiError&&(error.status===401||error.status===403))break;
     }
    }
    if(succeeded){
@@ -145,7 +151,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
    </button>)}
   </aside>
   <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-   {canManage&&<input ref={filePicker} type="file" multiple
+   {managementAllowed&&<input ref={filePicker} type="file" multiple
     accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only"
     aria-label="Выбрать фотографии для загрузки"
     onChange={event=>{
@@ -170,7 +176,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
      </span>)}
     </nav>
     <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-     {canManage&&<>
+     {managementAllowed&&<>
       <Button type="button" variant="outline" size="sm" disabled={creating||uploading}
        onClick={()=>setFolderDialog(true)}>
        <FolderPlus className="size-4"/> Создать папку
@@ -196,20 +202,20 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
       aria-label="Плитка" aria-pressed={view==="grid"} onClick={()=>setView("grid")}><Grid2X2 className="size-4"/></Button>
     </div>
    </div>
-   <div className={cn("min-h-0 flex-1 overflow-auto p-3 sm:p-4",canManage&&"relative")}
-    onDragOver={canManage?event=>{if(event.dataTransfer.types.includes("Files"))event.preventDefault()}:undefined}
-    onDrop={canManage?event=>{
+   <div className={cn("min-h-0 flex-1 overflow-auto p-3 sm:p-4",managementAllowed&&"relative")}
+    onDragOver={managementAllowed?event=>{if(event.dataTransfer.types.includes("Files"))event.preventDefault()}:undefined}
+    onDrop={managementAllowed?event=>{
      if(!event.dataTransfer.files.length)return;
      event.preventDefault();
      void uploadFiles(Array.from(event.dataTransfer.files));
     }:undefined}>
-    {canManage&&<p className="mb-3 text-xs text-muted-foreground">
+    {managementAllowed&&<p className="mb-3 text-xs text-muted-foreground">
      Перетащите фотографии в эту область или используйте «Загрузить файлы». JPEG, PNG, WebP, GIF · до 15 МБ.
     </p>}
     {uploading&&<p role="status" className="mb-3 flex items-center gap-2 text-sm text-primary">
      <LoaderCircle className="size-4 animate-spin"/>{uploadStatus}
     </p>}
-    {page.isPending?<div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+    {page.isPending||page.isFetching?<div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
      <LoaderCircle className="size-4 animate-spin"/> Загружаем содержимое папки…
     </div>:page.isError?<div role="alert" className="flex flex-col items-center gap-3 py-12 text-sm text-destructive">
      {page.error instanceof Error?page.error.message:"Не удалось открыть папку"}
@@ -222,7 +228,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
       <Folder className="size-12 text-primary"/>
       <span className="w-full truncate text-center font-medium">{item.name}</span>
      </button>)}
-     {data?.files.map(file=><button key={file.path} type="button" onClick={()=>setPreview(file)}
+     {data?.files.map(file=><button key={file.path} type="button" onClick={()=>setPreviewPath(file.path)}
       aria-label={"Открыть фото "+file.name} className="group min-w-0 rounded-lg border bg-background p-2 text-left hover:border-primary/50">
       <span className="block aspect-[4/3] overflow-hidden rounded-md bg-muted/30"><Thumbnail file={file}/></span>
       <span className="mt-2 block truncate text-xs font-medium" title={file.name}>{file.name}</span>
@@ -238,7 +244,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
        <span className="truncate">{item.name}</span></span>
       <span className="text-xs text-muted-foreground">—</span><span className="text-right text-xs text-muted-foreground">—</span>
      </button>)}
-     {data?.files.map(file=><button key={file.path} type="button" onClick={()=>setPreview(file)}
+     {data?.files.map(file=><button key={file.path} type="button" onClick={()=>setPreviewPath(file.path)}
       aria-label={"Открыть фото "+file.name}
       className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_7rem_5rem] items-center gap-3 border-b px-2 text-left text-sm hover:bg-muted/30">
       <span className="flex min-w-0 items-center gap-3">
@@ -259,7 +265,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
     </div>}
    </footer>
   </section>
-  {canManage&&<Dialog open={folderDialog} onOpenChange={open=>{if(!creating)setFolderDialog(open)}}>
+  {managementAllowed&&<Dialog open={folderDialog} onOpenChange={open=>{if(!creating)setFolderDialog(open)}}>
    <DialogContent>
     <DialogHeader>
      <DialogTitle>Новая папка</DialogTitle>
@@ -283,7 +289,7 @@ export function StorageBrowser({canManage=false}:{canManage?:boolean}) {
     </form>
    </DialogContent>
   </Dialog>}
-  <Dialog open={preview!==null} onOpenChange={open=>{if(!open)setPreview(null)}}>
+  <Dialog open={preview!==null} onOpenChange={open=>{if(!open)setPreviewPath(null)}}>
    <DialogContent className="max-h-[90dvh] max-w-5xl overflow-y-auto">
     <DialogHeader>
      <DialogTitle className="pr-7 break-words">{preview?.name??"Фотография"}</DialogTitle>

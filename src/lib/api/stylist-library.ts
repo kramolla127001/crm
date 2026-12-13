@@ -8,7 +8,7 @@ export interface StylistLibraryFile {
  updated_at:string|null;preview_url:string|null;
 }
 export interface StylistLibraryPage {
- ok:boolean;folder:string;offset:number;has_more:boolean;
+ ok:boolean;folder:string;offset:number;has_more:boolean;can_manage?:boolean;
  suggested_folder?:string|null;
  breadcrumbs?:StylistLibraryBreadcrumb[];
  folders:StylistLibraryFolder[];files:StylistLibraryFile[];

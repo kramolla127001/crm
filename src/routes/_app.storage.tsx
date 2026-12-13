@@ -20,6 +20,6 @@ function StoragePage(){
     <p className="text-sm text-muted-foreground">Библиотека стилиста · папки и фотографии</p>
    </div>
   </div>
-  <StorageBrowser canManage={canManageStylistStorage(me)}/>
+  <StorageBrowser key={me.id} userId={me.id} canManage={canManageStylistStorage(me)}/>
  </div>;
 }

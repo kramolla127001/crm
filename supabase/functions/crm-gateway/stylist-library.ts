@@ -51,11 +51,10 @@ export async function handleStylistLibrary(
   return errorResult(reply,"Некорректная заявка");
  // Standalone browsing uses storage.view; attaching to a task retains the
  // independent task-stage and files.use_stylist_library checks.
- const {data:authorized,error:authError}=standalone
-  ?await admin.rpc(isWrite?"local_stylist_storage_manage_access":"local_stylist_storage_access",{p_token:token})
-  :await admin.rpc("local_stylist_library_access",{
-    p_token:token,p_task_id:taskId,
-   });
+ const authorize=()=>standalone
+  ?admin.rpc(isWrite?"local_stylist_storage_manage_access":"local_stylist_storage_access",{p_token:token})
+  :admin.rpc("local_stylist_library_access",{p_token:token,p_task_id:taskId});
+ const {data:authorized,error:authError}=await authorize();
  if(authError || !authorized?.actor_id)
   return errorResult(reply,
    authError?.code==="28000"?"Сессия истекла":
@@ -63,6 +62,12 @@ export async function handleStylistLibrary(
    "Библиотека доступна при наличии разрешения и доступа к заявке на этапе «Стилизация: В работе»",
    authError?.code==="28000"?401:403);
 
+ const recheck=async()=>{
+  const {data:current,error}=await authorize();
+  return error||!current?.actor_id||current.actor_id!==authorized.actor_id
+   ?{denied:errorResult(reply,error?.code==="28000"?"Сессия истекла":"Доступ к хранилищу изменился",error?.code==="28000"?401:403),canManage:false}
+   :{denied:null,canManage:current.can_manage===true};
+ };
  if(isWrite){
   const parent=data["folder"]??"";
   const name=data["name"];
@@ -71,26 +76,19 @@ export async function handleStylistLibrary(
   const path=filePath(parent,name);
   if(!libraryPathIsValid(path))
    return errorResult(reply,"Слишком длинный путь папки");
-  if(parent){
-   const {data:parentRow,error:parentError}=await admin.from("stylist_library_folders")
-    .select("storage_path").eq("storage_path",parent).maybeSingle();
-   if(parentError||!parentRow)return errorResult(reply,"Родительская папка недоступна",404);
+  // A logical folder is committed under the same SQL authorization lock.
+  const {data:created,error}=await admin.rpc("local_stylist_storage_mkdir",{
+   p_token:token,p_parent:parent,p_name:name,
+  });
+  if(error||!created?.ok){
+   const code=error?.code;
+   return errorResult(reply,code==="28000"?"Сессия истекла":
+    code==="42501"?"Нет прав для изменения хранилища":
+    code==="23505"?"Папка или файл с таким именем уже существует":
+    code==="22023"?"Некорректная или недоступная папка":
+    "Не удалось создать папку",code==="28000"?401:code==="42501"?403:code==="23505"?409:code==="22023"?422:502);
   }
-  const {data:existing,error:existingError}=await admin.from("stylist_library_folders")
-   .select("storage_path").eq("storage_path",path).maybeSingle();
-  if(existingError)return errorResult(reply,"Не удалось проверить название папки",502);
-  if(existing)return errorResult(reply,"Папка с таким названием уже существует",409);
-  const {data:storageEntries,error:storageError}=await admin.storage.from(BUCKET)
-   .list(parent,{search:name,limit:100});
-  if(storageError)return errorResult(reply,"Не удалось проверить папку в Storage",502);
-  if((storageEntries??[]).some(entry=>entry.name===name))
-   return errorResult(reply,"Папка или файл с таким именем уже существует",409);
-  const {error:insertError}=await admin.from("stylist_library_folders")
-   .insert({storage_path:path,name_ru:name});
-  if(insertError)return errorResult(reply,
-   insertError.code==="23505"?"Папка уже существует":"Не удалось создать папку",
-   insertError.code==="23505"?409:502);
-  return reply({data:{ok:true,path,name}});
+  return reply({data:created});
  }
  if(op==="stylist_library_list"||op==="stylist_storage_list") {
   const folder=data["folder"]??"";
@@ -104,8 +102,12 @@ export async function handleStylistLibrary(
 
   // Storage is authoritative for keys; the private SQL catalog is refreshed
   // from its metadata without touching storage.objects or losing Russian labels.
-  const {error:syncError}=await admin.rpc("local_stylist_library_sync",{p_folder:folder});
+  const {error:syncError}=standalone
+   ?await admin.rpc("local_stylist_storage_sync",{p_token:token,p_folder:folder})
+   :await admin.rpc("local_stylist_library_sync",{p_folder:folder});
   if(syncError){
+   if(syncError.code==="28000"||syncError.code==="42501")
+    return errorResult(reply,"Доступ к хранилищу изменился",syncError.code==="28000"?401:403);
    console.error("Stylist library catalog sync failed",syncError.code);
    return errorResult(reply,"Не удалось обновить каталог библиотеки",502);
   }
@@ -140,6 +142,7 @@ export async function handleStylistLibrary(
   // label. Never rename or move physical Storage objects to translate them.
   const visiblePaths=folderEntries.map(entry=>filePath(folder,entry.name));
   if(visiblePaths.length){
+   const fresh=await recheck();if(fresh.denied)return fresh.denied;
    const {error:folderSyncError}=await admin.from("stylist_library_folders")
     .upsert(folderEntries.map(entry=>({
      storage_path:filePath(folder,entry.name),name_ru:entry.name,
@@ -219,13 +222,15 @@ export async function handleStylistLibrary(
    typeof file.storage_path==="string" &&
    imageMime(file.storage_path)===file.mime_type);
   const paths=files.map(file=>file.storage_path);
+  const fresh=await recheck();if(fresh.denied)return fresh.denied;
   const {data:signed,error:signError}=paths.length
-   ?await admin.storage.from(BUCKET).createSignedUrls(paths,600)
+   ?await admin.storage.from(BUCKET).createSignedUrls(paths,120)
    :{data:[],error:null};
   if(signError)console.error("Stylist library preview signs failed",signError.name);
   const urls=new Map<string,string|null>((signed??[]).map((item,index):[string,string|null] =>
    [paths[index]!,!item.error&&typeof item.signedUrl==="string"?item.signedUrl:null]));
-  return reply({data:{ok:true,folder,offset,has_more:(count??0)>Number(offset)+LIMIT,
+  const finalAccess=await recheck();if(finalAccess.denied)return finalAccess.denied;
+  return reply({data:{ok:true,folder,offset,can_manage:standalone&&finalAccess.canManage,has_more:(count??0)>Number(offset)+LIMIT,
    suggested_folder:suggestedFolder,breadcrumbs,
    folders,
    files:files.map(file=>({
@@ -319,6 +324,12 @@ export async function uploadStylistStorageImage(
   if(parentError||!parent)return errorResult(reply,"Папка не найдена",404);
  }
  const clean=await sanitizeUploadedImage(file);
+ // Image sanitation may be expensive. Recheck immediately before the
+ // external Storage write. No automatic retry or rollback of committed files.
+ const {data:fresh,error:freshError}=await admin.rpc(
+  "local_stylist_storage_manage_access",{p_token:token});
+ if(freshError||!fresh?.actor_id||fresh.actor_id!==authorized.actor_id)
+  return errorResult(reply,"Доступ к изменению хранилища изменился",freshError?.code==="28000"?401:403);
  const {error:uploadError}=await admin.storage.from(BUCKET).upload(path,clean,{
   upsert:false,contentType:file.type,
  });
@@ -329,7 +340,7 @@ export async function uploadStylistStorageImage(
   return errorResult(reply,duplicate?"Файл с таким именем уже существует":
    "Не удалось загрузить файл",duplicate?409:502);
  }
- const {error:syncError}=await admin.rpc("local_stylist_library_sync",{p_folder:folder});
+ const {error:syncError}=await admin.rpc("local_stylist_storage_sync",{p_token:token,p_folder:folder});
  if(syncError)console.error("Stylist Storage upload catalog sync failed",syncError.code);
  return reply({data:{ok:true,path,filename:file.name,catalog_synced:!syncError}});
 }

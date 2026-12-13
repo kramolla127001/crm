@@ -30,7 +30,7 @@
     },
     {
       "path": "supabase/functions/crm-gateway/stylist-library.ts",
-      "blob": "7dd5368c2ce30c8305ad7caa30c2df3cdff8e6ac"
+      "blob": "f25042b92261f45b1cab602adc12b59688157304"
     },
     {
       "path": "supabase/functions/crm-gateway/stylist-library-category.ts",
@@ -531,6 +531,26 @@
     {
       "path": "docs/release/BOARD_FIRST_RETIRED_ACCESS_CONFIGURATION.md",
       "blob": "1e6392941ce445847d3256c9da02005a2a0583cc"
+    },
+    {
+      "path": "docs/sql/board_first_global_storage_guard.sql",
+      "blob": "c23079561d3cfdee869352d7ea3744ea6db8eaad"
+    },
+    {
+      "path": "src/lib/api/stylist-library.ts",
+      "blob": "6a5a6520bef26de90d88bf061e1164005fb60d78"
+    },
+    {
+      "path": "src/components/storage/storage-browser.tsx",
+      "blob": "61ee4a8d1262de83240c77149423bea8458b7b04"
+    },
+    {
+      "path": "src/routes/_app.storage.tsx",
+      "blob": "58670c0201b486d9d17b76e7f1c4221fdc318ecd"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_STORAGE_BOUNDARY.md",
+      "blob": "b440da2b94069e0c241753970109ea8b61c4b415"
     }
   ]
 }
