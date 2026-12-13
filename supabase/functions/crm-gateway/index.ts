@@ -223,12 +223,12 @@ Deno.serve(async (req) => {
     if (op === "crm_primary_board_publish") {
       const revision=data.configuration_revision;
       if(!isUuid(data.version_id)||typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
-        !Array.isArray(data.allowed_roles)||data.allowed_roles.length>256||!data.allowed_roles.every((role:unknown)=>typeof role==="string"&&role.length>0&&role.length<=120))
+        !Array.isArray(data.allowed_roles)||data.allowed_roles.length!==0)
         return respond({error:"Некорректная конфигурация доски"},400);
       const {data:result,error}=await admin.rpc("local_crm_primary_board_publish",{p_token:token,p_expected_revision:revision,p_version:data.version_id,p_roles:data.allowed_roles});
       if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
       if(error?.code==="55000")return respond({error:"Для этой доски требуется обновление версии. Обновите редактор.",code:"BOARD_VERSION_UNAVAILABLE"},409);
-      if(error?.code==="22023")return respond({error:"Проверьте схему, число колонок (2–24) и роли доски.",code:"INVALID_BOARD_GRAPH"},422);
+      if(error?.code==="22023")return respond({error:"Проверьте схему и число колонок (2–24). Доступ настраивается в персональных разрешениях Canvas.",code:"INVALID_BOARD_GRAPH"},422);
       return error?safeRpcResponse(error):respond({data:result});
     }
     // E1 read-only route. The SQL RPC checks the actual session and resource
@@ -383,8 +383,7 @@ Deno.serve(async (req) => {
         if(!decimal(data.configuration_revision) || (data.board_id!==null && !isUuid(data.board_id)) ||
           typeof data.name!=="string" || data.name.trim().length<1 || data.name.trim().length>120 ||
           typeof data.active!=="boolean" || !Array.isArray(data.columns) || data.columns.length<1 || data.columns.length>24 ||
-          JSON.stringify(data.columns).length>262144 || !Array.isArray(data.allowed_roles) || data.allowed_roles.length>256 ||
-          !data.allowed_roles.every((x:unknown)=>typeof x==="string" && /^[a-z][a-z0-9_]{2,39}$/.test(x)))
+          JSON.stringify(data.columns).length>262144 || !Array.isArray(data.allowed_roles) || data.allowed_roles.length!==0)
           return respond({error:"Некорректная конфигурация доски."},400);
       }else if(op!=="crm_board_list" && !isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
       if(op==="crm_board_list" || op==="crm_board_cards"){
@@ -399,7 +398,7 @@ Deno.serve(async (req) => {
         {p_token:token,p_board:data.board_id,p_column:data.column_id,p_limit:data.limit,p_before:data.before};
       const {data:result,error}=await admin.rpc("local_"+op,params);
       if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите доску.",code:"CONFIGURATION_CONFLICT"},409);
-      if(error?.code==="23505"||error?.code==="22023"||error?.code==="22P02")return respond({error:"Проверьте колонки, привязки этапов и роли. Этап не может входить в две колонки одной доски.",code:"INVALID_BOARD_CONFIG"},422);
+      if(error?.code==="23505"||error?.code==="22023"||error?.code==="22P02")return respond({error:"Проверьте колонки и привязки этапов. Этап не может входить в две колонки одной доски. Доступ настраивается отдельно.",code:"INVALID_BOARD_CONFIG"},422);
       if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Универсальные доски ещё не подключены.",code:"E3_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
@@ -630,8 +629,13 @@ Deno.serve(async (req) => {
       const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
       const writes=["edit_description","fields_set","participant_set","responsibles_set","transition","handoff_many","approval_set"];
       const actions=["detail","fields","history","participants","wip_audit",...writes];
-      const idArray=(v:unknown)=>Array.isArray(v)&&v.length<=100&&v.every(isUuid);
-      const reason=(v:unknown)=>v===null||(typeof v==="string"&&v.length<=1000);
+      const idArray=(v:unknown)=>Array.isArray(v)&&v.length<=100&&v.every(isUuid)&&new Set(v.map(x=>x.toLowerCase())).size===v.length;
+      const reason=(v:unknown)=>v===null||(typeof v==="string"&&v.trim().length>=1&&v.trim().length<=1000&&v.length<=4000);
+      const validPatch=(v:unknown)=>{
+        if(!v||typeof v!=="object"||Array.isArray(v)||JSON.stringify(v).length>524288)return false;
+        const entries=Object.entries(v);
+        return entries.length>=1&&entries.length<=100&&entries.every(([k,x])=>/^[a-z][a-z0-9_]{0,62}$/.test(k)&&(x===null||typeof x==="boolean"||(typeof x==="string"&&x.length<=10000)));
+      };
       if(!isUuid(data.board_id)||!isUuid(data.request_id)||typeof action!=="string"||!actions.includes(action)||
          !a||typeof a!=="object"||Array.isArray(a)||JSON.stringify(a).length>1048576||
          (writes.includes(action)&&!decimal(a.revision))||
@@ -639,7 +643,7 @@ Deno.serve(async (req) => {
          (["history","wip_audit"].includes(action)&&a.before!==null&&(!decimal(a.before)||a.before==="0"))||
          (action==="participants"&&(!Number.isInteger(a.offset)||a.offset<0||a.offset>1000000||(a.to_stage_id!=null&&!isUuid(a.to_stage_id))))||
          (action==="edit_description"&&(typeof a.description!=="string"||a.description.length>20000))||
-         (action==="fields_set"&&(!a.patch||typeof a.patch!=="object"||Array.isArray(a.patch)))||
+         (action==="fields_set"&&!validPatch(a.patch))||
          (action==="participant_set"&&(!isUuid(a.user_id)||typeof a.active!=="boolean"))||
          (action==="responsibles_set"&&(!idArray(a.employee_ids)||!reason(a.wip_reason)))||
          (["transition","handoff_many","approval_set"].includes(action)&&!isUuid(a.to_stage_id))||
@@ -647,7 +651,8 @@ Deno.serve(async (req) => {
          (action==="handoff_many"&&(!idArray(a.next_responsible_ids)||!reason(a.wip_reason)))||
          (action==="approval_set"&&typeof a.approved!=="boolean"))
         return respond({error:"Некорректный контекст или параметры заявки."},400);
-      const {data:result,error}=await admin.rpc("local_crm_request_in_board",{p_token:token,p_board:data.board_id,p_request:data.request_id,p_action:action,p_args:a});
+      const args=(action==="responsibles_set"||action==="handoff_many")&&typeof a.wip_reason==="string"?{...a,wip_reason:a.wip_reason.trim()}:a;
+      const {data:result,error}=await admin.rpc("local_crm_request_in_board",{p_token:token,p_board:data.board_id,p_request:data.request_id,p_action:action,p_args:args});
       if(error?.code==="40001")return respond({error:"Заявка или разрешения изменились. Обновите карточку.",code:"REQUEST_CONFLICT"},409);
       if(error?.code==="55000")return respond({error:"Операция недоступна на текущем этапе.",code:"REQUEST_STATE_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
@@ -709,11 +714,9 @@ Deno.serve(async (req) => {
       if (op === "crm_role_rename" && (typeof data.name !== "string" || data.name.trim().length<2 || data.name.trim().length>80))
         return respond({error:"Введите название роли от 2 до 80 символов."},400);
       if (op === "crm_role_grant_set" && (typeof data.key !== "string" ||
-        !Array.isArray(data.scopes) || data.scopes.length>6 ||
-        !data.scopes.every((s:unknown)=>typeof s==="string" && ["created","assigned","team","department","process","all"].includes(s)) ||
-        !Array.isArray(data.processes) || data.processes.length>256 ||
-        !data.processes.every((p:unknown)=>isUuid(p))))
-        return respond({error:"Некорректная область доступа."},400);
+        !Array.isArray(data.scopes) || !(data.scopes.length===0||(data.scopes.length===1&&data.scopes[0]==="all")) ||
+        !Array.isArray(data.processes) || data.processes.length!==0))
+        return respond({error:"Роли содержат только глобальные разрешения. Области заявок настраиваются в Canvas."},400);
       const rpcName = isRead ? "local_crm_role_admin_get" : op === "crm_role_rename" ? "local_crm_role_rename" : "local_crm_role_grant_set";
       const params = isRead ? {p_token:token} : op === "crm_role_rename" ?
         {p_token:token,p_expected_revision:revision,p_role:data.role,p_name:data.name} :

@@ -74,11 +74,10 @@ export function setBoardStage(columns: BoardColumnConfig[], columnId: string, st
   });
 }
 
-export function boardSaveProblems(input: BoardSave, eligibleRoles: readonly string[], currentRevision: string): string[] {
+export function boardSaveProblems(input: BoardSave, _eligibleRoles: readonly string[], currentRevision: string): string[] {
   const issues = boardProblems(input.columns);
   if (!input.name.trim() || input.name.trim().length > 120) issues.push("Укажите название доски до 120 символов.");
-  if (input.allowed_roles.length > 256 || new Set(input.allowed_roles).size !== input.allowed_roles.length ||
-      input.allowed_roles.some(role => !eligibleRoles.includes(role))) issues.push("Проверьте доступные роли (не более 256).");
+  if (input.allowed_roles.length !== 0) issues.push("Доступ к доске настраивается только в персональных разрешениях Canvas.");
   if (input.configuration_revision !== currentRevision) issues.push("Конфигурация изменилась. Откройте редактор заново.");
   return issues;
 }

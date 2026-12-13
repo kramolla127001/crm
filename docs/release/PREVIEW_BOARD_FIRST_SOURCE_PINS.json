@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "5c9a3376b6645979d2e3290b9fee82b027abcb10"
+      "blob": "289d45585455404c03a6893fcbaa73b2ef31eab4"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -50,7 +50,7 @@
     },
     {
       "path": "supabase/functions/crm-gateway/rpc-errors.ts",
-      "blob": "4dfb66576bf67d2645df09892aec0cfa8bf2f6a0"
+      "blob": "0567c27803eaaada19e3cb971c2e884920af3268"
     },
     {
       "path": "supabase/functions/crm-gateway/wip-routes.ts",
@@ -70,7 +70,7 @@
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
-      "blob": "d58cc21cd985e64c9933a3fcf4202f0acca9c47f"
+      "blob": "446ff14bffaad43d400415ce67d3b5744d5e0c42"
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
@@ -595,6 +595,10 @@
     {
       "path": "src/hooks/use-workspace-navigation.ts",
       "blob": "f2dd40781bd3a55f58333bb2b212d39fdd34a6a8"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_GATEWAY_RPC_ALIGNMENT.md",
+      "blob": "ee7687774b2c9c75a2cee1fddaf3eb5d905f7111"
     }
   ]
 }

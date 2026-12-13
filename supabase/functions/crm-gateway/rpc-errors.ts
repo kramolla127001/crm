@@ -5,7 +5,10 @@ import { respond } from "./http.ts";
 export function rpcErrorStatus(error: { code?: string; message?: string }): number {
   if (error.code === "28000" || error.code === "28P01") return 401;
   if (error.code === "42501") return 403;
-  if (["23503", "23505", "40001"].includes(error.code ?? "")) return 409;
+  if (["23503", "23505", "40001", "55000"].includes(error.code ?? "")) return 409;
+  if (["PGRST202", "42883"].includes(error.code ?? "")) return 503;
+  if (["22023", "22P02", "22007", "22008", "23514"].includes(error.code ?? "")) return 422;
+  if (["57014", "55P03"].includes(error.code ?? "")) return 409;
   const message = (error.message ?? "").trim();
   if (/^(?:сессия истекла|сессия недействительна|неверный логин или пароль)/i.test(message)) return 401;
   if (/^(?:недостаточно прав|нет прав|нет доступа|заявка недоступна|только superuser|only superuser|forbidden|not allowed|not permitted|not found or forbidden)/i.test(message)) return 403;
@@ -64,6 +67,8 @@ export function safeRpcResponse(error: {code?:string;message?:string;details?:st
     (status===401?"Сессия истекла. Войдите снова.":
      status===403?"Недостаточно прав для этого действия.":
      status===409?"Данные изменились или операция конфликтует с другой. Обновите карточку и повторите.":
+     status===503?"Серверная операция временно недоступна. Обратитесь к администратору.":
+     status===422?"Параметры не соответствуют правилам операции. Проверьте введённые данные.":
      status===400?"Не удалось выполнить действие. Проверьте введённые данные и попробуйте снова.":
      "Внутренняя ошибка сервера. Повторите попытку позже.");
   console.error("CRM RPC failure",{code:error.code,status});
