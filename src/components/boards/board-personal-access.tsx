@@ -3,6 +3,7 @@ import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {ErrorState,LoadingState} from "@/components/common";
+import {BoardStageAccess} from "@/components/boards/board-stage-access";
 import {BOARD_SCOPE_LABELS,getBoardAcl,saveBoardAcl,type AclDraft,type AclProfile,type BoardScope} from "@/lib/api/personal-permissions";
 const blank=(kind:AclDraft["kind"]):AclDraft=>({id:null,kind,name:kind==="template"?"":null,employee_id:null,template_id:null,active:true,rules:[]});
 export function BoardPersonalAccess({boardId,userId,disabled,onSaved}:{boardId:string;userId:string;disabled:boolean;onSaved:()=>void}){
@@ -10,6 +11,7 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved}:{boardId:s
  const query=useQuery({queryKey:key,queryFn:()=>getBoardAcl(boardId),retry:false,staleTime:0,refetchOnWindowFocus:false});
  const [draft,setDraft]=useState<AclDraft|null>(null),[draftRevision,setDraftRevision]=useState(""),[search,setSearch]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [detailId,setDetailId]=useState<string|null>(null);
  const running=useRef(false);
  if(query.isPending)return <LoadingState/>;
  if(query.isError||!query.data)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
@@ -17,7 +19,7 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved}:{boardId:s
  const available=data.employees.filter(e=>!members.some(p=>p.employee_id===e.id));
  const locked=disabled||busy||query.isFetching;
  const stale=!!draft&&draftRevision!==data.configuration_revision;
- function choose(p:AclDraft){setDraft({...p,rules:p.rules.map(r=>({...r}))});setDraftRevision(data.configuration_revision);setError("");setNotice("");}
+ function choose(p:AclDraft){setDetailId(null);setDraft({...p,rules:p.rules.map(r=>({...r}))});setDraftRevision(data.configuration_revision);setError("");setNotice("");}
  function name(p:AclProfile){return p.kind==="template"?p.name??"Шаблон":data.employees.find(e=>e.id===p.employee_id)?.name??"Недоступный сотрудник";}
  function rule(operation:string,scope:BoardScope,value:string){setDraft(old=>old?{...old,rules:[...old.rules.filter(r=>r.operation!==operation||r.scope!==scope),...(value==="inherit"?[]:[{operation,scope,allowed:value==="allow"}])]}:null);}
  async function save(){
@@ -48,7 +50,8 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved}:{boardId:s
     {data.operations.map(o=><tr key={o.key} className="border-t"><th className="p-2 text-left font-normal">{o.label}</th>{(Object.keys(BOARD_SCOPE_LABELS) as BoardScope[]).map(s=>{const own=draft.rules.find(r=>r.operation===o.key&&r.scope===s);const inherited=templates.find(t=>t.id===draft.template_id&&t.active)?.rules.find(r=>r.operation===o.key&&r.scope===s);return <td key={s} className="p-1">{o.scopes.includes(s)?<select aria-label={o.label+" — "+BOARD_SCOPE_LABELS[s]} className="w-full rounded border bg-background p-1 text-xs" disabled={locked} value={own===undefined?"inherit":own.allowed?"allow":"deny"} onChange={e=>rule(o.key,s,e.target.value)}><option value="inherit">{draft.kind==="member"?"Наследовать ("+(inherited?.allowed?"да":"нет")+")":"Не задано"}</option><option value="allow">Разрешить</option><option value="deny">Запретить</option></select>:<span className="text-muted-foreground">—</span>}</td>;})}</tr>)}
    </tbody></table></div>
    {stale&&<p role="alert" className="text-sm text-destructive">Конфигурация изменилась. Выберите профиль заново перед сохранением.</p>}
-   <div className="flex flex-wrap gap-2"><Button disabled={locked||stale||!valid} onClick={()=>void save()}>Сохранить</Button><Button variant="outline" disabled={busy} onClick={()=>setDraft(null)}>Закрыть</Button></div>
+   <div className="flex flex-wrap gap-2"><Button disabled={locked||stale||!valid} onClick={()=>void save()}>Сохранить</Button>{draft.id&&<Button variant="outline" disabled={locked||stale} onClick={()=>{setDetailId(draft.id);setDraft(null);}}>Этапы, поля и переходы</Button>}<Button variant="outline" disabled={busy} onClick={()=>setDraft(null)}>Закрыть</Button></div>
   </div>}
+  {detailId&&data.profiles.some(p=>p.id===detailId)&&<BoardStageAccess key={detailId} boardId={boardId} userId={userId} profile={data.profiles.find(p=>p.id===detailId)!} operations={data.operations} disabled={locked} onClose={()=>setDetailId(null)} onSaved={()=>{void query.refetch();onSaved();}}/>}
  </section>;
 }

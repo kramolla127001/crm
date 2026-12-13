@@ -563,6 +563,20 @@ Deno.serve(async (req) => {
         return respond({error:"Журнал настроек ещё не подключён.",code:"E5_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    if(op==="crm_board_acl_detail_get"||op==="crm_board_acl_detail_save"){
+      const revision=data.configuration_revision;
+      const write=op==="crm_board_acl_detail_save";
+      const validRevision=typeof revision==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(revision)&&BigInt(revision)<=9223372036854775807n;
+      if(!isUuid(data.board_id)||!isUuid(data.profile_id)||(data.version_id!==null&&!isUuid(data.version_id))||
+       (write&&(!validRevision||!isUuid(data.version_id)||!Array.isArray(data.stage_rules)||!Array.isArray(data.fields)||!Array.isArray(data.transitions)||
+       data.stage_rules.length>10000||data.fields.length>10000||data.transitions.length>4000||JSON.stringify([data.stage_rules,data.fields,data.transitions]).length>524288)))
+        return respond({error:"Некорректные правила версии процесса."},400);
+      const params=write?{p_token:token,p_expected_revision:revision,p_board:data.board_id,p_profile:data.profile_id,p_version:data.version_id,p_stage_rules:data.stage_rules,p_fields:data.fields,p_transitions:data.transitions}:
+        {p_token:token,p_board:data.board_id,p_profile:data.profile_id,p_version:data.version_id};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Personal ACL configuration is owner-checked and audited in SQL.
     if (["crm_global_override_get","crm_global_override_set","crm_board_acl_get","crm_board_acl_profile_save"].includes(op)) {
       const revision=data.configuration_revision;

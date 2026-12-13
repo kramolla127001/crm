@@ -11,3 +11,11 @@ export type BoardAclSnapshot={configuration_revision:string;employees:{id:string
 export type AclDraft=Omit<AclProfile,"id">&{id:string|null};
 export const getBoardAcl=(board_id:string)=>gateway<BoardAclSnapshot>("crm_board_acl_get",{board_id});
 export const saveBoardAcl=(board_id:string,configuration_revision:string,draft:AclDraft)=>gateway<{id:string;configuration_revision:string}>("crm_board_acl_profile_save",{board_id,configuration_revision,profile_id:draft.id,kind:draft.kind,name:draft.name,employee_id:draft.employee_id,template_id:draft.template_id,active:draft.active,rules:draft.rules});
+
+export type StageRule=BoardRule&{stage_id:string};
+export type FieldRule={stage_id:string;field_key:string;access:"hidden"|"read"|"edit"};
+export type TransitionRule={from_stage_id:string;to_stage_id:string;allowed:boolean};
+export type VersionRules={stage_rules:StageRule[];fields:FieldRule[];transitions:TransitionRule[]};
+export type AclDetail={configuration_revision:string;versions:{id:string;name:string;version_no:number}[];stages:{id:string;name:string}[];field_definitions:{key:string;label:string}[];edges:{from_stage_id:string;to_stage_id:string;from_name:string;to_name:string}[];rules:VersionRules;inherited:VersionRules};
+export const getAclDetail=(board_id:string,profile_id:string,version_id:string|null)=>gateway<AclDetail>("crm_board_acl_detail_get",{board_id,profile_id,version_id});
+export const saveAclDetail=(board_id:string,profile_id:string,version_id:string,configuration_revision:string,rules:VersionRules)=>gateway<{configuration_revision:string}>("crm_board_acl_detail_save",{board_id,profile_id,version_id,configuration_revision,...rules});
