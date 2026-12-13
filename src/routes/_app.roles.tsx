@@ -8,7 +8,7 @@ import { Plus,Search,ShieldCheck,History,ChevronDown,ChevronUp } from "lucide-re
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { createProcessRole } from "@/lib/api/processes";
-import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, operationScopeLabel, configuredGrant,configuredGrantSummary,roleOperationGroups,roleConfigurationWarnings,
+import { getRoleAdmin, renameRole, saveRoleGrant, toggleScope, grantProblem, operationScopeLabel, configuredGrant,configuredGrantSummary,roleOperationGroups,roleConfigurationWarnings,permissionDomain,
   type Grant, type AdminOperation, type AdminRole, type RoleAdminSnapshot } from "@/lib/api/role-admin";
 
 export const Route = createFileRoute("/_app/roles")({component: RolesPage});
@@ -78,7 +78,7 @@ function Workspace({ownerId}:{ownerId:string}) {
       <Button asChild size="sm" variant="outline"><Link to="/admin-audit"><History className="size-4"/>Журнал настроек</Link></Button>
       <Button size="sm" disabled={disabled} onClick={()=>{setSelected("");setName("");setNotice("");setCreating(true);}}><Plus className="size-4"/>Новая роль</Button>
     </div></div>
-    <p className="text-sm text-muted-foreground">Настраивайте операции и области доступа. Системные роли защищены; новые роли не получают прав автоматически.</p>
+    <p className="text-sm text-muted-foreground">Глобальные разрешения модулей отделены от действующих прав заявок. Системные роли защищены; новые роли не получают прав автоматически.</p>
     {!creating&&!role&&status}
     <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
       <label className="min-w-48 flex-1 space-y-1 text-xs text-muted-foreground">Поиск роли
@@ -117,6 +117,7 @@ function RoleEditor({role,snapshot,disabled,onRename,onSave}:{role:AdminRole;sna
   const [search,setSearch]=useState("");
   const [filter,setFilter]=useState<"all"|"granted"|"denied">("all");
   const groups=roleOperationGroups(snapshot,role,search,filter);
+  const sections=[{domain:"global",title:"Глобальные разрешения",description:"Товары, хранилище, администрирование и аналитика. Пока показаны только операции, доступные через действующий серверный редактор."},{domain:"request",title:"Действующие права заявок",description:"Временно сохраняются на уровне роли до подключения персональной модели доступа в настройках досок."},{domain:"other",title:"Прочие операции",description:"Операции действующего серверного каталога."}] as const;
   const warnings=roleConfigurationWarnings(role,snapshot);
   return <section className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Код роли<Input className="mt-1" value={role.slug} readOnly/></label><div className="space-y-1 text-sm"><p>Состояние</p><p className="rounded-md border bg-background px-3 py-2">{role.active?"Активна":"Отключена"}</p></div></div>
@@ -130,7 +131,13 @@ function RoleEditor({role,snapshot,disabled,onRename,onSave}:{role:AdminRole;sna
     <div className="flex flex-wrap gap-3"><label className="min-w-52 flex-1 text-sm">Поиск операций<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Название или код" /></label>
       <label className="text-sm">Показать<select className="mt-1 block rounded-md border bg-background p-2" value={filter} onChange={e=>setFilter(e.target.value as "all"|"granted"|"denied")}><option value="all">Все операции</option><option value="granted">Выданные</option><option value="denied">Не выданные</option></select></label></div>
     {!groups.length&&<p className="text-sm text-muted-foreground">Нет операций по выбранному фильтру.</p>}
-    <div className="grid items-start gap-3 lg:grid-cols-2">{groups.map(group=><section key={group.group} className="space-y-3 rounded-lg border p-4">
+    {sections.map(section=>{
+      const domainGroups=groups.map(group=>({...group,operations:group.operations.filter(o=>permissionDomain(o.key)===section.domain)})).filter(group=>group.operations.length);
+      if(!domainGroups.length&&section.domain!=="global")return null;
+      return <section key={section.domain} className="space-y-3">
+      <div><h3 className="font-semibold">{section.title}</h3><p className="text-xs text-muted-foreground">{section.description}</p></div>
+      {!domainGroups.length&&<p className="text-sm text-muted-foreground">Нет доступных операций по выбранному фильтру.</p>}
+      <div className="grid items-start gap-3 lg:grid-cols-2">{domainGroups.map(group=><section key={group.group} className="space-y-3 rounded-lg border p-4">
       <h3 className="font-semibold">{group.group}</h3>
       {group.operations.map(o=>{
         const grant=configuredGrant(role,o.key),open=operation===o.key;
@@ -143,7 +150,8 @@ function RoleEditor({role,snapshot,disabled,onRename,onSave}:{role:AdminRole;sna
           {open&&<GrantEditor key={o.key} operation={o} original={grant} snapshot={snapshot} disabled={disabled} onSave={onSave}/>}
         </div>;
       })}
-    </section>)}</div>
+    </section>)}</div></section>;
+    })}
     {warnings.length>0&&<section className="space-y-1 rounded-md border p-3 text-sm"><h3 className="font-medium">Предупреждения конфигурации</h3>{warnings.map(w=><p key={w} className="text-muted-foreground">{w}</p>)}</section>}
     <p className="text-sm text-muted-foreground">Остальные операции появятся после подключения соответствующих серверных функций. Для перехода также необходимо разрешение конкретного перехода в конструкторе.</p>
   </section>;

@@ -8,6 +8,16 @@ export function operationScopeLabel(key:string,scope:AccessScope):string{return 
 export type Grant = { key:string; scopes:AccessScope[]; processes:string[] };
 export type AdminRole = {slug:string; name:string; active:boolean; grants:Grant[]};
 export type AdminOperation = {key:string; label:string; group:string; scopes:AccessScope[]};
+/** Presentation boundary during the migration. Does not grant or revoke permissions. */
+export type PermissionDomain="global"|"request"|"other";
+export function permissionDomain(key:string):PermissionDomain{
+ if(["catalog.view","catalog.create","catalog.edit","catalog.delete","storage.view","storage.manage",
+ "analytics.canonical_view","analytics.publish_reports","analytics.publish_dashboards",
+ "staff.view","employees.manage","security.unlock_accounts","profile.edit_self","profile.change_password"].includes(key))return "global";
+ if(["tasks.create","tasks.view_details","tasks.edit_description","tasks.assign","requests.edit_fields",
+ "requests.transition","requests.approve_transition","history.view","requests.wip_audit_view","requests.wip_override"].includes(key))return "request";
+ return "other";
+}
 export type AdminProcess = {id:string; name:string; active:boolean};
 export type RoleAdminSnapshot = {
   configuration_revision:string; roles:AdminRole[]; operations:AdminOperation[]; processes:AdminProcess[];

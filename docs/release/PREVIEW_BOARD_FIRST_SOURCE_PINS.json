@@ -310,7 +310,7 @@
     },
     {
       "path": "src/routes/_app.roles.tsx",
-      "blob": "59c6b319877d940ddf7c597c8aa9f3901e17e8f4"
+      "blob": "ff3a66b5b6872d3ae3eb6dd0ffa700f01d0ce59a"
     },
     {
       "path": "src/test/roles-page.test.tsx",
@@ -319,6 +319,14 @@
     {
       "path": "docs/quality/TEST_INVENTORY.json",
       "blob": "9af77a43b8847a801ac260222440e8f4cbdeaafd"
+    },
+    {
+      "path": "docs/sql/board_first_personal_acl_foundation.sql",
+      "blob": "d81a6d52a9148859645fbe60613716b2560b6f34"
+    },
+    {
+      "path": "src/lib/api/role-admin.ts",
+      "blob": "1ba236e934f6b5312f425693f5d6f915893c676c"
     }
   ]
 }
