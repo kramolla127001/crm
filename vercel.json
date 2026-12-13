@@ -5,5 +5,10 @@
   "buildCommand": "node scripts/preview-verify-build.mjs --fast-preview",
   "regions": [
     "fra1"
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "preview": false
+    }
+  }
 }
