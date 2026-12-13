@@ -359,6 +359,10 @@
     {
       "path": "src/components/boards/board-stage-access.tsx",
       "blob": "71e3a6c3812380a752e41121468335450c806033"
+    },
+    {
+      "path": "docs/sql/board_first_acl_evaluator.sql",
+      "blob": "9595468123dee29a4a685127c7a6aa44e0534a5c"
     }
   ]
 }
