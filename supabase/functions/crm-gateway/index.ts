@@ -563,6 +563,30 @@ Deno.serve(async (req) => {
         return respond({error:"Журнал настроек ещё не подключён.",code:"E5_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // Personal ACL configuration is owner-checked and audited in SQL.
+    if (["crm_global_override_get","crm_global_override_set","crm_board_acl_get","crm_board_acl_profile_save"].includes(op)) {
+      const revision=data.configuration_revision;
+      const isWrite=op==="crm_global_override_set"||op==="crm_board_acl_profile_save";
+      const validRevision=typeof revision==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(revision)&&BigInt(revision)<=9223372036854775807n;
+      const global=op==="crm_global_override_get"||op==="crm_global_override_set";
+      const nullableUuid=(v:unknown)=>v===null||isUuid(v);
+      if ((isWrite&&!validRevision)||(global?!isUuid(data.user_id):!isUuid(data.board_id)))
+        return respond({error:"Некорректные параметры доступа."},400);
+      if(op==="crm_global_override_set"&&(typeof data.key!=="string"||data.key.length>100||(data.allowed!==null&&typeof data.allowed!=="boolean")))
+        return respond({error:"Некорректное персональное разрешение."},400);
+      if(op==="crm_board_acl_profile_save"&&(!nullableUuid(data.profile_id)||!nullableUuid(data.employee_id)||!nullableUuid(data.template_id)||
+        !["member","template"].includes(data.kind)||(data.name!==null&&(typeof data.name!=="string"||data.name.length>80))||
+        typeof data.active!=="boolean"||!Array.isArray(data.rules)||data.rules.length>55||JSON.stringify(data.rules).length>16000))
+        return respond({error:"Некорректные настройки участника или шаблона."},400);
+      const params=op==="crm_global_override_get"?{p_token:token,p_user:data.user_id}:
+        op==="crm_global_override_set"?{p_token:token,p_expected_revision:revision,p_user:data.user_id,p_key:data.key,p_allowed:data.allowed}:
+        op==="crm_board_acl_get"?{p_token:token,p_board:data.board_id}:
+        {p_token:token,p_expected_revision:revision,p_board:data.board_id,p_profile:data.profile_id,p_kind:data.kind,p_name:data.name,p_employee:data.employee_id,p_template:data.template_id,p_active:data.active,p_rules:data.rules};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="23505")return respond({error:"Такой участник или шаблон уже существует."},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_role_admin_get" || op === "crm_role_grant_set" || op === "crm_role_rename") {
       const revision = data.configuration_revision;
       const isRead = op === "crm_role_admin_get";

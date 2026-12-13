@@ -7,6 +7,7 @@ import { PasswordGeneratorField } from "@/components/admin/password-generator-fi
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import {gateway} from "@/lib/local-client";
+import {EmployeeGlobalPermissions} from "@/components/admin/employee-global-permissions";
 import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,createEmployeeAccount,setEmployeeActive,employeeOnboardingEnabled,
  type OrgSnapshot,type UnitKind,type Employee } from "@/lib/api/organization";
 
@@ -94,6 +95,7 @@ function Workspace({ownerId}:{ownerId:string}){
      onActive={active=>void run(()=>setEmployeeActive(current.id,active,revision),active?"Учётная запись активирована.":"Учётная запись отключена, сессии отозваны.")}
      onRole={role=>void run(()=>assignEmployeeRole(current.id,role,revision),"Роль сотрудника сохранена. Старые сессии отозваны.")}
      onMember={(k,id,active)=>void run(()=>setMembership({configuration_revision:revision,kind:k,unit_id:id,user_id:current.id,active}),"Членство сохранено.")}/>}
+   {current&&!current.protected&&<EmployeeGlobalPermissions key={current.id+":"+revision} ownerId={ownerId} userId={current.id} disabled={disabled} onSaved={()=>void refresh()}/>}
    {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников.</p>}
   </section>
  </div>;

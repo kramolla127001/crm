@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "8e465bf5ca17cb81d49d3fd7823cea830ac650b2"
+      "blob": "be04d7d1c22c830cf0e72ee50240d08eaeda67aa"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -78,7 +78,7 @@
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
-      "blob": "8aea05d83806adcca22ee5a56cc3fab8d370ac78"
+      "blob": "7b3e351e1c10b74162c5f9236d08468730400006"
     },
     {
       "path": "src/components/boards/primary-board-designer.tsx",
@@ -302,7 +302,7 @@
     },
     {
       "path": "src/routes/_app.organization.tsx",
-      "blob": "dd4fed367a6c70a360e8b3b4cda492f8cf94f7f6"
+      "blob": "4731a3202935db9183e2b9ff54341fb26c12d39c"
     },
     {
       "path": "src/test/settings-page.test.tsx",
@@ -335,6 +335,22 @@
     {
       "path": "docs/sql/board_first_global_permissions.sql",
       "blob": "3678230f4f0800fedd34fc8c0a636b475a3b87db"
+    },
+    {
+      "path": "docs/sql/board_first_acl_administration.sql",
+      "blob": "b57b5c1ee6836f5069630d3ad2a6f309b729a0ed"
+    },
+    {
+      "path": "src/lib/api/personal-permissions.ts",
+      "blob": "07a6ea61999bbadedc53845865a10dafdd518a19"
+    },
+    {
+      "path": "src/components/admin/employee-global-permissions.tsx",
+      "blob": "e85838f803baaea498ca4b5fe45466eff4a9c9e9"
+    },
+    {
+      "path": "src/components/boards/board-personal-access.tsx",
+      "blob": "e6c09adb21e7ed7dc78410a6907c7240e1707648"
     }
   ]
 }

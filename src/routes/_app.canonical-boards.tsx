@@ -6,7 +6,7 @@ import {Button} from "@/components/ui/button";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {PrimaryBoardDesigner} from "@/components/boards/primary-board-designer";
 import {BoardEditor} from "@/components/boards/canonical-board-editor";
-import {BoardAudienceSettings} from "@/components/boards/board-audience-settings";
+import {BoardPersonalAccess} from "@/components/boards/board-personal-access";
 import {BoardViewAssignments} from "@/components/boards/board-view-assignments";
 import {BoardDisplaySettings} from "@/components/boards/board-display-settings";
 import {BoardSavedViews} from "@/components/boards/board-saved-views";
@@ -59,7 +59,7 @@ function BoardConfiguration({boardId,userId,onEdit,onRefresh}:{boardId:string;us
  const disabled=board.isFetching||display.isFetching;
  return <section className="space-y-3 rounded-lg border p-4">
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{board.data.name}</h2><Button variant="outline" disabled={disabled} onClick={onEdit}>Колонки, название и роли</Button></div>
-  <BoardAudienceSettings userId={userId} boardId={boardId} disabled={disabled} onSaved={()=>void onRefresh()}/>
+  <BoardPersonalAccess userId={userId} boardId={boardId} disabled={disabled} onSaved={()=>void onRefresh()}/>
   <BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={disabled} onRefresh={reload}/>
   <BoardSavedViews shared manageFilters userId={userId} boardId={boardId} columns={board.data.columns} filters={defaultBoardFilters} personalFields={null} disabled={disabled} onApply={()=>{}}/>
   <BoardViewAssignments userId={userId} boardId={boardId} disabled={disabled}/>
