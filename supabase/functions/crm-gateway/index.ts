@@ -483,6 +483,18 @@ Deno.serve(async (req) => {
       if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Список доступа сотрудника ещё не подключён.",code:"EMPLOYEE_BOARD_ACCESS_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // Security of existing accounts; no activation, no credential output.
+    if(op==="crm_employee_security_get"||op==="crm_employee_security_set"){
+      const read=op==="crm_employee_security_get",revision=data.configuration_revision;
+      if(!isUuid(data.user_id)||(!read&&(typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
+        (data.action!=="lock"&&data.action!=="unlock")||!data.expected||typeof data.expected!=="object"||Array.isArray(data.expected))))
+        return respond({error:"Некорректное состояние сотрудника. Обновите карточку."},400);
+      const params=read?{p_token:token,p_user:data.user_id}:{p_token:token,p_user:data.user_id,p_expected_revision:revision,p_expected:data.expected,p_action:data.action};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Состояние безопасности изменилось. Обновите карточку.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Управление блокировками ещё не подключено.",code:"EMPLOYEE_SECURITY_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Owner-bound profile fields; separate from account creation/activation.
     if (op === "crm_employee_profile_get" || op === "crm_employee_profile_set") {
       const read=op==="crm_employee_profile_get", revision=data.configuration_revision;

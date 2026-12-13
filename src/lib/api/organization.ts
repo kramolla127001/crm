@@ -37,3 +37,9 @@ export type EmployeeProfileSnapshot={id:string;protected:boolean;configuration_r
 export const getEmployeeProfile=(user_id:string)=>gateway<EmployeeProfileSnapshot>("crm_employee_profile_get",{user_id});
 export const saveEmployeeProfile=(user_id:string,configuration_revision:string,expected:EmployeeProfileValues,values:EmployeeProfileValues)=>
  gateway<{configuration_revision:string;changed:boolean}>("crm_employee_profile_set",{user_id,configuration_revision,expected,...values});
+
+export type EmployeeSecurityState={active:boolean;failed_logins:number;locked_until:string|null;permanently_locked:boolean;lock_started_at:string|null;password_changed_at:string};
+export type EmployeeSecuritySnapshot={configuration_revision:string;state:EmployeeSecurityState;is_locked:boolean};
+export const getEmployeeSecurity=(user_id:string)=>gateway<EmployeeSecuritySnapshot>("crm_employee_security_get",{user_id});
+export const setEmployeeSecurity=(user_id:string,configuration_revision:string,expected:EmployeeSecurityState,action:"lock"|"unlock")=>
+ gateway<{configuration_revision:string;changed:boolean}>("crm_employee_security_set",{user_id,configuration_revision,expected,action});

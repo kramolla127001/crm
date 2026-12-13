@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "88ea1642b623cb634c81f5941056f0c92bf56839"
+      "blob": "7172e9ff444f0adf27f9dfdc261ec18c24ac4f74"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -434,7 +434,7 @@
     },
     {
       "path": "src/components/admin/organization-workspace.tsx",
-      "blob": "ee47c67ffa99cf0db0ede582e50c82296b675006"
+      "blob": "13357229e8b9c0a070f4cf555e72607425aee73e"
     },
     {
       "path": "docs/sql/board_first_employee_profile_admin.sql",
@@ -442,11 +442,11 @@
     },
     {
       "path": "src/lib/api/organization.ts",
-      "blob": "e54d9371b85c1d613a2a78d246851d0925325142"
+      "blob": "1710741db0c1717d982b17995dcc3bf658850446"
     },
     {
       "path": "src/lib/local-client.ts",
-      "blob": "ac95b4e5a5abb871f9fc8d112d98a0a4c7018304"
+      "blob": "75a4bbae8e3cb52c7008b55c7fbabc8168456b2c"
     },
     {
       "path": "src/components/admin/employee-profile-editor.tsx",
@@ -459,6 +459,18 @@
     {
       "path": "src/components/admin/employee-board-access.tsx",
       "blob": "34a646421b783cbcf6e3bcbc9cdd29d4b2480080"
+    },
+    {
+      "path": "docs/sql/board_first_employee_security.sql",
+      "blob": "e43a8d42e79a02a2f6c80778030a1daf5af70d48"
+    },
+    {
+      "path": "src/lib/login-lockout.ts",
+      "blob": "eba3401be05603a0e271f8e4724d5934b2ef0bd8"
+    },
+    {
+      "path": "src/components/admin/employee-security-editor.tsx",
+      "blob": "9fc3137a1175dc680c9f74aeb7ed305eca1bfce1"
     }
   ]
 }

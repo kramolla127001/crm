@@ -20,7 +20,7 @@ export function loginNotice(error:{message:string;code?:string;details?:LoginFai
  }
  if(code==="ACCOUNT_LOCKED_PERMANENT") return {
   title:"Учётная запись заблокирована бессрочно",
-  message:"Превышен лимит: 6 неудачных попыток входа. Самостоятельно восстановить доступ нельзя. Обратитесь к суперпользователю или техническому специалисту.",
+  message:(typeof error.details?.failed_logins==="number"&&error.details.failed_logins<6?"Вход заблокирован администратором. ":"Превышен лимит: 6 неудачных попыток входа. ")+"Самостоятельно восстановить доступ нельзя. Обратитесь к суперпользователю.",
   severity:"danger",locked:true,
  };
  if(code==="ACCOUNT_LOCKED_TEMP"){

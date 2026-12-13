@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordGeneratorField } from "@/components/admin/password-generator-field";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
-import {gateway} from "@/lib/local-client";
+import {EmployeeSecurityEditor} from "@/components/admin/employee-security-editor";
 import {EmployeeBoardAccess} from "@/components/admin/employee-board-access";
 import {EmployeeProfileEditor} from "@/components/admin/employee-profile-editor";
 import {EmployeeGlobalPermissions} from "@/components/admin/employee-global-permissions";
@@ -44,6 +44,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
    void client.invalidateQueries({queryKey:["profile",ownerId]});
    void client.invalidateQueries({queryKey:["profiles"]});
    void client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});
+   void client.invalidateQueries({queryKey:["crm-employee-security",ownerId]});
    void client.invalidateQueries({queryKey:["crm-role-admin",ownerId]});
    void client.invalidateQueries({queryKey:["crm-process-editor",ownerId]});
   }catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить изменения");setReload(true);}
@@ -51,7 +52,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
  }
  async function refresh(){
   if(running.current)return;running.current=true;setBusy(true);setError("");setNotice("");
-  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());await client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});setReload(false);}
+  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());await client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});await client.invalidateQueries({queryKey:["crm-employee-security",ownerId]});setReload(false);}
   catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить данные");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
@@ -102,7 +103,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
    <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={disabled} onChange={e=>setEmployee(e.target.value)}><option value="">Выберите сотрудника</option>{(current&&!visibleEmployees.some(p=>p.id===current.id)?[current,...visibleEmployees]:visibleEmployees).map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
    {current&&<EmployeeProfileEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
    {current?.protected&&<p className="text-sm text-muted-foreground">Учётная запись владельца защищена от изменений роли и членства.</p>}
-   {current&&!current.protected&&<AccountRecovery key={current.id+":"+revision} employee={current} disabled={disabled} onUnlock={()=>void run(()=>gateway("account_security_unlock",{user_id:current.id}),"Блокировка входа снята. Активность учётной записи не изменена.")} onReset={password=>void run(()=>gateway("reset_password",{user_id:current.id,new_password:password}),"Пароль сброшен.")}/>}
+   {current&&!current.protected&&<EmployeeSecurityEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
    {current&&!current.protected&&<EmployeeEditor key={current.id+":"+revision} employee={current} snapshot={snapshot} disabled={disabled}
      onActive={active=>void run(()=>setEmployeeActive(current.id,active,revision),active?"Учётная запись активирована.":"Учётная запись отключена, сессии отозваны.")}
      onRole={role=>void run(()=>assignEmployeeRole(current.id,role,revision),"Роль сотрудника сохранена. Старые сессии отозваны.")}
@@ -162,13 +163,3 @@ function EmployeeCreateForm({disabled,onCreate}:{disabled:boolean;onCreate:(logi
  </div>;
 }
 
-function AccountRecovery({employee,disabled,onUnlock,onReset}:{employee:Employee;disabled:boolean;onUnlock:()=>void;onReset:(password:string)=>void}){
- const [password,setPassword]=useState("");
- return <details className="space-y-3 rounded-md border p-3"><summary className="cursor-pointer font-medium">Безопасность учётной записи</summary>
-  {employee.locked&&<Button type="button" variant="outline" disabled={disabled} onClick={()=>{if(window.confirm("Снять блокировку входа без активации сотрудника?"))onUnlock();}}>Разблокировать вход</Button>}
-  <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(!disabled&&password.length>=12&&password.length<=256&&window.confirm("Сбросить пароль сотрудника?")){onReset(password);setPassword("");}}}>
-   <label className="text-sm">Новый пароль<Input className="mt-1" type="password" autoComplete="new-password" value={password} maxLength={256} disabled={disabled} onChange={e=>setPassword(e.target.value)}/></label>
-   <Button type="submit" variant="outline" disabled={disabled||password.length<12||password.length>256}>Сбросить пароль</Button>
-  </form>
- </details>;
-}
