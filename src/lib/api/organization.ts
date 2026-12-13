@@ -20,9 +20,9 @@ export function membershipActive(snapshot:OrgSnapshot,kind:UnitKind,unitId:strin
   return snapshot.memberships.some(m=>m.kind===kind&&m.unit_id===unitId&&m.user_id===userId&&m.active);
 }
 
-// Release boundary: E5 account lifecycle is not approved for E3/E4 Preview.
-// Only a separately reviewed source change may enable it. No environment toggle.
-export const employeeOnboardingEnabled:boolean=false;
+// Approved for the coordinated Board-first Preview source only.
+// Deployment remains separate; no environment toggle or historical release approval.
+export const employeeOnboardingEnabled:boolean=true;
 export async function createEmployeeAccount(login:string,name:string,password:string,configuration_revision:string){
  if(!employeeOnboardingEnabled)throw new Error("Создание сотрудников не включено в текущий релиз.");
  return gateway<{id:string;configuration_revision:string}>("crm_employee_create",{login,name,password,configuration_revision});

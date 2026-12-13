@@ -6,9 +6,9 @@
     "project_ref": "viyntuqohngjqdtdlnhg"
   },
   "observed_at": "2026-12-14",
-  "source_basis": "1b03ebf0852f055a7fcfa3e2d381a5eb4525e4c9",
+  "source_basis": "7d4373b6206d0a3c75301e8dbe9a2e336b644202",
   "scope": "board_first_*, board_view_*, board_cards_priority",
-  "comparison": "Git SHA-1 blob of UTF-8 statements joined with LF, as recorded by Supabase; exact match to the repository file after restoring the two initial publication entries",
+  "comparison": "Git SHA-1 blob of UTF-8 statements joined with LF, as recorded by Supabase; exact match to the repository file after restoring the two initial publication entries. Includes the separately approved employee lifecycle migration.",
   "migrations": [
     {
       "version": "20261210000639",
@@ -273,11 +273,15 @@
       "name": "board_first_employee_profile_reconciliation",
       "path": "docs/sql/board_first_employee_profile_reconciliation.sql",
       "blob": "020f499a8260a47d6c773da3533ecb8e98e94d45"
+    },
+    {
+      "version": "20261213221912",
+      "name": "board_first_employee_lifecycle",
+      "path": "docs/sql/board_first_employee_lifecycle.sql",
+      "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
     }
   ],
-  "excluded": [
-    "docs/e1/employee-onboarding.candidate.sql"
-  ],
+  "excluded": [],
   "historical_replay_approved": false,
   "production_approved": false
 }

@@ -50,18 +50,19 @@ for(const m of ledger.migrations){
  if(!/^[0-9]{14}$/.test(m.version)||m.version<=previousVersion||!/^(board_first_[a-z0-9_]+|board_view_[a-z0-9_]+|board_cards_priority)$/.test(m.name)||migrationNames.has(m.name)||m.path!=="docs/sql/"+m.name+".sql"||pinByPath.get(m.path)!==m.blob||!m.blob)throw Error("Invalid recorded migration mapping");
  previousVersion=m.version;migrationNames.add(m.name);migrationPaths.add(m.path);
 }
-for(const p of required.filter(p=>/^docs\\/sql\\/board_(first_|view_|cards_priority).*\\.sql$/.test(p)))if(!migrationPaths.has(p))throw Error("Migration source missing from ledger "+p);
+for(const p of required.filter(p=>p.startsWith("docs/sql/")&&/^board_(first_|view_|cards_priority).*\.sql$/.test(p.slice("docs/sql/".length))))if(!migrationPaths.has(p))throw Error("Migration source missing from ledger "+p);
 
-// The current source package must not accidentally include the excluded
-// employee lifecycle dispatch. The candidate is separate from the live release.
-for(const p of ["src/lib/api/organization.ts","docs/e1/employee-onboarding.candidate.sql","scripts/verify-board-first-preview.mjs"])
- if(!seen.has(p))throw Error("Missing employee lifecycle boundary pin "+p);
+// The separately approved lifecycle must be present in the recorded ledger.
+const lifecyclePath="docs/sql/board_first_employee_lifecycle.sql";
+for(const p of ["src/lib/api/organization.ts","docs/e1/employee-onboarding.candidate.sql",lifecyclePath,"scripts/verify-board-first-preview.mjs"])
+ if(!seen.has(p))throw Error("Missing lifecycle source pin "+p);
+if(!migrationNames.has("board_first_employee_lifecycle")||pinByPath.get(lifecyclePath)!==pinByPath.get("docs/e1/employee-onboarding.candidate.sql"))throw Error("Employee lifecycle migration/source mismatch");
 const lifecycleClient=readFileSync(join(root,"src/lib/api/organization.ts"),"utf8");
 const lifecycleGateway=readFileSync(join(root,gateway,"index.ts"),"utf8");
-if(!lifecycleClient.includes("employeeOnboardingEnabled:boolean=false"))
- throw Error("Employee lifecycle UI must remain disabled");
-if(!lifecycleGateway.includes('if (op === "crm_employee_create" || op === "crm_employee_active_set") {\n      return respond({error:"Создание и изменение активности сотрудников пока не подключены.",code:"E5_NOT_AVAILABLE"},503);\n    }'))
- throw Error("Employee lifecycle gateway must explicitly refuse the excluded operations");
-if(/\b(?:local_crm_employee_create|local_crm_employee_active_set)\b/.test(lifecycleGateway))
- throw Error("Excluded employee lifecycle RPC dispatch present in Gateway");
+if(!lifecycleClient.includes("employeeOnboardingEnabled:boolean=true")||
+ !lifecycleGateway.includes('admin.rpc("local_crm_employee_create",')||
+ !lifecycleGateway.includes('admin.rpc("local_crm_employee_active_set",')||
+ !lifecycleGateway.includes('if (op === "register") return respond({ error: "Самостоятельная регистрация отключена" }, 403);')||
+ lifecycleGateway.includes('code:"E5_NOT_AVAILABLE"'))
+ throw Error("Employee lifecycle source integration mismatch");
 console.log("BOARD_FIRST_PREVIEW_PINS_OK count="+seen.size+"; historical release not approved");

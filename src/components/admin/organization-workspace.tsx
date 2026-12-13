@@ -106,9 +106,9 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
   </section>}
   {section==="employees"&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Учётные записи</h2>
-   {employeeOnboardingEnabled?<EmployeeCreateForm disabled={disabled} onCreate={(login,name,password)=>void run(async()=>{
+   {employeeOnboardingEnabled?<EmployeeCreateForm disabled={navigationLocked} onCreate={(login,name,password)=>void run(async()=>{
     const created=await createEmployeeAccount(login,name,password,revision);
-    setEmployee(created.id);
+    setEmployee(created.id);setEmployeeTab("role");setEmployeeSearch("");setEmployeeStatus("all");
    },"Учётная запись создана в отключённом состоянии. Назначьте роль и активируйте сотрудника.")}/>:<p className="text-sm text-muted-foreground">Создание и активация сотрудников недоступны до отдельного релиза.</p>}
 
    <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Поиск по имени или роли<Input className="mt-1" value={employeeSearch} onChange={e=>{setEmployeeSearch(e.target.value);setEmployee("");setEmployeeTab("profile");}} disabled={navigationLocked}/></label><label className="text-sm">Статус<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeStatus} onChange={e=>{const value=e.target.value;setEmployeeStatus(value==="active"||value==="inactive"||value==="locked"?value:"all");setEmployee("");setEmployeeTab("profile");}} disabled={navigationLocked}><option value="all">Все</option><option value="active">Активные</option><option value="inactive">Отключённые</option><option value="locked">Заблокированные</option></select></label></div>
@@ -151,6 +151,8 @@ function EmployeeEditor({employee,snapshot,disabled,onRole,onMember,onActive}:{e
     {employee.active?"Отключить":"Активировать"}
    </Button>}
    {!employee.active&&employee.locked&&<p className="text-sm text-muted-foreground">Сначала устраните блокировку через отдельный механизм безопасности.</p>}
+   {!employee.active&&!roles.some(r=>r.slug===employee.role)&&<p className="text-sm text-muted-foreground">Назначьте и сохраните активную бизнес-роль перед активацией.</p>}
+   {!employee.active&&!employee.locked&&roles.some(r=>r.slug===employee.role)&&<p className="text-sm text-muted-foreground">Можно активировать без рабочих разрешений. Доступ к модулям и Canvas назначается отдельно.</p>}
   </div>
   <p className="text-sm text-muted-foreground">Изменение роли не активирует и не разблокирует учётную запись. Членство изменяется отдельно.</p>
   {snapshot.departments.map(d=><div key={d.id} className="space-y-2 rounded-md border p-3">

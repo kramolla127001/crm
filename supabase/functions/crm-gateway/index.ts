@@ -535,10 +535,37 @@ Deno.serve(async (req) => {
       if(error?.code==="PGRST202"||error?.code==="42883") return respond({error:"Редактирование профиля ещё не подключено.",code:"EMPLOYEE_PROFILE_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
-    // Employee lifecycle remains excluded from the current Board-first release.
-    // The reviewed candidate SQL is not an applied migration or a runtime toggle.
+    // Owner-approved Preview lifecycle. The SQL RPC checks the bound owner,
+    // revision and target state. Never log inputs or return credentials.
     if (op === "crm_employee_create" || op === "crm_employee_active_set") {
-      return respond({error:"Создание и изменение активности сотрудников пока не подключены.",code:"E5_NOT_AVAILABLE"},503);
+      const revision=data.configuration_revision;
+      if(typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n)
+        return respond({error:"Обновите настройки сотрудников.",code:"INVALID_REVISION"},400);
+      const create=op==="crm_employee_create";
+      if(create && (typeof data.login!=="string"||!/^[a-z][a-z0-9_.-]{2,39}$/.test(data.login.trim().toLowerCase())||
+        typeof data.name!=="string"||data.name.trim().length<2||data.name.trim().length>160||
+        typeof data.password!=="string"||data.password.length<12||data.password.length>256))
+        return respond({error:"Проверьте логин, имя и требования к паролю."},422);
+      if(!create&&(!isUuid(data.user_id)||typeof data.active!=="boolean"))
+        return respond({error:"Некорректный сотрудник или состояние учётной записи."},422);
+      const response=create
+        ?await admin.rpc("local_crm_employee_create",{p_token:token,p_expected_revision:revision,p_login:data.login.trim().toLowerCase(),p_name:data.name.trim(),p_password:data.password})
+        :await admin.rpc("local_crm_employee_active_set",{p_token:token,p_expected_revision:revision,p_user:data.user_id,p_active:data.active});
+      const {data:result,error}=response;
+      if(error){
+        if(error.code==="23505"&&create)return respond({error:"Такой логин уже существует.",code:"EMPLOYEE_LOGIN_DUPLICATE"},422);
+        if(error.code==="40001")return respond({error:"Настройки изменились. Обновите карточку.",code:"CONFIGURATION_CONFLICT"},409);
+        if(error.code==="55000"&&!create)return respond({error:"Для активации нужна активная бизнес-роль и отсутствие блокировки входа.",code:"EMPLOYEE_ACTIVATION_BLOCKED"},409);
+        if(error.code==="28000")return respond({error:"Сессия истекла."},401);
+        if(error.code==="42501")return respond({error:"Операция доступна только системному владельцу для незащищённой учётной записи."},403);
+        if(error.code==="22023")return respond({error:"Проверьте параметры операции."},422);
+        if(error.code==="PGRST202"||error.code==="42883")return respond({error:"Серверный обработчик сотрудников недоступен.",code:"EMPLOYEE_LIFECYCLE_NOT_AVAILABLE"},503);
+        return respond({error:"Не удалось подтвердить операцию. Обновите список сотрудников перед повтором."},500);
+      }
+      // Whitelist the receipt rather than forwarding arbitrary RPC content.
+      if(typeof result?.configuration_revision!=="string"||(create?!isUuid(result?.id):typeof result?.changed!=="boolean"))
+        return respond({error:"Операция не подтверждена. Обновите список сотрудников."},502);
+      return respond({data:create?{id:result.id,configuration_revision:result.configuration_revision}:{changed:result.changed,configuration_revision:result.configuration_revision}});
     }
     if (op === "crm_org_get" || op === "crm_org_unit_save" || op === "crm_org_membership_set" || op === "crm_employee_role_set") {
       const revision = data.configuration_revision;
