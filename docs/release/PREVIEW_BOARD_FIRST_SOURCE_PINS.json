@@ -367,6 +367,10 @@
     {
       "path": "docs/sql/board_first_acl_request_activation.sql",
       "blob": "b17bfba833e58014d668d8f52fc4ab5ca498f369"
+    },
+    {
+      "path": "docs/sql/board_first_acl_board_projection.sql",
+      "blob": "9cd707642948b7ea1dfcaa69a1a6e768bfeb8a3c"
     }
   ]
 }
