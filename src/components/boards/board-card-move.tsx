@@ -30,7 +30,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const choice=choices.find(c=>c.to_stage_id===selected);
   const terminal=choice?.terminal===true;
   const detail=useQuery({queryKey:["canonical-request-detail",userId,source.request_id,source.board_id],queryFn:()=>getRequest(source.request_id,source.board_id),enabled:handoff&&!!choice,...requestAccessRefresh});
-  const canAssign=choice?.can_assign_responsible===true&&detail.data?.can_assign_responsible===true&&detail.data.revision===source.revision;
+  const canAssign=choice?.can_assign_responsible===true&&!detail.isError&&detail.data?.can_assign_responsible===true&&detail.data.revision===source.revision;
   const participants=useQuery({queryKey:["canonical-handoff-candidates",userId,source.request_id,source.revision,selected,offset,source.board_id],queryFn:()=>listHandoffCandidates(source.request_id,selected,offset,source.board_id),enabled:handoff&&!!choice&&!terminal&&canAssign,...requestAccessRefresh});
   const candidates=participants.data?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
   const required=choice?.responsible_required===true;
@@ -43,9 +43,10 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const controlsLocked=busy||uncertain||options.isFetching||options.isError||!consistent;
   const locked=controlsLocked||handoffLocked;
   const requiredBlocked=required&&(!handoff||!nextEmployees.length);
+  const accessBlocked=handoff?choice?.can_handoff!==true:choice?.can_transition_without_responsibles!==true;
   const capacityBlocked=choice?.wip_capacity_reached===true&&!(handoff&&useOverride&&reason.trim());
   async function submit(){
-    if(running.current||locked||requiredBlocked||capacityBlocked||!choice||choice.blocked_reason||(choice.require_confirmation&&!confirmed))return;
+    if(running.current||locked||requiredBlocked||capacityBlocked||accessBlocked||!choice||choice.blocked_reason||(choice.require_confirmation&&!confirmed))return;
     running.current=true;setBusy(true);setError("");
     try{
       const command={...source,target_column_id:choice.column_id,to_stage_id:choice.to_stage_id,confirmed:choice.require_confirmation&&confirmed};
@@ -93,7 +94,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     {uncertain&&<p className="text-sm">Результат операции требует проверки. Обновите доску перед новой попыткой.</p>}
     <div className="flex flex-wrap gap-2">
-      <Button type="button" disabled={locked||requiredBlocked||capacityBlocked||!choice||!!choice.blocked_reason||(choice.require_confirmation&&!confirmed)} onClick={()=>void submit()}>{busy?"Сохранение…":"Переместить"}</Button>
+      <Button type="button" disabled={locked||requiredBlocked||capacityBlocked||accessBlocked||!choice||!!choice.blocked_reason||(choice.require_confirmation&&!confirmed)} onClick={()=>void submit()}>{busy?"Сохранение…":"Переместить"}</Button>
       <Button type="button" variant="outline" disabled={busy} onClick={()=>onRefresh("")}>Обновить доску</Button>
       <Button type="button" variant="outline" disabled={busy||uncertain} onClick={onClose}>Отмена</Button>
     </div>

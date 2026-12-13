@@ -225,8 +225,10 @@ function RequestEditor({value,userId,boardId,disabled,onSave,onTransition,onResp
   {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните или отмените изменения описания и полей.</p>}
   {!value.transitions.length&&<p className="text-sm text-muted-foreground">Нет разрешённых переходов на текущем этапе.</p>}
   <div className="flex flex-wrap gap-2">{value.transitions.map(t=><div key={t.to_stage_id} className="space-y-1">
-   <Button variant="outline" disabled={disabled||dirty||!!t.blocked_reason||t.responsible_required===true} onClick={()=>{if(t.require_confirmation&&!window.confirm("Выполнить переход: "+t.name+"?"))return;onTransition(t.to_stage_id,t.require_confirmation);}}>{t.name}</Button>
+   <Button variant="outline" disabled={disabled||dirty||!!t.blocked_reason||t.can_transition_without_responsibles!==true} onClick={()=>{if(t.require_confirmation&&!window.confirm("Выполнить переход: "+t.name+"?"))return;onTransition(t.to_stage_id,t.require_confirmation);}}>{t.name}</Button>
    {t.responsible_required&&<p className="text-xs text-muted-foreground">Используйте передачу с ответственными.</p>}
+   {t.can_handoff===false&&<p className="text-xs text-muted-foreground">Недостаточно прав для изменения ответственности.</p>}
+   {t.wip_capacity_reached===true&&<p className="text-xs text-muted-foreground">Достигнут лимит WIP. {t.can_override_wip===true?"Используйте передачу с указанием причины.":"Переход сейчас недоступен."}</p>}
    {t.blocked_reason&&<p className="text-xs text-muted-foreground">{blockedReason(t.blocked_reason)}</p>}
    {!!t.missing_required_fields?.length&&<p className="text-xs">Заполните: {t.missing_required_fields.map(f=>f.label).join(", ")}.</p>}
   </div>)}</div>

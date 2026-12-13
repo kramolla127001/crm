@@ -66,7 +66,7 @@
     },
     {
       "path": "src/lib/api/requests.ts",
-      "blob": "56ef87731a497e94476ce5ccd62c96cc506b8613"
+      "blob": "f8e919812a4ce4a9e05e744dda6a1a4e0343e7e0"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
@@ -226,7 +226,7 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "bbd68b1cdfd19d1c5f6325ca11adb6d70a48875d"
+      "blob": "7a8dd1a598923ad29315335abb58d72f7a124ac7"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
@@ -410,7 +410,7 @@
     },
     {
       "path": "src/components/requests/request-handoff.tsx",
-      "blob": "7694609e8622b1d08dd24caba52b71b55a0900e6"
+      "blob": "47e93cd6f9461b6ed51722a9d7c86bc8af2e6d96"
     },
     {
       "path": "src/components/requests/request-wip-audit.tsx",
@@ -518,7 +518,7 @@
     },
     {
       "path": "src/components/boards/board-card-move.tsx",
-      "blob": "21a8d5951300a031e904e3d3ada39f25a73a0b96"
+      "blob": "62318269ae5536930a5431099ccec2ed5f324ba8"
     },
     {
       "path": "docs/sql/board_first_acl_history_projection.sql",
@@ -599,6 +599,14 @@
     {
       "path": "docs/release/BOARD_FIRST_GATEWAY_RPC_ALIGNMENT.md",
       "blob": "ee7687774b2c9c75a2cee1fddaf3eb5d905f7111"
+    },
+    {
+      "path": "docs/sql/board_first_acl_transition_client_contract.sql",
+      "blob": "fb5c42a8671df69bd6421b185e3d0b782a7a1146"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_TRANSITION_CLIENT_CONTRACT.md",
+      "blob": "cbe55f9bc6b8c967cc169b24b8fd6f884e45703b"
     }
   ]
 }
