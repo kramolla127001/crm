@@ -290,7 +290,7 @@
     },
     {
       "path": "src/routes/_app.tsx",
-      "blob": "5dbd360cc04114563f65006bbc49dd3998657fae"
+      "blob": "f87e5ea51fbdca2f38819cba0718d7b14158daaa"
     },
     {
       "path": "src/routes/_app.canonical-analytics.tsx",
@@ -446,7 +446,7 @@
     },
     {
       "path": "src/lib/local-client.ts",
-      "blob": "113c5a9dab5bc9280e07679b0bbb29d29822e63f"
+      "blob": "1107ac29ceb7a7fd41a32df916cd253a032ede9b"
     },
     {
       "path": "src/components/admin/employee-profile-editor.tsx",
@@ -542,7 +542,7 @@
     },
     {
       "path": "src/components/storage/storage-browser.tsx",
-      "blob": "61ee4a8d1262de83240c77149423bea8458b7b04"
+      "blob": "9c4f7bc18968dfe7f10b4d4a16dab381b33ea979"
     },
     {
       "path": "src/routes/_app.storage.tsx",
@@ -551,6 +551,22 @@
     {
       "path": "docs/release/BOARD_FIRST_STORAGE_BOUNDARY.md",
       "blob": "b440da2b94069e0c241753970109ea8b61c4b415"
+    },
+    {
+      "path": "docs/sql/board_first_global_access_revision.sql",
+      "blob": "301d4f7266517e9477acedf49b4365f820130189"
+    },
+    {
+      "path": "src/lib/types.ts",
+      "blob": "442ca51c64970f54665a9ae464746110183c53fd"
+    },
+    {
+      "path": "src/hooks/use-auth.tsx",
+      "blob": "c7f87d07fc63152dade26a118d2a5563c401cd7d"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_CLIENT_ACCESS_REFRESH.md",
+      "blob": "d1ba36d6efa2e47112bdffb72cc5cdd94d5eb3ea"
     }
   ]
 }

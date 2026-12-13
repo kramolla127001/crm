@@ -63,6 +63,13 @@ export function assertLocalSession(expected:LocalSession|null):void {
     throw new LocalApiError("Сессия изменилась. Повторите действие.",409,"CRM_SESSION_CHANGED");
 }
 
+// A response started before a known access change must not repopulate the UI.
+let accessEpoch=0;
+export function advanceLocalAccessEpoch():void { accessEpoch++; }
+function assertLocalAccessEpoch(expected:number):void {
+ if(expected!==accessEpoch)throw new LocalApiError("Разрешения изменились. Обновите данные.",409,"CRM_ACCESS_CHANGED");
+}
+
 // The task modal can mount many independent queries at once. Limit only
 // read-only calls so a burst of detail queries does not flood one Edge worker.
 // Mutations (especially status changes) are never queued behind these reads.
@@ -95,14 +102,16 @@ function withReadSlot<T>(work: () => Promise<T>): Promise<T> {
 
 export async function gateway<T = unknown>(op: string, data: Record<string, unknown> = {}): Promise<T> {
   const read=READ_OPS.has(op);
-  const readSession=read?currentLocalSession():null;
+  const initiatedSession=currentLocalSession();
+  const initiatedEpoch=accessEpoch;
   const request = async (): Promise<T> => {
-  if(read)assertLocalSession(readSession);
+  assertLocalSession(initiatedSession);
+  if(op!=="me"&&op!=="login"&&op!=="logout")assertLocalAccessEpoch(initiatedEpoch);
   const timeoutMs = op === "task_command" ? 20_000 : READ_OPS.has(op) ? 25_000 : null;
   const controller = timeoutMs ? new AbortController() : null;
   const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs!) : null;
   try {
-  const session = read?readSession:currentLocalSession();
+  const session = initiatedSession;
   const response = await fetch(CRM_API_URL, {
     method: "POST",
     headers: {
@@ -120,7 +129,7 @@ export async function gateway<T = unknown>(op: string, data: Record<string, unkn
     locked_until?: string; permanent?: boolean;
     retry_after?: number;
   };
-  if(read)assertLocalSession(readSession);
+  if(op!=="login"&&op!=="logout")assertLocalSession(initiatedSession);
   if (!response.ok || payload.error) {
     if (response.status === 401 && session && op !== "login" && currentLocalSession()?.token === session.token) setLocalSession(null);
     throw new LocalApiError(payload.error || `Ошибка сервера (${response.status})`, response.status, payload.code, {
@@ -131,6 +140,7 @@ export async function gateway<T = unknown>(op: string, data: Record<string, unkn
       ...(payload.retry_after !== undefined ? {retry_after:payload.retry_after} : {}),
     });
   }
+  if(op!=="me"&&op!=="login"&&op!=="logout")assertLocalAccessEpoch(initiatedEpoch);
   return payload.data as T;
   } catch(error) {
     if (controller?.signal.aborted) {
@@ -146,7 +156,8 @@ export async function gateway<T = unknown>(op: string, data: Record<string, unkn
     if (timeout !== null) clearTimeout(timeout);
   }
   };
-  return read ? withReadSlot(request) : request();
+  // Session/permission heartbeat must not wait behind queued business reads.
+  return read&&op!=="me" ? withReadSlot(request) : request();
 }
 
 export async function signInLocal(login: string, password: string) {
@@ -290,7 +301,10 @@ export async function uploadLocalStylistStorageImage(folder:string,file:File):Pr
  const body=await response.json().catch(()=>({})) as {
   data?:{ok:boolean;path:string;catalog_synced:boolean};error?:string;code?:string;
  };
- if(!response.ok||!body.data?.ok)
+ assertLocalSession(session);
+ if(!response.ok||!body.data?.ok){
+  if(response.status===401&&currentLocalSession()?.token===session.token)setLocalSession(null);
   throw new LocalApiError(body.error||"Не удалось загрузить фотографию",response.status,body.code);
+ }
  return body.data;
 }

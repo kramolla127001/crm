@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { profile, profileLoading, profileError, refetchProfile, signOut, user } = useAuth();
+  const { ready, session, profile, profileLoading, profileError, refetchProfile, signOut, user } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const taskViewSearch=useRouterState({select:state=>
     (state.location.search as {view?:string})["view"]});
@@ -36,7 +36,9 @@ function AppLayout() {
   const pageKanban=isKanbanPageScroll(isTaskList,currentView,profile?.kanban_scroll_mode);
   const isFixedWorkspace=(isTaskList&&!pageKanban)||pathname==="/storage";
 
-  if (profileLoading) return <div className="min-h-screen"><LoadingState label="Загружаем профиль…" /></div>;
+  if (!ready||profileLoading) return <div className="min-h-screen"><LoadingState label="Загружаем профиль…" /></div>;
+
+  if (!session) return <Gate icon={<UserX className="size-6"/>} title="Сессия завершена" text="Войдите заново для продолжения работы." onRetry={()=>void signOut()} onSignOut={signOut}/>;
 
   if (profileError || !profile)
     return (

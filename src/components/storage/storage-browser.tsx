@@ -8,7 +8,7 @@ import {createStylistStorageFolder,fetchStylistStorage,uploadStylistStorageFile,
 import {validateStylistStorageFolderName,validateStylistStorageImage} from "@/lib/stylist-storage-write";
 import {toast} from "@/lib/toast";
 import {cn} from "@/lib/utils";
-import {LocalApiError} from "@/lib/local-client";
+import {LocalApiError,currentLocalSession,assertLocalSession} from "@/lib/local-client";
 
 const PAGE_SIZE=100;
 const storageKey=["stylist-storage","page"] as const;
@@ -104,6 +104,8 @@ export function StorageBrowser({canManage=false,userId=""}:{canManage?:boolean;u
    const error=validateStylistStorageImage(file);
    if(error){toast.error(file.name+": "+error);return;}
   }
+  const initiatedSession=currentLocalSession();
+  if(!initiatedSession||initiatedSession.id!==userId){toast.error("Сессия изменилась. Войдите заново.");return;}
   setUploading(true);
   const currentFolder=folder;
   let succeeded=0;
@@ -112,11 +114,12 @@ export function StorageBrowser({canManage=false,userId=""}:{canManage?:boolean;u
    for(const [index,file] of files.entries()){
     setUploadStatus("Загрузка "+(index+1)+"/"+files.length+": "+file.name);
     try{
+     assertLocalSession(initiatedSession);
      await uploadStylistStorageFile(currentFolder,file);
      succeeded++;
     }catch(error){
      failures.push(file.name+": "+(error instanceof Error?error.message:"Ошибка загрузки"));
-     if(error instanceof LocalApiError&&(error.status===401||error.status===403))break;
+     if(error instanceof LocalApiError&&(error.status===401||error.status===403||error.code==="CRM_SESSION_CHANGED"||error.code==="CRM_ACCESS_CHANGED"))break;
     }
    }
    if(succeeded){

@@ -57,6 +57,8 @@ export interface Profile {
   role: Role;
   login?: string;
   permissions?: string[];
+  /** Decimal server authorization configuration revision, never a JS number. */
+  access_revision?: string;
   active: boolean;
   /** Personal server-stored Kanban setting. Older profiles use "columns". */
   kanban_scroll_mode?: KanbanScrollMode;
