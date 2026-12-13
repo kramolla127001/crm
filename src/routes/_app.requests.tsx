@@ -23,10 +23,10 @@ import { listRequests,listCreationOptions,getRequest,createConfiguredRequest,get
 export const Route=createFileRoute("/_app/requests")({validateSearch:requestRouteSearch,component:RequestsPage});
 function RequestsPage(){
  const me=useMe();
- const {request,view}=Route.useSearch();
- return <Workspace key={me.id} userId={me.id} selected={request??null} view={view??readTaskListView(me.id)}/>;
+ const {request,view,board}=Route.useSearch();
+ return <Workspace key={me.id} userId={me.id} selected={request??null} boardId={board??null} view={view??readTaskListView(me.id)}/>;
 }
-function Workspace({userId,selected,view}:{userId:string;selected:string|null;view:TaskListView}){
+function Workspace({userId,selected,boardId,view}:{userId:string;selected:string|null;boardId:string|null;view:TaskListView}){
  const client=useQueryClient();
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
@@ -34,13 +34,13 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
  const navigate=useNavigate({from:"/requests"});
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
- function setSelected(next:string|null){
-  if(mounted.current)void navigate({search:next?{request:next,view}:{view},replace:next===null,resetScroll:next!==null});
+ function setSelected(next:string|null,context:string|null=null){
+  if(mounted.current)void navigate({search:next?{request:next,view,...(context?{board:context}:{})}:{view},replace:next===null,resetScroll:next!==null});
  }
  function changeView(next:TaskListView){
   if(view===next||!mounted.current)return;
   saveTaskListView(userId,next);
-  void navigate({search:selected?{request:selected,view:next}:{view:next},resetScroll:false});
+  void navigate({search:selected?{request:selected,view:next,...(boardId?{board:boardId}:{})}:{view:next},resetScroll:false});
  }
  const [creating,setCreating]=useState(false);
  const [creationBoard,setCreationBoard]=useState<{id:string;name:string;contexts:BoardCreationContext[]}|null>(null);
@@ -48,7 +48,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
  const options=useQuery({queryKey:["canonical-create-options",userId,offset],queryFn:()=>listCreationOptions(offset),enabled:creating&&!selected,retry:false,staleTime:0});
- const detail=useQuery({queryKey:["canonical-request-detail",userId,selected],queryFn:()=>getRequest(selected!),enabled:!!selected,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
+ const detail=useQuery({queryKey:["canonical-request-detail",userId,selected,boardId],queryFn:()=>getRequest(selected!,boardId),enabled:!!selected,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(false);
  const [error,setError]=useState("");
@@ -111,7 +111,7 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
        throw e;
      });
      completeCreateAttempt(window.sessionStorage,userId,operationId);
-     setCreating(false);setCursors([null]);setNotice((created.replayed?"Найдена ранее созданная заявка № ":"Создана заявка № ")+created.number+".");setSelected(created.id);
+     setCreating(false);setCursors([null]);setNotice((created.replayed?"Найдена ранее созданная заявка № ":"Создана заявка № ")+created.number+".");setSelected(created.id,creationBoard?.id??null);
     })}/>
     <div className="flex gap-2"><Button variant="outline" disabled={disabled||offset===0||options.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Назад</Button>
      <Button variant="outline" disabled={disabled||options.data.next_offset===null||options.isFetching} onClick={()=>{if(options.data?.next_offset!=null)setOffset(options.data.next_offset);}}>Далее</Button></div>
@@ -119,16 +119,16 @@ function Workspace({userId,selected,view}:{userId:string;selected:string|null;vi
   </section>}
   {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
-   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision} value={detail.data} userId={userId} disabled={disabled||detail.isFetching}
-    onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch);setNotice("Поля сохранены.");})}
-    onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description);setNotice("Описание сохранено.");})}
-    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed);setNotice("Этап изменён.");})}
-    onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsibles(detail.data.id,detail.data.revision,employee,reason);setNotice("Ответственные за этап изменены.");})}
-    onApproval={(stage,approved)=>void mutate(async()=>{await setTransitionApproval(detail.data.id,detail.data.revision,stage,approved);setNotice(approved?"Подтверждение сохранено.":"Подтверждение отозвано.");})}
-    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason);setNotice("Этап и ответственность изменены.");})}
-    onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
+   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision+":"+boardId} value={detail.data} userId={userId} boardId={boardId} disabled={disabled||detail.isFetching}
+    onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch,boardId);setNotice("Поля сохранены.");})}
+    onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description,boardId);setNotice("Описание сохранено.");})}
+    onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed,boardId);setNotice("Этап изменён.");})}
+    onResponsible={(employee,reason)=>void mutate(async()=>{await setStageResponsibles(detail.data.id,detail.data.revision,employee,reason,boardId);setNotice("Ответственные за этап изменены.");})}
+    onApproval={(stage,approved)=>void mutate(async()=>{await setTransitionApproval(detail.data.id,detail.data.revision,stage,approved,boardId);setNotice(approved?"Подтверждение сохранено.":"Подтверждение отозвано.");})}
+    onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason,boardId);setNotice("Этап и ответственность изменены.");})}
+    onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active,boardId);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
-  <RequestBoardWorkspace userId={userId} view={view} toolbar={<><div role="group" aria-label="Вид заявок" className="inline-flex items-center gap-1"><Button type="button" size="icon" className="h-8 w-8" variant={view==="kanban"?"default":"outline"} title="Canvas" aria-label="Canvas" aria-pressed={view==="kanban"} disabled={disabled||creating||!!selected} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/></Button><Button type="button" size="icon" className="h-8 w-8" variant={view==="table"?"default":"outline"} title="Таблица" aria-label="Таблица" aria-pressed={view==="table"} disabled={disabled||creating||!!selected} onClick={()=>changeView("table")}><Table2 className="size-4"/></Button></div><Button size="icon" className="h-8 w-8" variant="outline" title="Обновить список" aria-label="Обновить список" disabled={busy} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button></>} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={id=>{if(!busy){setSelected(id);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  <RequestBoardWorkspace userId={userId} view={view} toolbar={<><div role="group" aria-label="Вид заявок" className="inline-flex items-center gap-1"><Button type="button" size="icon" className="h-8 w-8" variant={view==="kanban"?"default":"outline"} title="Canvas" aria-label="Canvas" aria-pressed={view==="kanban"} disabled={disabled||creating||!!selected} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/></Button><Button type="button" size="icon" className="h-8 w-8" variant={view==="table"?"default":"outline"} title="Таблица" aria-label="Таблица" aria-pressed={view==="table"} disabled={disabled||creating||!!selected} onClick={()=>changeView("table")}><Table2 className="size-4"/></Button></div><Button size="icon" className="h-8 w-8" variant="outline" title="Обновить список" aria-label="Обновить список" disabled={busy} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button></>} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={(id,context)=>{if(!busy){setSelected(id,context??null);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
     <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
@@ -176,7 +176,7 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
   <Button type="submit" disabled={disabled||!ready||!title.trim()}>Создать заявку</Button>
  </form>;
 }
-function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,onHandoff,onApproval,onParticipant,onFields}:{value:RequestDetail;userId:string;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string[],reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string[],reason:string|null)=>void;onApproval:(stage:string,approved:boolean)=>void;onFields:(patch:Record<string,FieldValue>)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
+function RequestEditor({value,userId,boardId,disabled,onSave,onTransition,onResponsible,onHandoff,onApproval,onParticipant,onFields}:{value:RequestDetail;userId:string;boardId:string|null;disabled:boolean;onSave:(d:string)=>void;onTransition:(to:string,confirmed:boolean)=>void;onResponsible:(employee:string[],reason:string|null)=>void;onHandoff:(stage:string,confirmed:boolean,employee:string[],reason:string|null)=>void;onApproval:(stage:string,approved:boolean)=>void;onFields:(patch:Record<string,FieldValue>)=>void;onParticipant:(user:string,active:boolean,revision:string)=>void}){
  const [description,setDescription]=useState(value.description);
  const [fieldsDirty,setFieldsDirty]=useState(false);
  const descriptionDirty=description!==value.description;
@@ -186,7 +186,7 @@ function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,
   <p className="text-sm text-muted-foreground">{value.process_name} / {value.stage_name}{value.terminal?" (завершена)":""}</p>
   <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled||fieldsDirty||!value.can_edit_description} onChange={e=>setDescription(e.target.value)}/></label>
   {value.can_edit_description&&<Button variant="outline" disabled={disabled||fieldsDirty||!descriptionDirty} onClick={()=>onSave(description)}>Сохранить описание</Button>}
-  <RequestFields userId={userId} requestId={value.id} revision={value.revision} disabled={disabled||descriptionDirty} onDirty={setFieldsDirty} onSave={patch=>{setFieldsDirty(false);onFields(patch);}}/>
+  <RequestFields boardId={boardId} userId={userId} requestId={value.id} revision={value.revision} disabled={disabled||descriptionDirty} onDirty={setFieldsDirty} onSave={patch=>{setFieldsDirty(false);onFields(patch);}}/>
   <TransitionCompletion value={value} disabled={disabled||dirty} onApproval={onApproval}/>
   <h4 className="text-sm font-medium">Доступные переходы</h4>
   {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните или отмените изменения описания и полей.</p>}
@@ -197,8 +197,8 @@ function RequestEditor({value,userId,disabled,onSave,onTransition,onResponsible,
    {t.blocked_reason&&<p className="text-xs text-muted-foreground">{blockedReason(t.blocked_reason)}</p>}
    {!!t.missing_required_fields?.length&&<p className="text-xs">Заполните: {t.missing_required_fields.map(f=>f.label).join(", ")}.</p>}
   </div>)}</div>
-  {value.stage_responsibles!==undefined&&<StageResponsibility requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsibles} required={value.responsible_required===true} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>} 
-  {value.stage_responsibles!==undefined&&<RequestHandoff value={value} userId={userId} disabled={disabled||dirty} onHandoff={onHandoff}/>}
-  <RequestActivity canViewWipAudit={value.can_view_wip_audit} currentResponsibles={value.stage_responsible_ids} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
+  {value.stage_responsibles!==undefined&&<StageResponsibility boardId={boardId} requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsibles} required={value.responsible_required===true} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>} 
+  {value.stage_responsibles!==undefined&&<RequestHandoff boardId={boardId} value={value} userId={userId} disabled={disabled||dirty} onHandoff={onHandoff}/>}
+  <RequestActivity boardId={boardId} canViewWipAudit={value.can_view_wip_audit} currentResponsibles={value.stage_responsible_ids} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
  </div>;
 }

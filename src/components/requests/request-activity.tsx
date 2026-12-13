@@ -6,8 +6,8 @@ import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={canViewWipAudit?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
-export function RequestActivity({canViewWipAudit,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
+type Props={boardId?:string|null|undefined;canViewWipAudit?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+export function RequestActivity({boardId,canViewWipAudit,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [tab,setTab]=useState<"participants"|"history"|"wip-audit"|null>(null);
  return <section className="space-y-3 border-t pt-4">
   <div className="flex flex-wrap gap-2">
@@ -15,18 +15,18 @@ export function RequestActivity({canViewWipAudit,currentResponsibles,requestId,u
    <Button type="button" variant={tab==="history"?"default":"outline"} onClick={()=>setTab(tab==="history"?null:"history")}>История</Button>
    {canViewWipAudit===true&&<Button type="button" variant={tab==="wip-audit"?"default":"outline"} onClick={()=>setTab(tab==="wip-audit"?null:"wip-audit")}>Превышения WIP</Button>}
   </div>
-  {canViewWipAudit===true&&tab==="wip-audit"&&<RequestWipAudit key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
-  {tab==="participants"&&<Participants currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
-  {tab==="history"&&<History key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
+  {canViewWipAudit===true&&tab==="wip-audit"&&<RequestWipAudit boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
+  {tab==="participants"&&<Participants boardId={boardId} currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
+  {tab==="history"&&<History boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
  </section>;
 }
 function AccessError({error,retry}:{error:unknown;retry:()=>void}){
  if(error instanceof LocalApiError&&error.status===403)return <p className="text-sm text-muted-foreground">Нет разрешения на этот раздел заявки.</p>;
  return <ErrorState error={error} onRetry={retry}/>;
 }
-function Participants({currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
+function Participants({boardId,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [offset,setOffset]=useState(0);
- const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset],queryFn:()=>listParticipants(requestId,offset),retry:false,staleTime:0});
+ const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),retry:false,staleTime:0});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
  if(query.isPending)return <LoadingState/>;
  const page:ParticipantPage=query.data;
@@ -44,10 +44,10 @@ function Participants({currentResponsibles,requestId,userId,revision,disabled,on
    <Button variant="outline" disabled={disabled||query.isFetching||page.next_offset===null} onClick={()=>{if(page.next_offset!==null)setOffset(page.next_offset);}}>Далее</Button></div>
  </div>;
 }
-function History({requestId,userId,revision}:{requestId:string;userId:string;revision:string}){
+function History({boardId,requestId,userId,revision}:{boardId?:string|null|undefined;requestId:string;userId:string;revision:string}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const query=useQuery({queryKey:["canonical-history",userId,requestId,revision,before],queryFn:()=>listRequestHistory(requestId,before),retry:false,staleTime:0});
+ const query=useQuery({queryKey:["canonical-history",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestHistory(requestId,before,boardId),retry:false,staleTime:0});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
  if(query.isPending)return <LoadingState/>;
  const page=query.data;

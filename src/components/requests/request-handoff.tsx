@@ -5,12 +5,12 @@ import { ErrorState,LoadingState } from "@/components/common";
 import { listParticipants,type RequestDetail } from "@/lib/api/requests";
 import { ResponsiblePicker,type ResponsibleChoice } from "./responsible-picker";
 
-type Props={userId:string;value:RequestDetail;disabled:boolean;onHandoff:(stage:string,confirmed:boolean,employees:string[],reason:string|null)=>void};
-export function RequestHandoff({userId,value,disabled,onHandoff}:Props){
+type Props={boardId?:string|null|undefined;userId:string;value:RequestDetail;disabled:boolean;onHandoff:(stage:string,confirmed:boolean,employees:string[],reason:string|null)=>void};
+export function RequestHandoff({boardId,userId,value,disabled,onHandoff}:Props){
  const [open,setOpen]=useState(false),[stage,setStage]=useState(""),[employees,setEmployees]=useState<ResponsibleChoice[]>([]),[offset,setOffset]=useState(0),[confirmed,setConfirmed]=useState(false),[override,setOverride]=useState(false),[reason,setReason]=useState("");
  const choice=value.transitions.find(t=>t.to_stage_id===stage);
  const canAssign=value.can_assign_responsible===true;
- const query=useQuery({queryKey:["canonical-participants",userId,value.id,value.revision,offset],queryFn:()=>listParticipants(value.id,offset),enabled:open&&canAssign&&!!choice&&choice.terminal!==true,retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["canonical-participants",userId,value.id,value.revision,offset,boardId??null],queryFn:()=>listParticipants(value.id,offset,boardId),enabled:open&&canAssign&&!!choice&&choice.terminal!==true,retry:false,staleTime:0,gcTime:0});
  const page=query.data,candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
  const useOverride=value.can_override_wip===true&&override;
  const next=choice?.terminal===true?[]:employees;

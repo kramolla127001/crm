@@ -1,4 +1,5 @@
 import { gateway } from "../local-client";
+import {requestGateway} from "./requests";
 import type { BoardMoveCommand } from "./canonical-boards";
 export type WipScope="global"|"department"|"team"|"employee";
 export type WipRule={id:string;process_id:string;name:string;scope:WipScope;department_id:string|null;team_id:string|null;employee_id:string|null;capacity:number;active:boolean;stage_ids:string[]};
@@ -23,6 +24,6 @@ export const setBoardWipWarning=(board_id:string,column_id:string,configuration_
  gateway<{column_id:string;warning_limit:number|null;configuration_revision:string}>("crm_board_wip_warning_set",{board_id,column_id,configuration_revision,warning_limit});
 export type WipAuditEvent={revision:string;actor_name:string;reason:string;created_at:string;action:string};
 export type WipAuditPage={items:WipAuditEvent[];next_before:string|null};
-export const listRequestWipAudit=(request_id:string,before:string|null=null)=>gateway<WipAuditPage>("crm_request_wip_audit",{request_id,limit:50,before});
+export const listRequestWipAudit=(request_id:string,before:string|null=null,boardId?:string|null)=>requestGateway<WipAuditPage>("wip_audit","crm_request_wip_audit",request_id,boardId,{limit:50,before});
 
 export const handoffBoardCardMany=(input:BoardMoveCommand,next_responsible_ids:string[],wip_reason:string|null=null)=>gateway<import("./requests").MultiHandoffResult>("crm_board_handoff_many",{...input,next_responsible_ids,wip_reason});

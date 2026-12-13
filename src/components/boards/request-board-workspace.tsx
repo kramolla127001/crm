@@ -12,7 +12,7 @@ import { getBoardWipWarnings,type BoardWipWarning } from "@/lib/api/wip";
 import { LocalApiError } from "@/lib/local-client";
 import { applyBoardColumnLayout,defaultColumnLayout,getEffectiveBoardView,normalizeBoardGrouping,type BoardGrouping,type BoardColumnLayout,directBoardDrop,getBoardMoveOptions,moveBoardCard,type BoardMoveOptions,type BoardMoveSource,listActiveBoards,resolveActiveBoard, getBoard, listFilteredBoardCards, getBoardDisplay, defaultBoardFilters, type BoardFilters, type CardField, type BoardColumn } from "@/lib/api/canonical-boards";
 
-export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,toolbar,disabled=false}:{userId:string;onOpenRequest:(id:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;toolbar:React.ReactNode;disabled?:boolean}) {
+export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view,allRequests,toolbar,disabled=false}:{userId:string;onOpenRequest:(id:string,boardId?:string)=>void;onCreateRequest:(board:{id:string;name:string;contexts:import("@/lib/api/canonical-boards").BoardCreationContext[]}|null)=>void;view:TaskListView;allRequests:React.ReactNode;toolbar:React.ReactNode;disabled?:boolean}) {
   const preferenceKey="crm.request-board:"+userId;
   const [preferred,setPreferred]=useState<string|null>(()=>{try{return window.localStorage.getItem(preferenceKey);}catch{return null;}});
   const [all,setAll]=useState(false);
@@ -41,7 +41,7 @@ export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view
   </div>;
   return <div className="space-y-3">
     {(all||!selected)&&<div className="space-y-3">{header()}<div className="flex flex-wrap items-center gap-2"><span className="text-sm text-muted-foreground">{selected?"Общий список заявок":"Нет доступных активных досок"}</span>{controls()}</div>{allRequests}</div>}
-    {selected&&<div hidden={all}><Board key={selected} userId={userId} boardId={selected} view={view} header={header} selector={locked=>all?null:controls(locked)} onOpenRequest={onOpenRequest} onCreateRequest={onCreateRequest} disabled={disabled||all||list.isFetching}/></div>}
+    {selected&&<div hidden={all}><Board key={selected} userId={userId} boardId={selected} view={view} header={header} selector={locked=>all?null:controls(locked)} onOpenRequest={id=>onOpenRequest(id,selected)} onCreateRequest={onCreateRequest} disabled={disabled||all||list.isFetching}/></div>}
   </div>;
 }
 

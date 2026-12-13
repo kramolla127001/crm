@@ -5,10 +5,10 @@ import { ErrorState,LoadingState } from "@/components/common";
 import { listParticipants,type StageResponsible } from "@/lib/api/requests";
 import { ResponsiblePicker,type ResponsibleChoice } from "./responsible-picker";
 
-type Props={userId:string;requestId:string;revision:string;current:StageResponsible[];required:boolean;canOverride?:boolean|undefined;disabled:boolean;canAssign:boolean;onSave:(employees:string[],reason:string|null)=>void};
-export function StageResponsibility({userId,requestId,revision,current,required,canOverride,disabled,canAssign,onSave}:Props){
+type Props={boardId?:string|null|undefined;userId:string;requestId:string;revision:string;current:StageResponsible[];required:boolean;canOverride?:boolean|undefined;disabled:boolean;canAssign:boolean;onSave:(employees:string[],reason:string|null)=>void};
+export function StageResponsibility({boardId,userId,requestId,revision,current,required,canOverride,disabled,canAssign,onSave}:Props){
  const [open,setOpen]=useState(false),[offset,setOffset]=useState(0),[selected,setSelected]=useState<ResponsibleChoice[]>(current),[override,setOverride]=useState(false),[reason,setReason]=useState("");
- const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset],queryFn:()=>listParticipants(requestId,offset),enabled:open&&canAssign,retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),enabled:open&&canAssign,retry:false,staleTime:0,gcTime:0});
  const page=query.data;
  const candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
  const locked=disabled||query.isFetching||query.isError||!page?.editable||page.revision!==revision;

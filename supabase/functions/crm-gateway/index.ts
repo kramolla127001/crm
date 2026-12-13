@@ -577,6 +577,35 @@ Deno.serve(async (req) => {
       if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // Explicit board context for request detail/actions. All checks repeated in the same SQL transaction.
+    if(op==="crm_request_in_board"){
+      const a=data.args;
+      const action=data.action;
+      const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
+      const writes=["edit_description","fields_set","participant_set","responsibles_set","transition","handoff_many","approval_set"];
+      const actions=["detail","fields","history","participants","wip_audit",...writes];
+      const idArray=(v:unknown)=>Array.isArray(v)&&v.length<=100&&v.every(isUuid);
+      const reason=(v:unknown)=>v===null||(typeof v==="string"&&v.length<=1000);
+      if(!isUuid(data.board_id)||!isUuid(data.request_id)||typeof action!=="string"||!actions.includes(action)||
+         !a||typeof a!=="object"||Array.isArray(a)||JSON.stringify(a).length>1048576||
+         (writes.includes(action)&&!decimal(a.revision))||
+         (["history","participants","wip_audit"].includes(action)&&(!Number.isInteger(a.limit)||a.limit<1||a.limit>100))||
+         (["history","wip_audit"].includes(action)&&a.before!==null&&(!decimal(a.before)||a.before==="0"))||
+         (action==="participants"&&(!Number.isInteger(a.offset)||a.offset<0||a.offset>1000000))||
+         (action==="edit_description"&&(typeof a.description!=="string"||a.description.length>20000))||
+         (action==="fields_set"&&(!a.patch||typeof a.patch!=="object"||Array.isArray(a.patch)))||
+         (action==="participant_set"&&(!isUuid(a.user_id)||typeof a.active!=="boolean"))||
+         (action==="responsibles_set"&&(!idArray(a.employee_ids)||!reason(a.wip_reason)))||
+         (["transition","handoff_many","approval_set"].includes(action)&&!isUuid(a.to_stage_id))||
+         (["transition","handoff_many"].includes(action)&&typeof a.confirmed!=="boolean")||
+         (action==="handoff_many"&&(!idArray(a.next_responsible_ids)||!reason(a.wip_reason)))||
+         (action==="approval_set"&&typeof a.approved!=="boolean"))
+        return respond({error:"Некорректный контекст или параметры заявки."},400);
+      const {data:result,error}=await admin.rpc("local_crm_request_in_board",{p_token:token,p_board:data.board_id,p_request:data.request_id,p_action:action,p_args:a});
+      if(error?.code==="40001")return respond({error:"Заявка или разрешения изменились. Обновите карточку.",code:"REQUEST_CONFLICT"},409);
+      if(error?.code==="55000")return respond({error:"Операция недоступна на текущем этапе.",code:"REQUEST_STATE_CONFLICT"},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Personal ACL configuration is owner-checked and audited in SQL.
     if (["crm_global_override_get","crm_global_override_set","crm_board_acl_get","crm_board_acl_profile_save"].includes(op)) {
       const revision=data.configuration_revision;

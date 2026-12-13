@@ -22,10 +22,10 @@ export function validFieldValue(f:RequestField,v:FieldValue):boolean{
  }
  return false;
 }
-type Props={userId:string;requestId:string;revision:string;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void};
-export function RequestFields({userId,requestId,revision,disabled,onSave,onDirty}:Props){
+type Props={boardId?:string|null|undefined;userId:string;requestId:string;revision:string;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void};
+export function RequestFields({boardId,userId,requestId,revision,disabled,onSave,onDirty}:Props){
  const [editing,setEditing]=useState(false);
- const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision],queryFn:()=>getRequestFields(requestId),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:!editing,refetchOnReconnect:!editing});
+ const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision,boardId??null],queryFn:()=>getRequestFields(requestId,boardId),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:!editing,refetchOnReconnect:!editing});
  // Never render cached field values while permissions are being rechecked.
  if(query.isError){if(query.error instanceof LocalApiError&&query.error.status===503)return null;return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;}
  if(query.isPending||query.isFetching)return <LoadingState/>;
