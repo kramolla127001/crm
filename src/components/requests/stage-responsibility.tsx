@@ -20,7 +20,7 @@ export function StageResponsibility({boardId,userId,requestId,revision,current,r
   <h4 className="font-medium">Ответственные за этап</h4>
   <p className="text-xs text-muted-foreground">{required?"Назначение хотя бы одного сотрудника обязательно.":"Назначение необязательно."}</p>
   {!current.length&&<p className="text-sm">Без ответственных</p>}
-  {current.map(p=><div key={p.id} className="text-sm">{p.name}{p.needs_review&&<p role="status" className="text-destructive">Требуется переназначение ответственного.</p>}</div>)}
+  {current.map(p=><div key={p.id} className="text-sm">{p.name}{p.needs_review&&<p role="status" className="text-destructive">Проверьте назначение: сотрудник недоступен в текущем контексте.</p>}</div>)}
   {canAssign&&<Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(!open)}>{open?"Закрыть назначение":"Изменить ответственных"}</Button>}
   {open&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending?<LoadingState/>:
    <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(valid)onSave(selected.map(p=>p.id),useOverride?reason.trim():null);}}>

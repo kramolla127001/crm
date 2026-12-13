@@ -35,6 +35,7 @@ export type ParticipantPage={items:Participant[];next_offset:number|null;revisio
 export type RequestEvent={revision:string;action:string;actor_name:string;created_at:string;details:Record<string,unknown>};
 export type HistoryPage={items:RequestEvent[];next_before:string|null};
 export const listParticipants=(request_id:string,offset=0,boardId?:string|null)=>requestGateway<ParticipantPage>("participants","crm_request_participants",request_id,boardId,{limit:50,offset});
+export const listHandoffCandidates=(request_id:string,to_stage_id:string,offset=0,boardId?:string|null)=>requestGateway<ParticipantPage>("participants","crm_request_handoff_candidates",request_id,boardId,{limit:50,offset,to_stage_id});
 export const setParticipant=(request_id:string,revision:string,user_id:string,active:boolean,boardId?:string|null)=>
  requestGateway<{id:string;revision:string;changed:boolean}>("participant_set","crm_request_participant_set",request_id,boardId,{revision,user_id,active});
 export const listRequestHistory=(request_id:string,before:string|null=null,boardId?:string|null)=>requestGateway<HistoryPage>("history","crm_request_history",request_id,boardId,{limit:50,before});

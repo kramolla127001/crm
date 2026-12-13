@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ErrorState,LoadingState } from "@/components/common";
-import { listParticipants,type RequestDetail } from "@/lib/api/requests";
+import { listHandoffCandidates,type RequestDetail } from "@/lib/api/requests";
 import { ResponsiblePicker,type ResponsibleChoice } from "./responsible-picker";
 
 type Props={boardId?:string|null|undefined;userId:string;value:RequestDetail;disabled:boolean;onHandoff:(stage:string,confirmed:boolean,employees:string[],reason:string|null)=>void};
@@ -10,7 +10,7 @@ export function RequestHandoff({boardId,userId,value,disabled,onHandoff}:Props){
  const [open,setOpen]=useState(false),[stage,setStage]=useState(""),[employees,setEmployees]=useState<ResponsibleChoice[]>([]),[offset,setOffset]=useState(0),[confirmed,setConfirmed]=useState(false),[override,setOverride]=useState(false),[reason,setReason]=useState("");
  const choice=value.transitions.find(t=>t.to_stage_id===stage);
  const canAssign=value.can_assign_responsible===true;
- const query=useQuery({queryKey:["canonical-participants",userId,value.id,value.revision,offset,boardId??null],queryFn:()=>listParticipants(value.id,offset,boardId),enabled:open&&canAssign&&!!choice&&choice.terminal!==true,retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["canonical-handoff-candidates",userId,value.id,value.revision,stage,offset,boardId??null],queryFn:()=>listHandoffCandidates(value.id,stage,offset,boardId),enabled:open&&canAssign&&!!choice&&choice.terminal!==true,retry:false,staleTime:0,gcTime:0});
  const page=query.data,candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
  const useOverride=value.can_override_wip===true&&override;
  const next=choice?.terminal===true?[]:employees;
@@ -21,7 +21,7 @@ export function RequestHandoff({boardId,userId,value,disabled,onHandoff}:Props){
  return <section className="space-y-2 rounded-md border p-3" aria-label="Передача заявки">
   <Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(!open)}>{open?"Закрыть передачу":"Передать на следующий этап"}</Button>
   {open&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();if(valid&&choice)onHandoff(choice.to_stage_id,choice.require_confirmation&&confirmed,next.map(p=>p.id),useOverride?reason.trim():null);}}>
-   <p className="text-sm text-muted-foreground">Этап и список ответственных сохраняются одной операцией. На завершающем этапе ответственность снимается.</p>
+   <p className="text-sm text-muted-foreground">Этап и список ответственных сохраняются одной операцией. Кандидаты проверяются по целевому этапу и выбранной доске. На завершающем этапе ответственность снимается.</p>
    <label className="block text-sm">Целевой этап<select className="mt-1 block w-full rounded-md border bg-background p-2" value={stage} disabled={disabled} onChange={e=>{setStage(e.target.value);setEmployees([]);setOffset(0);setConfirmed(false);}}>
     <option value="">Выберите этап</option>{value.transitions.map(t=><option key={t.to_stage_id} value={t.to_stage_id} disabled={!!t.blocked_reason}>{t.name}</option>)}
    </select></label>

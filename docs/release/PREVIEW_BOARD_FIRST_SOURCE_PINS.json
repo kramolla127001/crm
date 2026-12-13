@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "81568e86cbd3caa18364ff32e0ae53799e1c14bd"
+      "blob": "151a218261384424e9b01b42717ddd767f30d0e0"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -66,7 +66,7 @@
     },
     {
       "path": "src/lib/api/requests.ts",
-      "blob": "81b2b875bd793b1b0341ea11f5c53682cac6a170"
+      "blob": "3836c3bdcec51aa65ed3d025502caa81ea7a4e13"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
@@ -406,11 +406,11 @@
     },
     {
       "path": "src/components/requests/stage-responsibility.tsx",
-      "blob": "c950bcc6cd6ce7acd14da1558826ff54240ac8a8"
+      "blob": "746efe4a0e3e9446397d069cb7850474b1821fad"
     },
     {
       "path": "src/components/requests/request-handoff.tsx",
-      "blob": "024d9dcb3e68c2b4fc0585c02d3f326bb824a4f8"
+      "blob": "4bc8fa9217d62cdd60206ac4d397724137dfbd58"
     },
     {
       "path": "src/components/requests/request-wip-audit.tsx",
@@ -446,7 +446,7 @@
     },
     {
       "path": "src/lib/local-client.ts",
-      "blob": "8ae3ffd0b37251df1d175d22b03ad22b4995e591"
+      "blob": "113c5a9dab5bc9280e07679b0bbb29d29822e63f"
     },
     {
       "path": "src/components/admin/employee-profile-editor.tsx",
@@ -507,6 +507,10 @@
     {
       "path": "src/routes/_app.products.tsx",
       "blob": "3b3c184b64282c4521c33d75f989fd3622e83bf8"
+    },
+    {
+      "path": "docs/sql/board_first_acl_assignment_context.sql",
+      "blob": "13415069b7f885e3d76800fbc896c29686d8e923"
     }
   ]
 }

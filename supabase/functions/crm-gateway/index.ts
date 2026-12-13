@@ -414,6 +414,16 @@ Deno.serve(async (req) => {
       if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Универсальные доски ещё не подключены.",code:"E3_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    if(op==="crm_request_handoff_candidates"){
+      if(!isUuid(data.request_id)||!isUuid(data.to_stage_id)||!Number.isInteger(data.limit)||data.limit<1||data.limit>100||
+        !Number.isInteger(data.offset)||data.offset<0||data.offset>1000000)
+        return respond({error:"Некорректный этап или страница кандидатов."},400);
+      const {data:result,error}=await admin.rpc("local_crm_request_handoff_candidates",
+        {p_token:token,p_request:data.request_id,p_to_stage:data.to_stage_id,p_limit:data.limit,p_offset:data.offset});
+      if(error?.code==="40001")return respond({error:"Заявка или разрешения изменились. Обновите карточку.",code:"REQUEST_CONFLICT"},409);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Выбор ответственных ещё не подключён.",code:"E1_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_request_participants" || op === "crm_request_participant_set" || op === "crm_request_history") {
       const decimal = (v:unknown) => typeof v==="string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v)<=9223372036854775807n;
       if (!isUuid(data.request_id)) return respond({error:"Некорректная заявка."},400);
@@ -655,7 +665,7 @@ Deno.serve(async (req) => {
          (writes.includes(action)&&!decimal(a.revision))||
          (["history","participants","wip_audit"].includes(action)&&(!Number.isInteger(a.limit)||a.limit<1||a.limit>100))||
          (["history","wip_audit"].includes(action)&&a.before!==null&&(!decimal(a.before)||a.before==="0"))||
-         (action==="participants"&&(!Number.isInteger(a.offset)||a.offset<0||a.offset>1000000))||
+         (action==="participants"&&(!Number.isInteger(a.offset)||a.offset<0||a.offset>1000000||(a.to_stage_id!=null&&!isUuid(a.to_stage_id))))||
          (action==="edit_description"&&(typeof a.description!=="string"||a.description.length>20000))||
          (action==="fields_set"&&(!a.patch||typeof a.patch!=="object"||Array.isArray(a.patch)))||
          (action==="participant_set"&&(!isUuid(a.user_id)||typeof a.active!=="boolean"))||
