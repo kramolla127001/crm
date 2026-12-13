@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import { RequestBoardWorkspace } from "@/components/boards/request-board-workspace";
-import { getBoard,boardCreationOptions,boardCreationMatches,type BoardCreationContext } from "@/lib/api/canonical-boards";
+import { getBoard,boardCreationMatches,type BoardCreationContext } from "@/lib/api/canonical-boards";
 import { readTaskListView,saveTaskListView,type TaskListView } from "@/lib/task-view-preference";
 import { Columns3,Table2,RefreshCw } from "lucide-react";
 import { RequestHandoff } from "@/components/requests/request-handoff";
@@ -47,7 +47,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
  function startCreate(board:{id:string;name:string;contexts:BoardCreationContext[]}|null){setCreationBoard(board);setCreating(true);setSelected(null);setOffset(0);setNotice("");}
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
- const options=useQuery({queryKey:["canonical-create-options",userId,offset],queryFn:()=>listCreationOptions(offset),enabled:creating&&!selected,retry:false,staleTime:0});
+ const options=useQuery({queryKey:["canonical-create-options",userId,creationBoard?.id??null,offset],queryFn:()=>listCreationOptions(offset,creationBoard?.id),enabled:creating&&!selected,retry:false,staleTime:0});
  const detail=useQuery({queryKey:["canonical-request-detail",userId,selected,boardId],queryFn:()=>getRequest(selected!,boardId),enabled:!!selected,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(false);
@@ -98,7 +98,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
     catch(e){setError(e instanceof Error?e.message:"Не удалось сбросить ключ.");}
    }}>Сбросить незавершённую отправку</Button>
    {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
-    <CreateEditor key={offset} userId={userId} options={creationBoard?boardCreationOptions(options.data.items,creationBoard.contexts):options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
+    <CreateEditor key={(creationBoard?.id??"all")+":"+offset} userId={userId} boardId={creationBoard?.id??null} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
      if(creationBoard){
       const current=await getBoard(creationBoard.id);
       if(!current.active||!boardCreationMatches(current.creation_contexts,option.process_id,version))throw new Error("Доска или начальный этап изменились. Закройте форму и выберите доску заново.");
@@ -139,7 +139,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
   </section>}/>
  </div>;
 }
-function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[];userId:string;disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,employees:string[],r:string|null,version:string,values:Record<string,string|boolean>)=>void}){
+function CreateEditor({options,userId,boardId,disabled,onCreate}:{options:CreateOption[];userId:string;boardId:string|null;disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,employees:string[],r:string|null,version:string,values:Record<string,string|boolean>)=>void}){
  const [chosen,setChosen]=useState("");
  const [title,setTitle]=useState("");
  const [description,setDescription]=useState("");
@@ -147,9 +147,9 @@ function CreateEditor({options,userId,disabled,onCreate}:{options:CreateOption[]
  const [reason,setReason]=useState("");
  const option=options.find(o=>optionKey(o)===chosen);
  const [employees,setEmployees]=useState<ResponsibleChoice[]>([]),[employeeOffset,setEmployeeOffset]=useState(0);
- const initial=useQuery({queryKey:["canonical-initial-responsibles",userId,chosen,employeeOffset],queryFn:()=>listInitialResponsibles(option!,employeeOffset),enabled:!!option,retry:false,staleTime:0,gcTime:0});
+ const initial=useQuery({queryKey:["canonical-initial-responsibles",userId,boardId,chosen,employeeOffset],queryFn:()=>listInitialResponsibles(option!,employeeOffset,boardId),enabled:!!option,retry:false,staleTime:0,gcTime:0});
  const page=initial.data;
- const form=useQuery({queryKey:["canonical-create-fields",userId,chosen],queryFn:()=>getInitialFieldOptions(option!),enabled:!!option,retry:false,staleTime:0,gcTime:0});
+ const form=useQuery({queryKey:["canonical-create-fields",userId,boardId,chosen],queryFn:()=>getInitialFieldOptions(option!,boardId),enabled:!!option,retry:false,staleTime:0,gcTime:0});
  const [fieldDraft,setFieldDraft]=useState<{version:string;values:Record<string,string|boolean>}|null>(null);
  const schema=form.data;
  const stale=!!fieldDraft&&(fieldDraft.version!==schema?.version_id||Object.keys(fieldDraft.values).some(k=>!schema?.items.some(f=>f.key===k)));

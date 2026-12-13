@@ -606,6 +606,19 @@ Deno.serve(async (req) => {
       if(error?.code==="55000")return respond({error:"Операция недоступна на текущем этапе.",code:"REQUEST_STATE_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // Board-specific creation options, filtered before pagination.
+    if(["crm_board_request_create_options","crm_board_request_create_field_options","crm_board_request_create_responsible_options"].includes(op)){
+      const list=op==="crm_board_request_create_options";
+      const fields=op==="crm_board_request_create_field_options";
+      const nullableUuid=(v:unknown)=>v===null||isUuid(v);
+      if(!isUuid(data.board_id)||(!list&&(!isUuid(data.process_id)||!nullableUuid(data.department_id)||!nullableUuid(data.team_id)))||
+        (!fields&&(!Number.isInteger(data.limit)||data.limit<1||data.limit>100||!Number.isInteger(data.offset)||data.offset<0||data.offset>1000000)))
+        return respond({error:"Некорректные параметры создания заявки на доске."},400);
+      const params={p_token:token,p_board:data.board_id,...(!list?{p_process:data.process_id,p_department:data.department_id,p_team:data.team_id}:{}),...(!fields?{p_limit:data.limit,p_offset:data.offset}:{})};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="55000")return respond({error:"Процесс или доска изменились. Обновите форму.",code:"BOARD_CREATE_CONTEXT_CONFLICT"},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if(op==="crm_board_acl_template_copy"){
       const revision=data.configuration_revision;
       if(!isUuid(data.board_id)||!isUuid(data.source_id)||typeof data.name!=="string"||data.name.trim().length<2||data.name.length>80||
