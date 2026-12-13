@@ -84,7 +84,7 @@ export function boardSaveProblems(input: BoardSave, eligibleRoles: readonly stri
 }
 
 export type BoardMoveSource = { board_id:string; request_id:string; source_column_id:string; revision:string };
-export type BoardMoveChoice = import("./requests").TransitionChoice & {column_id:string;column_name:string};
+export type BoardMoveChoice = import("./requests").TransitionChoice & {column_id:string;column_name:string;direct_allowed?:boolean;can_assign_responsible?:boolean;can_override_wip?:boolean;wip_capacity_reached?:boolean};
 export type BoardMoveOptions = {request_id:string;source_column_id:string;revision:string;choices:BoardMoveChoice[]};
 export type BoardMoveCommand = BoardMoveSource & {target_column_id:string;to_stage_id:string;confirmed:boolean};
 export const getBoardMoveOptions=(input:BoardMoveSource)=>gateway<BoardMoveOptions>("crm_board_move_options",input);
@@ -97,7 +97,7 @@ export function directBoardDrop(options:BoardMoveOptions|undefined,source:BoardM
  const choices=boardMoveChoices(options,target).filter(c=>c.blocked_reason===null);
  if(choices.length!==1)return null;
  const choice=choices[0]!;
- if(choice.require_confirmation!==false||choice.responsible_required===true)return null;
+ if(choice.direct_allowed!==true||choice.require_confirmation!==false||choice.responsible_required===true)return null;
  return {...source,target_column_id:target,to_stage_id:choice.to_stage_id,confirmed:false};
 }
 

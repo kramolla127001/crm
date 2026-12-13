@@ -70,7 +70,7 @@
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
-      "blob": "46f934f1e4be83e0d55435cb304aae3e48999c18"
+      "blob": "d58cc21cd985e64c9933a3fcf4202f0acca9c47f"
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
@@ -511,6 +511,14 @@
     {
       "path": "docs/sql/board_first_acl_assignment_context.sql",
       "blob": "13415069b7f885e3d76800fbc896c29686d8e923"
+    },
+    {
+      "path": "docs/sql/board_first_acl_kanban_move_context.sql",
+      "blob": "b9c870314c59e1179d90c806db5fb5808cb86726"
+    },
+    {
+      "path": "src/components/boards/board-card-move.tsx",
+      "blob": "24a2b0c63d65afbb995de1bfb30a9613001c72cc"
     }
   ]
 }
