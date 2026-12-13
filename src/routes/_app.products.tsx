@@ -76,7 +76,7 @@ function Products() {
             <th scope="col"><span className="sr-only">Действия</span></th>
           </tr></thead>
           <tbody>
-            {products.data?.map(product => <tr key={product.id} className={product.active
+            {!products.isError && products.data?.map(product => <tr key={product.id} className={product.active
               ? "border-b bg-success/5 last:border-0"
               : "border-b bg-muted text-muted-foreground last:border-0"}>
               <td className="px-4 py-3 font-medium">{product.article}</td>

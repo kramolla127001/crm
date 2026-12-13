@@ -20,6 +20,7 @@ export function EmployeeGlobalPermissions({ownerId,userId,disabled,onSaved}:{own
  const data=query.data,locked=disabled||busy||reload||query.isFetching;
  return <section className="space-y-3 rounded-md border p-4"><h3 className="font-semibold">Персональные глобальные разрешения</h3>
   <p className="text-sm text-muted-foreground">Исключение переопределяет разрешение роли. «Наследовать» возвращает правило роли. Изменения сохраняются сразу. {!data.active&&"Учётная запись неактивна: доступ не предоставляется."}</p>
+  <p className="text-xs text-muted-foreground">Создание, изменение и удаление товаров дополнительно требуют просмотра каталога. Управление хранилищем требует его просмотра. Публикация отчётов и дашбордов требует просмотра аналитики; данные ограничены доступом к заявкам на основной доске. Для делегированного администрирования также требуется назначенная область.</p>
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
   {reload&&<Button variant="outline" disabled={busy||query.isFetching} onClick={async()=>{const result=await query.refetch();if(result.isSuccess){setReload(false);setError("");}}}>Обновить разрешения</Button>}
   {[...new Set(data.operations.map(o=>o.group))].map(group=><div key={group} className="space-y-2 border-t pt-3"><h4 className="text-sm font-semibold">{group}</h4>

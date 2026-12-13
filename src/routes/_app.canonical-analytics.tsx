@@ -7,6 +7,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
+import {canViewAnalytics} from "@/lib/permissions";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {formatSystemTime} from "@/lib/api/system-settings";
 import {analyticsMonth,analyticsPeriodProblem,getAnalyticsOverview,getAnalyticsFlow,getModuleAvailability,formatFlowDuration,type AnalyticsOverview,type FlowAnalytics} from "@/lib/api/canonical-analytics";
@@ -15,13 +16,13 @@ export const Route=createFileRoute("/_app/canonical-analytics")({component:Analy
 export function AnalyticsPage(){
  const me=useMe();
  const {timezone}=useSystemSettings();
- return me.active&&me.role!=="pending"?<Workspace key={me.id} userId={me.id} timezone={timezone}/>:<p>Аналитика недоступна.</p>;
+ return canViewAnalytics(me)?<Workspace key={me.id} userId={me.id} timezone={timezone}/>:<div className="space-y-3"><PageHeader title="Аналитика"/><p role="status">Нет разрешения на просмотр аналитики.</p></div>;
 }
 function Workspace({userId,timezone}:{userId:string;timezone:string}){
  const availability=useQuery({queryKey:["crm-module-availability",userId],queryFn:getModuleAvailability,retry:false,staleTime:0,gcTime:0});
  if(availability.isError)return <ErrorState error={availability.error} onRetry={()=>availability.refetch()}/>;
  if(!availability.data||availability.isFetching)return <LoadingState/>;
- if(!availability.data.canonical_analytics)return <div className="space-y-3"><PageHeader title="Аналитика"/><p role="status">Модуль отключён владельцем.</p><Button asChild variant="outline"><Link to="/requests">К заявкам</Link></Button></div>;
+ if(!availability.data.canonical_analytics)return <div className="space-y-3"><PageHeader title="Аналитика"/><p role="status">Модуль отключён или доступ к аналитике изменился. Обновите профиль.</p><Button asChild variant="outline"><Link to="/requests">К заявкам</Link></Button></div>;
  return <AnalyticsWorkspace key={timezone} userId={userId} timezone={timezone}/>;
 }
 function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
@@ -40,7 +41,7 @@ function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
    <Button type="button" variant={mode==="library"?"default":"outline"} aria-pressed={mode==="library"} onClick={()=>setMode("library")}>Библиотека и дашборды</Button>
   </div>
   {mode==="library"?<AnalyticsLibrary userId={userId} timezone={timezone}/>:mode==="report"?<ReportBuilder userId={userId} timezone={timezone}/>:<>
-  <p className="text-sm text-muted-foreground">{mode==="cohort"?"Агрегаты по отдельному разрешению аналитики и его текущим областям доступа. Период относится к дате создания; состояние этапов — на момент расчёта.":"Агрегаты по независимому разрешению аналитики; доступ к карточкам и истории не требуется. Период относится к моменту перехода. Длительности по правилам версии процесса, для закрытых посещений этапов."}</p>
+  <p className="text-sm text-muted-foreground">{mode==="cohort"?"Агрегаты только по заявкам, доступным на основной доске при действующем глобальном праве аналитики. Период относится к дате создания; состояние этапов — на момент расчёта.":"Агрегаты по доступным на основной доске заявкам; отдельное право просмотра истории не требуется. Период относится к моменту перехода. Длительности по правилам версии процесса, для закрытых посещений этапов."}</p>
   <form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();if(!problem){if(period.from===draft.from&&period.until===draft.until)void active.refetch();else setPeriod({...draft});}}}>
    <label className="text-sm">С даты<Input className="mt-1" type="date" value={draft.from} onChange={e=>setDraft(p=>({...p,from:e.target.value}))}/></label>
    <label className="text-sm">До даты (не включая)<Input className="mt-1" type="date" value={draft.until} onChange={e=>setDraft(p=>({...p,until:e.target.value}))}/></label>

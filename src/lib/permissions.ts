@@ -4,17 +4,20 @@ import { isClosed } from "./format";
 import { isQueuedTaskStage } from "./workflow-columns";
 
 type Me = Pick<Profile, "id" | "role" | "active"> & { permissions?: string[] };
+/** The server projects "*" only for the bound, active owner. A role name alone is not authority. */
+export function isSystemOwner(me: Me | null | undefined): boolean {
+ return !!me?.active && me.role==="superuser" && me.permissions?.includes("*")===true;
+}
 export function hasPermission(me: Me | null | undefined, key: string): boolean {
- return !!me?.active && (me.role === "superuser" || !!me.permissions?.includes(key));
+ return !!me?.active && (isSystemOwner(me) || !!me.permissions?.includes(key));
 }
 export const isProductionHead = (role?: Role | null) => role === "production_head" || role === "superuser";
 export const isSalesRole = (role?: Role | null) => role === "sales_manager" || role === "sales_head";
 export const isHeadRole = (role?: Role | null) => isProductionHead(role) || role === "sales_head";
 export const canCreateTask = (me?: Me | null) => hasPermission(me, "tasks.create");
 export const canManageEmployees = (me?: Me | null) => hasPermission(me, "employees.manage") || hasPermission(me, "employees.manage_sales");
-/** Superuser may reactivate from Active; technical support may directly unlock. */
-export const canUnlockAccounts = (me?: Me | null) =>
- me?.role === "superuser" || (me?.role === "technical_specialist" && hasPermission(me, "security.unlock_accounts"));
+/** Recovery is restricted to the bound owner. Delegation does not include unlock. */
+export const canUnlockAccounts = (me?: Me | null) => isSystemOwner(me);
 const CATEGORY_SECTION_PERMISSIONS = [
  "categories.view","categories.manage","categories.create","categories.edit_name",
  "categories.edit_description","categories.edit_instructions","categories.edit_deadline",
@@ -37,7 +40,7 @@ export const canViewStylistStorage = (me?: Me | null) => hasPermission(me, "stor
 /** Permission to create folders/upload photos, independent of gallery import. */
 export const canManageStylistStorage = (me?: Me | null) =>
   hasPermission(me,"storage.view") && hasPermission(me,"storage.manage");
-export const canViewAnalytics = (me?: Me | null) => hasPermission(me, "analytics.view");
+export const canViewAnalytics = (me?: Me | null) => hasPermission(me, "analytics.canonical_view");
 export const canSeeComments = (me?: Me | null) => hasPermission(me, "comments.view");
 export const seesOnlyApprovedAi = (me?: Me | null) =>
  !!me && hasPermission(me,"files.view_approved") && !hasPermission(me,"files.view_internal") && !hasPermission(me,"files.view_design");
