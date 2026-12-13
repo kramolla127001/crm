@@ -327,6 +327,10 @@
     {
       "path": "src/lib/api/role-admin.ts",
       "blob": "1ba236e934f6b5312f425693f5d6f915893c676c"
+    },
+    {
+      "path": "docs/sql/board_first_preview_acl_reset.sql",
+      "blob": "d93f83f91f43a8e1d5b014504ee58744769e7e17"
     }
   ]
 }
