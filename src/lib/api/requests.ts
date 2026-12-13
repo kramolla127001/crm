@@ -31,7 +31,7 @@ export const optionLabel=(o:CreateOption)=>[o.process_name,o.department_name,o.t
 export const blockedReason=(reason:TransitionChoice["blocked_reason"])=>reason==="description"?"Заполните описание заявки.":reason==="participant"?"Назначьте активного участника.":reason==="fields"?"Не выполнены условия полей для перехода. Откройте карточку заявки.":reason==="completion"?"Не набрано необходимое количество подтверждений ответственных. Откройте карточку заявки.":null;
 
 export type Participant={id:string;name:string;assigned:boolean;can_add:boolean;can_be_responsible?:boolean};
-export type ParticipantPage={items:Participant[];next_offset:number|null;revision:string;editable:boolean};
+export type ParticipantPage={access_revision?:string;items:Participant[];next_offset:number|null;revision:string;editable:boolean};
 export type RequestEvent={revision:string;action:string;actor_name:string;created_at:string;details:Record<string,unknown>};
 export type HistoryPage={items:RequestEvent[];next_before:string|null};
 export const listParticipants=(request_id:string,offset=0,boardId?:string|null)=>requestGateway<ParticipantPage>("participants","crm_request_participants",request_id,boardId,{limit:50,offset});
@@ -70,7 +70,7 @@ export const setTransitionApproval=(request_id:string,revision:string,to_stage_i
 
 export type FieldValue=string|boolean|null;
 export type RequestField={key:string;label:string;kind:import("./processes").FieldKind;options:import("./processes").FieldOption[];value:FieldValue;editable:boolean;section?:string;help_text?:string;tab_id?:string;tab_label?:string;section_id?:string};
-export type RequestFieldsPage={revision:string;items:RequestField[]};
+export type RequestFieldsPage={access_revision?:string;revision:string;items:RequestField[]};
 export const getRequestFields=(request_id:string,boardId?:string|null)=>requestGateway<RequestFieldsPage>("fields","crm_request_fields",request_id,boardId);
 export const setRequestFields=(request_id:string,revision:string,patch:Record<string,FieldValue>,boardId?:string|null)=>requestGateway<{id:string;revision:string;changed:boolean}>("fields_set","crm_request_fields_set",request_id,boardId,{revision,patch});
 

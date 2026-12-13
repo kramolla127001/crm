@@ -234,7 +234,7 @@ function RequestEditor({value,userId,boardId,disabled,onSave,onTransition,onResp
   <p className="text-sm text-muted-foreground">{value.process_name} / {value.stage_name}{value.terminal?" (завершена)":""}</p>
   <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled||fieldsDirty||!value.can_edit_description} onChange={e=>setDescription(e.target.value)}/></label>
   {value.can_edit_description&&<Button variant="outline" disabled={disabled||fieldsDirty||!descriptionDirty} onClick={()=>onSave(description)}>Сохранить описание</Button>}
-  <RequestFields boardId={boardId} userId={userId} requestId={value.id} revision={value.revision} disabled={disabled||descriptionDirty} onDirty={setFieldsDirty} onSave={patch=>{setFieldsDirty(false);onFields(patch);}}/>
+  <RequestFields accessRevision={value.access_revision} boardId={boardId} userId={userId} requestId={value.id} revision={value.revision} disabled={disabled||descriptionDirty} onDirty={setFieldsDirty} onSave={patch=>{setFieldsDirty(false);onFields(patch);}}/>
   <TransitionCompletion value={value} disabled={disabled||dirty} onApproval={onApproval}/>
   <h4 className="text-sm font-medium">Доступные переходы</h4>
   {dirty&&<p className="text-sm text-muted-foreground">Сначала сохраните или отмените изменения описания и полей.</p>}
@@ -247,8 +247,8 @@ function RequestEditor({value,userId,boardId,disabled,onSave,onTransition,onResp
    {t.blocked_reason&&<p className="text-xs text-muted-foreground">{blockedReason(t.blocked_reason)}</p>}
    {!!t.missing_required_fields?.length&&<p className="text-xs">Заполните: {t.missing_required_fields.map(f=>f.label).join(", ")}.</p>}
   </div>)}</div>
-  {value.stage_responsibles!==undefined&&<StageResponsibility boardId={boardId} requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsibles} required={value.responsible_required===true} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>} 
+  {value.stage_responsibles!==undefined&&<StageResponsibility accessRevision={value.access_revision} boardId={boardId} requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsibles} required={value.responsible_required===true} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>} 
   {value.stage_responsibles!==undefined&&<RequestHandoff boardId={boardId} value={value} userId={userId} disabled={disabled||dirty} onHandoff={onHandoff}/>}
-  <RequestActivity boardId={boardId} canViewHistory={value.can_view_history} canViewParticipants={value.can_view_participants} canViewWipAudit={value.can_view_wip_audit} currentResponsibles={value.stage_responsible_ids} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
+  <RequestActivity accessRevision={value.access_revision} boardId={boardId} canViewHistory={value.can_view_history} canViewParticipants={value.can_view_participants} canViewWipAudit={value.can_view_wip_audit} currentResponsibles={value.stage_responsible_ids} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
  </div>;
 }

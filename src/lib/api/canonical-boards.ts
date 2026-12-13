@@ -84,7 +84,7 @@ export function boardSaveProblems(input: BoardSave, _eligibleRoles: readonly str
 
 export type BoardMoveSource = { board_id:string; request_id:string; source_column_id:string; revision:string };
 export type BoardMoveChoice = import("./requests").TransitionChoice & {column_id:string;column_name:string;direct_allowed?:boolean;can_assign_responsible?:boolean;can_override_wip?:boolean;wip_capacity_reached?:boolean};
-export type BoardMoveOptions = {request_id:string;source_column_id:string;revision:string;choices:BoardMoveChoice[]};
+export type BoardMoveOptions = {access_revision?:string;request_id:string;source_column_id:string;revision:string;choices:BoardMoveChoice[]};
 export type BoardMoveCommand = BoardMoveSource & {target_column_id:string;to_stage_id:string;confirmed:boolean};
 export const getBoardMoveOptions=(input:BoardMoveSource)=>gateway<BoardMoveOptions>("crm_board_move_options",input);
 export const moveBoardCard=(input:BoardMoveCommand)=>gateway<{id:string;revision:string;stage_id:string}>("crm_board_move",input);

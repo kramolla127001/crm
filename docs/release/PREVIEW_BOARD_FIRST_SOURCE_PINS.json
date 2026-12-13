@@ -66,11 +66,11 @@
     },
     {
       "path": "src/lib/api/requests.ts",
-      "blob": "0ec8693c8f8b1f97e4ff68d32033442115b42e0b"
+      "blob": "a2fbcdcc563c01bb8c66d21120507fea34fd715d"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
-      "blob": "446ff14bffaad43d400415ce67d3b5744d5e0c42"
+      "blob": "f7df4f79a5ad83dc518b53b139cc110b81f443a0"
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
@@ -226,7 +226,7 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "e88d664bc608a5c2633231bf8b3e3e251b729e7a"
+      "blob": "84764c4eaf7bb3025914e4a646a717aea1e36285"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
@@ -398,19 +398,19 @@
     },
     {
       "path": "src/components/requests/request-fields.tsx",
-      "blob": "0c67be18380c3acd85439b1c7a19586d026f527c"
+      "blob": "3394a2ac3258a9376626dd6165ca97473839fe5f"
     },
     {
       "path": "src/components/requests/request-activity.tsx",
-      "blob": "17c87dda96f688ccd07a24ac505d80c61f7ea715"
+      "blob": "b112a63f3d58fd34f74d24623ed8b96e5e968dfa"
     },
     {
       "path": "src/components/requests/stage-responsibility.tsx",
-      "blob": "31f4f2b001959dcc8197addd758149f4d8badea9"
+      "blob": "ea64274646b1ad0dfbb45f3739564a7c03c806f9"
     },
     {
       "path": "src/components/requests/request-handoff.tsx",
-      "blob": "47e93cd6f9461b6ed51722a9d7c86bc8af2e6d96"
+      "blob": "e82f55d8c70939344a6a0f869ec7559caf93d3cd"
     },
     {
       "path": "src/components/requests/request-wip-audit.tsx",
@@ -518,7 +518,7 @@
     },
     {
       "path": "src/components/boards/board-card-move.tsx",
-      "blob": "62318269ae5536930a5431099ccec2ed5f324ba8"
+      "blob": "e11dab6136f47371cc939c82cb29b81f541e6820"
     },
     {
       "path": "docs/sql/board_first_acl_history_projection.sql",
@@ -1438,7 +1438,7 @@
     },
     {
       "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "b1c9c808c95a0f9a99b895426ccdbc035ffc9b11"
+      "blob": "044326fb10c8bb9c94f0b874bcb6085cad0a3a4d"
     },
     {
       "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
@@ -1471,6 +1471,14 @@
     {
       "path": "docs/release/BOARD_FIRST_GLOBAL_MODULE_CONTEXT.md",
       "blob": "91f5fb312cb41077c542c5ed84902f47c70c9016"
+    },
+    {
+      "path": "docs/sql/board_first_request_projection_revision.sql",
+      "blob": "1c187a4c2d39d8068344ae5b436ac96190c87a0f"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_REQUEST_PROJECTION_REVISION.md",
+      "blob": "836eb98c6fd3af8f45cbb62f60c36b93981f0888"
     }
   ]
 }

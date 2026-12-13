@@ -7,8 +7,8 @@ import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={boardId?:string|null|undefined;canViewWipAudit?:boolean|undefined;canViewHistory?:boolean|undefined;canViewParticipants?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
-export function RequestActivity({boardId,canViewWipAudit,canViewHistory,canViewParticipants,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
+type Props={accessRevision?:string|undefined;boardId?:string|null|undefined;canViewWipAudit?:boolean|undefined;canViewHistory?:boolean|undefined;canViewParticipants?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+export function RequestActivity({accessRevision,boardId,canViewWipAudit,canViewHistory,canViewParticipants,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [tab,setTab]=useState<"participants"|"history"|"wip-audit"|null>(null);
  if(canViewHistory!==true&&canViewParticipants!==true&&canViewWipAudit!==true)return null;
  return <section className="space-y-3 border-t pt-4">
@@ -18,7 +18,7 @@ export function RequestActivity({boardId,canViewWipAudit,canViewHistory,canViewP
    {canViewWipAudit===true&&<Button type="button" variant={tab==="wip-audit"?"default":"outline"} onClick={()=>setTab(tab==="wip-audit"?null:"wip-audit")}>Превышения WIP</Button>}
   </div>
   {canViewWipAudit===true&&tab==="wip-audit"&&<RequestWipAudit boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
-  {canViewParticipants===true&&tab==="participants"&&<Participants boardId={boardId} currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
+  {canViewParticipants===true&&tab==="participants"&&<Participants accessRevision={accessRevision} boardId={boardId} currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
   {canViewHistory===true&&tab==="history"&&<History boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
  </section>;
 }
@@ -26,12 +26,14 @@ function AccessError({error,retry}:{error:unknown;retry:()=>void}){
  if(error instanceof LocalApiError&&error.status===403)return <p className="text-sm text-muted-foreground">Нет разрешения на этот раздел заявки.</p>;
  return <ErrorState error={error} onRetry={retry}/>;
 }
-function Participants({boardId,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
+function Participants({accessRevision,boardId,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [offset,setOffset]=useState(0);
- const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),...requestAccessRefresh});
+ const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,accessRevision??null,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),...requestAccessRefresh});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
  if(query.isPending||query.isFetching)return <LoadingState/>;
  const page:ParticipantPage=query.data;
+ if(!query.isFetchedAfterMount)return <LoadingState/>;
+ if(typeof accessRevision!=="string"||page.access_revision!==accessRevision||page.revision!==revision)return <p role="alert" className="text-sm">Разрешения или заявка изменились. Обновите карточку.</p>;
  return <div className="space-y-3">
   <h4 className="font-medium">Назначение участников</h4>
   <p className="text-sm text-muted-foreground">Назначение может предоставить доступ по области «Назначенные». Для добавления доступны только подходящие активные сотрудники.</p>
