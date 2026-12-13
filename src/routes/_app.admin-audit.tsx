@@ -4,13 +4,14 @@ import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
+import {isSystemOwner} from "@/lib/permissions";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {formatSystemTime} from "@/lib/api/system-settings";
 import {adminAuditLabel,listAdminAudit} from "@/lib/api/admin-audit";
 export const Route=createFileRoute("/_app/admin-audit")({component:AdminAuditPage});
 export function AdminAuditPage(){
  const me=useMe();
- return me.active&&me.role==="superuser"?<Workspace key={me.id} ownerId={me.id}/>:<p role="status">Журнал доступен системному владельцу.</p>;
+ return isSystemOwner(me)?<Workspace key={me.id} ownerId={me.id}/>:<p role="status">Журнал доступен системному владельцу.</p>;
 }
 function Workspace({ownerId}:{ownerId:string}){
  const {timezone}=useSystemSettings();

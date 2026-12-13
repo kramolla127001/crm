@@ -7,6 +7,7 @@ import { EntityFormDialog } from "@/components/ui/entity-form-dialog";
 import { Plus,Search,ShieldCheck,History } from "lucide-react";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import {isSystemOwner} from "@/lib/permissions";
 import { createProcessRole } from "@/lib/api/processes";
 import { getRoleAdmin, renameRole, saveRoleGrant, configuredGrant,roleOperationGroups,permissionDomain,
   type Grant, type AdminRole, type RoleAdminSnapshot } from "@/lib/api/role-admin";
@@ -14,7 +15,7 @@ import { getRoleAdmin, renameRole, saveRoleGrant, configuredGrant,roleOperationG
 export const Route = createFileRoute("/_app/roles")({component: RolesPage});
 export function RolesPage() {
   const me=useMe();
-  return me.active&&me.role==="superuser" ? <Workspace key={me.id} ownerId={me.id}/> : <p>Раздел доступен системному владельцу.</p>;
+  return isSystemOwner(me) ? <Workspace key={me.id} ownerId={me.id}/> : <p>Раздел доступен системному владельцу.</p>;
 }
 function Workspace({ownerId}:{ownerId:string}) {
   const client=useQueryClient();

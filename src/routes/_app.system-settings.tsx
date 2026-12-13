@@ -5,12 +5,13 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {useMe} from "@/hooks/use-auth";
+import {isSystemOwner} from "@/lib/permissions";
 import {getAdminSystemSettings,saveSystemSettings,settingsDraft,systemSettingsProblem,formatSystemTime,type AdminSystemSettings,type SystemSettings,type NavigationModule} from "@/lib/api/system-settings";
 import {getModuleAdmin,setAnalyticsEnabled,type ModuleAdmin} from "@/lib/api/canonical-analytics";
 export const Route=createFileRoute("/_app/system-settings")({component:SystemSettingsPage});
 export function SystemSettingsPage(){
  const me=useMe();
- return me.active&&me.role==="superuser"?<Workspace key={me.id} ownerId={me.id}/>:<p role="status">Системные настройки доступны владельцу.</p>;
+ return isSystemOwner(me)?<Workspace key={me.id} ownerId={me.id}/>:<p role="status">Системные настройки доступны владельцу.</p>;
 }
 function Workspace({ownerId}:{ownerId:string}){
  const client=useQueryClient();

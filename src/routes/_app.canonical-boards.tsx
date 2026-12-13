@@ -2,6 +2,7 @@ import {createFileRoute,Link} from "@tanstack/react-router";
 import {useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {useMe} from "@/hooks/use-auth";
+import {isSystemOwner} from "@/lib/permissions";
 import {Button} from "@/components/ui/button";
 import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {PrimaryBoardDesigner} from "@/components/boards/primary-board-designer";
@@ -18,7 +19,7 @@ export const Route=createFileRoute("/_app/canonical-boards")({component:BoardSet
 export function BoardSettingsPage(){
  const me=useMe();
  return <div className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-2"><PageHeader title="Настройки досок"/><Button asChild variant="outline"><Link to="/settings">Все настройки</Link></Button><Button asChild variant="outline"><Link to="/requests">К заявкам</Link></Button></div>
- {me.active&&me.role==="superuser"?<SettingsWorkspace key={me.id} userId={me.id}/>:<p role="status">Недостаточно прав для настройки досок.</p>}</div>;
+ {isSystemOwner(me)?<SettingsWorkspace key={me.id} userId={me.id}/>:<p role="status">Недостаточно прав для настройки досок.</p>}</div>;
 }
 function SettingsWorkspace({userId}:{userId:string}){
  const client=useQueryClient();
