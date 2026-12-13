@@ -310,11 +310,11 @@
     },
     {
       "path": "src/routes/_app.roles.tsx",
-      "blob": "ff3a66b5b6872d3ae3eb6dd0ffa700f01d0ce59a"
+      "blob": "2202cf48d99c781499a2caf45c15698752843881"
     },
     {
       "path": "src/test/roles-page.test.tsx",
-      "blob": "9920a21215f32ab33b2c3557a43df5f4867d6e93"
+      "blob": "5cfb1a8702db297047452363eb2b4cf6b43592a9"
     },
     {
       "path": "docs/quality/TEST_INVENTORY.json",
@@ -331,6 +331,10 @@
     {
       "path": "docs/sql/board_first_preview_acl_reset.sql",
       "blob": "d93f83f91f43a8e1d5b014504ee58744769e7e17"
+    },
+    {
+      "path": "docs/sql/board_first_global_permissions.sql",
+      "blob": "3678230f4f0800fedd34fc8c0a636b475a3b87db"
     }
   ]
 }
