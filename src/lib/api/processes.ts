@@ -255,7 +255,8 @@ export function cloneProcessGraph(graph: ProcessGraph, newId: () => string = () 
     stages: graph.stages.map(stage => ({ ...stage, id: ids.get(stage.id)! })),
     transitions: graph.transitions.map(edge => ({
       ...edge, from_stage_id: ids.get(edge.from_stage_id)!, to_stage_id: ids.get(edge.to_stage_id)!,
-      allowed_roles: [...edge.allowed_roles],
+      // Transition permissions belong to the personal board ACL, not a process draft.
+      allowed_roles: [],
       ...(edge.required_field_keys!==undefined?{required_field_keys:[...edge.required_field_keys]}:{}),
       ...(edge.field_conditions!==undefined?{field_conditions:edge.field_conditions.map(c=>({...c,...(Array.isArray(c.value)?{value:[...c.value]}:{})}))}:{}),
       ...(edge.field_condition_groups!==undefined?{field_condition_groups:edge.field_condition_groups.map(g=>g.map(c=>({...c,...(Array.isArray(c.value)?{value:[...c.value]}:{})})))}:{}),

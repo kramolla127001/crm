@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "151a218261384424e9b01b42717ddd767f30d0e0"
+      "blob": "29a041eeda93eab4b6a54ac810cb487af0df1969"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/lib/api/processes.ts",
-      "blob": "be5133f016c9928aa6779e7208a556c63fc236fc"
+      "blob": "22c52f50f52586fdd588decc68df54dd8ba388ce"
     },
     {
       "path": "src/test/board-views-ui.test.tsx",
@@ -523,6 +523,14 @@
     {
       "path": "docs/sql/board_first_acl_history_projection.sql",
       "blob": "7fb6489033753cd4c249d8563036c8999a34962a"
+    },
+    {
+      "path": "docs/sql/board_first_acl_retire_legacy_configuration.sql",
+      "blob": "31018ca409a13ddc60fba7b6821c64982602b5c5"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_RETIRED_ACCESS_CONFIGURATION.md",
+      "blob": "1e6392941ce445847d3256c9da02005a2a0583cc"
     }
   ]
 }

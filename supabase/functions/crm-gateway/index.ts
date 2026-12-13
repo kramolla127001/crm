@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
     const op = body.op;
     // Retired production analytics and legacy administration. Reject before dispatch,
     // including the generic local_gateway fallback. Account recovery is separate.
-    if (["rejections_between","manage_employee","manage_role","role_category_manage","role_categories","role_grants","role_audit","permissions","category_save","category_delete","staff_create","staff_update","account_security_activate"].includes(op))
+    if (["rejections_between","manage_employee","manage_role","role_category_manage","role_categories","role_grants","role_audit","permissions","category_save","category_delete","staff_create","staff_update","account_security_activate","crm_transition_access_set","crm_board_audience","crm_board_audience_set"].includes(op))
       return respond({error:"Этот раздел выведен из эксплуатации. Используйте актуальные настройки CRM.",code:"LEGACY_MODULE_RETIRED"},410);
     const data = typeof body.data === "object" && body.data && !Array.isArray(body.data) ? body.data : {};
     if (op === "register") return respond({ error: "Самостоятельная регистрация отключена" }, 403);
@@ -240,17 +240,6 @@ Deno.serve(async (req) => {
     const wipResponse=await handleWipRoute(op,data,token,(name,params)=>admin.rpc(name,params));
     if(wipResponse)return wipResponse;
     // E3.5 team and personal board audience; restrictive scope.
-    if (op === "crm_board_audience" || op === "crm_board_audience_set") {
-      const decimal=(v:unknown)=>typeof v==="string"&&/^(0|[1-9][0-9]{0,18})$/.test(v)&&BigInt(v)<=9223372036854775807n;
-      if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
-      if(op==="crm_board_audience_set"&&(!decimal(data.configuration_revision)||(data.team_id!==null&&!isUuid(data.team_id))||(data.employee_id!==null&&!isUuid(data.employee_id))||(data.team_id!==null&&data.employee_id!==null)))return respond({error:"Некорректная аудитория доски."},400);
-      const common={p_token:token,p_board:data.board_id};
-      const params=op==="crm_board_audience_set"?{...common,p_revision:data.configuration_revision,p_team:data.team_id,p_employee:data.employee_id}:common;
-      const {data:result,error}=await admin.rpc("local_"+op,params);
-      if(error?.code==="40001")return respond({error:"Конфигурация изменилась. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
-      if(error?.code==="22023")return respond({error:"Проверьте аудиторию доски."},422);
-      return error?safeRpcResponse(error):respond({data:result});
-    }
     // E3.5 shared board templates; owner-only mutations.
     if (op === "crm_board_effective_view" || op === "crm_board_view_assignments" || op === "crm_board_view_assignment_set") {
       if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
@@ -771,23 +760,6 @@ Deno.serve(async (req) => {
       return error ? safeRpcResponse(error) : respond({data:result});
     }
     // Change only role access; published workflow topology and conditions stay immutable.
-    if (op === "crm_transition_access_set") {
-      const revision = data.configuration_revision;
-      if (typeof revision !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
-        BigInt(revision)>9223372036854775807n || !isUuid(data.version_id) ||
-        !isUuid(data.from_stage_id) || !isUuid(data.to_stage_id) ||
-        !Array.isArray(data.allowed_roles) || data.allowed_roles.length>256 ||
-        !data.allowed_roles.every((role:unknown)=>typeof role==="string" && /^[a-z][a-z0-9_]{2,39}$/.test(role)))
-        return respond({error:"Некорректные настройки доступа к переходу."},400);
-      const {error}=await admin.rpc("local_crm_transition_access_set",{
-        p_token:token,p_expected_revision:revision,p_version:data.version_id,
-        p_from:data.from_stage_id,p_to:data.to_stage_id,p_roles:data.allowed_roles,
-      });
-      if(error?.code==="40001") return respond({error:"Настройки изменились. Обновите редактор.",code:"CONFIGURATION_CONFLICT"},409);
-      if(error?.code==="22023") return respond({error:"Переход или выбранные роли недоступны. Проверьте конфигурацию.",code:"INVALID_TRANSITION_ACCESS"},422);
-      if(error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Настройка доступа ещё не подключена.",code:"E2_NOT_AVAILABLE"},503);
-      return error ? safeRpcResponse(error) : respond({data:{saved:true,reload_required:true}});
-    }
     if (op === "crm_process_editor_list") {
       const limit = data.limit;
       const offset = data.offset;
