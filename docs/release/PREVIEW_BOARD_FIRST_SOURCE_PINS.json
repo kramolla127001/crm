@@ -427,6 +427,10 @@
     {
       "path": "docs/sql/board_first_acl_creation_context.sql",
       "blob": "9396d63a0b5fb67eb002896fa5c54a1af67ced83"
+    },
+    {
+      "path": "docs/sql/board_first_acl_legacy_guard.sql",
+      "blob": "e148fe70cba4eaed5c1993188b9fdba811406798"
     }
   ]
 }
