@@ -536,27 +536,10 @@ Deno.serve(async (req) => {
       if(error?.code==="PGRST202"||error?.code==="42883") return respond({error:"Редактирование профиля ещё не подключено.",code:"EMPLOYEE_PROFILE_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
-    // Owner-bound account lifecycle. Never log the input or return credentials.
+    // Employee lifecycle remains excluded from the current Board-first release.
+    // The reviewed candidate SQL is not an applied migration or a runtime toggle.
     if (op === "crm_employee_create" || op === "crm_employee_active_set") {
-      const revision=data.configuration_revision;
-      if(typeof revision!=="string" || !/^(0|[1-9][0-9]{0,18})$/.test(revision) ||
-        BigInt(revision)>9223372036854775807n)
-        return respond({error:"Некорректная версия настроек."},400);
-      if(op==="crm_employee_create" && (typeof data.login!=="string" || !/^[a-z][a-z0-9_.-]{2,39}$/.test(data.login.trim().toLowerCase()) ||
-        typeof data.name!=="string" || data.name.trim().length<2 || data.name.trim().length>160 ||
-        typeof data.password!=="string" || data.password.length<12 || data.password.length>256))
-        return respond({error:"Проверьте логин, имя и пароль (от 12 символов)."},400);
-      if(op==="crm_employee_active_set" && (!isUuid(data.user_id) || typeof data.active!=="boolean"))
-        return respond({error:"Некорректное состояние сотрудника."},400);
-      const params=op==="crm_employee_create"?
-        {p_token:token,p_expected_revision:revision,p_login:data.login,p_name:data.name,p_password:data.password}:
-        {p_token:token,p_expected_revision:revision,p_user:data.user_id,p_active:data.active};
-      const {data:result,error}=await admin.rpc("local_"+op,params);
-      if(error?.code==="23505") return respond({error:"Такой логин уже существует.",code:"EMPLOYEE_LOGIN_DUPLICATE"},422);
-      if(error?.code==="40001") return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
-      if(error?.code==="55000") return respond({error:"Для активации необходима активная пользовательская роль и отсутствие блокировки.",code:"EMPLOYEE_STATE_CONFLICT"},409);
-      if(error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Новая выдача учётных записей ещё не подключена.",code:"E5_NOT_AVAILABLE"},503);
-      return error ? safeRpcResponse(error) : respond({data:result});
+      return respond({error:"Создание и изменение активности сотрудников пока не подключены.",code:"E5_NOT_AVAILABLE"},503);
     }
     if (op === "crm_org_get" || op === "crm_org_unit_save" || op === "crm_org_membership_set" || op === "crm_employee_role_set") {
       const revision = data.configuration_revision;

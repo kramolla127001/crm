@@ -20,7 +20,7 @@ export function loginNotice(error:{message:string;code?:string;details?:LoginFai
  }
  if(code==="ACCOUNT_LOCKED_PERMANENT") return {
   title:"Учётная запись заблокирована бессрочно",
-  message:(typeof error.details?.failed_logins==="number"&&error.details.failed_logins<6?"Вход заблокирован администратором. ":"Превышен лимит: 6 неудачных попыток входа. ")+"Самостоятельно восстановить доступ нельзя. Обратитесь к суперпользователю.",
+  message:"Действует бессрочная блокировка входа. Самостоятельно восстановить доступ нельзя. Обратитесь к системному владельцу.",
   severity:"danger",locked:true,
  };
  if(code==="ACCOUNT_LOCKED_TEMP"){
@@ -33,7 +33,7 @@ export function loginNotice(error:{message:string;code?:string;details?:LoginFai
    title:"Вход временно заблокирован",
    message:`После ${error.details?.failed_logins===5?"5":"4"} неудачных попыток учётная запись временно отключена.`+
     (formatted?` Повторите вход после ${formatted}.`:" Повторите вход после окончания блокировки.")+
-    " Если требуется досрочная разблокировка, обратитесь к суперпользователю или техническому специалисту.",
+    " Если требуется досрочная разблокировка, обратитесь к системному владельцу.",
    severity:"danger",locked:true,
   };
  }

@@ -21,4 +21,16 @@ for(const p of manifest.pins){
  if(p.path==="vercel.json"? !verifyVercelConfig(bytes,p.blob,normalized):hash(bytes)!==p.blob)throw Error("Current source pin mismatch "+p.path);
 }
 for(const p of required)if(!seen.has(p))throw Error("Missing required pin "+p);
+// The current source package must not accidentally include the excluded
+// employee lifecycle dispatch. The candidate is separate from the live release.
+for(const p of ["src/lib/api/organization.ts","docs/e1/employee-onboarding.candidate.sql","scripts/verify-board-first-preview.mjs"])
+ if(!seen.has(p))throw Error("Missing employee lifecycle boundary pin "+p);
+const lifecycleClient=readFileSync(join(root,"src/lib/api/organization.ts"),"utf8");
+const lifecycleGateway=readFileSync(join(root,gateway,"index.ts"),"utf8");
+if(!lifecycleClient.includes("employeeOnboardingEnabled:boolean=false"))
+ throw Error("Employee lifecycle UI must remain disabled");
+if(!lifecycleGateway.includes('if (op === "crm_employee_create" || op === "crm_employee_active_set") {\n      return respond({error:"Создание и изменение активности сотрудников пока не подключены.",code:"E5_NOT_AVAILABLE"},503);\n    }'))
+ throw Error("Employee lifecycle gateway must explicitly refuse the excluded operations");
+if(/\b(?:local_crm_employee_create|local_crm_employee_active_set)\b/.test(lifecycleGateway))
+ throw Error("Excluded employee lifecycle RPC dispatch present in Gateway");
 console.log("BOARD_FIRST_PREVIEW_PINS_OK count="+seen.size+"; historical release not approved");

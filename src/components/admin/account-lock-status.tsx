@@ -25,7 +25,7 @@ export function AccountLockStatus({
   ?until.toLocaleString("ru-RU",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})
   :null;
  const title=status.permanently_locked
-  ?"Бессрочная блокировка — 6 неудачных входов"
+  ?"Бессрочная блокировка входа"
   :`Вход заблокирован до ${when??"окончания срока"}`;
  return <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Безопасность входа">
   <span role="status" className="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-foreground">
@@ -37,10 +37,10 @@ export function AccountLockStatus({
    {busy?"Разблокировка…":"Разблокировать"}
   </Button>}
   {canActivate && <span className="text-muted-foreground">
-   Чтобы разблокировать, включите флажок «Активен»
+   Активация аккаунта не снимает блокировку входа.
   </span>}
   {!canActivate && !canUnlock && <span className="text-muted-foreground">
-   Разблокировка — через суперпользователя или технического специалиста
+   Для разблокировки обратитесь к системному владельцу.
   </span>}
  </div>;
 }

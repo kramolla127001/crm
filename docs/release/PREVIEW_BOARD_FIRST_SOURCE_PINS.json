@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "29a041eeda93eab4b6a54ac810cb487af0df1969"
+      "blob": "5c9a3376b6645979d2e3290b9fee82b027abcb10"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -214,7 +214,7 @@
     },
     {
       "path": "scripts/verify-board-first-preview.mjs",
-      "blob": "07a022b3fbdb96d0f86bf49c93c6f132414d6812"
+      "blob": "0ac0f8fb757f4aa94cffcde5f9007b36d673b894"
     },
     {
       "path": "scripts/preview-verify-build.mjs",
@@ -466,11 +466,11 @@
     },
     {
       "path": "src/lib/login-lockout.ts",
-      "blob": "eba3401be05603a0e271f8e4724d5934b2ef0bd8"
+      "blob": "5843cda6d4db7c53a87e18ab2162db26458a38f5"
     },
     {
       "path": "src/components/admin/employee-security-editor.tsx",
-      "blob": "9fc3137a1175dc680c9f74aeb7ed305eca1bfce1"
+      "blob": "fe6addad6efe40f7e3f94747fb54627f531a459a"
     },
     {
       "path": "docs/sql/board_first_legacy_admin_guard.sql",
@@ -579,6 +579,18 @@
     {
       "path": "docs/release/BOARD_FIRST_EMPLOYEE_WORKSPACE.md",
       "blob": "3238fc0e3d1cea13962c1e8612e799d879b4751c"
+    },
+    {
+      "path": "src/components/admin/account-lock-status.tsx",
+      "blob": "dbc4cf4c37179fac75b18c1a7dc1466cb06ff21c"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_LIFECYCLE_BOUNDARY.md",
+      "blob": "5b268b4ef7681d39de0f01351f4ca25caeaaf695"
+    },
+    {
+      "path": "docs/e1/employee-onboarding.candidate.sql",
+      "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
     }
   ]
 }

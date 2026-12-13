@@ -28,7 +28,7 @@ function SecurityForm({snapshot,userId,disabled,onSave,onRefresh}:{snapshot:Empl
   <h3 className="font-semibold">Безопасность учётной записи</h3>
   <div className="grid gap-2 text-sm sm:grid-cols-2">
    <div><p className="text-muted-foreground">Учётная запись</p><p>{s.active?"Активна":"Отключена"}</p></div>
-   <div><p className="text-muted-foreground">Блокировка входа</p><p>{s.permanently_locked?(s.failed_logins>=6?"Бессрочная, лимит попыток исчерпан":"Бессрочная, административная"):(locked?"До "+formatDate(s.locked_until):"Нет")}</p></div>
+   <div><p className="text-muted-foreground">Блокировка входа</p><p>{s.permanently_locked?"Бессрочная":(locked?"До "+formatDate(s.locked_until):"Нет")}</p></div>
    <div><p className="text-muted-foreground">Неудачных входов подряд</p><p>{s.failed_logins}</p></div>
    <div><p className="text-muted-foreground">Начало блокировки</p><p>{formatDate(s.lock_started_at)}</p></div>
    <div><p className="text-muted-foreground">Последняя смена пароля</p><p>{formatDate(s.password_changed_at)}</p></div>
