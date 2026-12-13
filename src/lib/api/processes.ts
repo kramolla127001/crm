@@ -137,7 +137,7 @@ export function transitionFeasibility(edge:ProcessTransition,fields:FieldDefinit
 /** Advisory graph check, not a proof that a process is executable for a particular user. */
 export function workflowFeasibilityWarnings(graph:ProcessGraph):string[]{
  const fields=graph.fields??[];
- const usable=graph.transitions.filter(e=>e.allowed_roles.length>0&&!transitionFeasibility(e,fields).impossible);
+ const usable=graph.transitions.filter(e=>!transitionFeasibility(e,fields).impossible);
  const terminal=new Set(graph.stages.filter(s=>s.is_terminal).map(s=>s.id));
  const initial=graph.stages.filter(s=>s.is_initial).map(s=>s.id);
  const reachable=new Set(initial);
@@ -147,7 +147,7 @@ export function workflowFeasibilityWarnings(graph:ProcessGraph):string[]{
  }
  const warnings:string[]=[];
  for(const s of graph.stages){
-  if(!reachable.has(s.id))warnings.push("Этап «"+s.name+"» недостижим через переходы с назначенными ролями и без выявленных противоречий.");
+  if(!reachable.has(s.id))warnings.push("Этап «"+s.name+"» недостижим через переходы без выявленных противоречий.");
   if(!finishable.has(s.id))warnings.push("Из этапа «"+s.name+"» не найден путь к завершению через такие переходы.");
  }
  return warnings;
@@ -207,8 +207,6 @@ export function fieldProblems(fields:FieldDefinition[],stages?:ProcessStage[]):s
   (f.detail_section!==undefined&&(typeof f.detail_section!=="string"||f.detail_section.trim().length>120))||
   (f.create_section!=null&&(typeof f.create_section!=="string"||f.create_section.trim().length>120))||
   (f.create_position!=null&&(!Number.isInteger(f.create_position)||f.create_position<0||f.create_position>9999))))errors.push("Проверьте название секции, подсказку и порядок в форме создания.");
- const initial=stages?.find(s=>s.is_initial);
- if(fields.some(f=>f.required_at_create===true&&(initial?![...new Set([...f.edit_roles,...(f.stage_access??[]).map(a=>a.role_slug)])].some(role=>effectiveFieldAccess(f,initial.id,role)==="edit"):!f.edit_roles.length&&!(f.stage_access??[]).some(a=>a.mode==="edit"))))errors.push("Для обязательного при создании поля нужна хотя бы одна роль с правом изменения на начальном этапе.");
  return errors;
 }
 export type ProcessVersion = {

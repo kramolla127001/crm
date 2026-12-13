@@ -58,7 +58,7 @@ function BoardConfiguration({boardId,userId,onEdit,onRefresh}:{boardId:string;us
  if(!("configuration_revision" in board.data)||display.data.configuration_revision===undefined)return <p role="alert">Сервер не подтвердил доступ к настройкам выбранной доски.</p>;
  const disabled=board.isFetching||display.isFetching;
  return <section className="space-y-3 rounded-lg border p-4">
-  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{board.data.name}</h2><Button variant="outline" disabled={disabled} onClick={onEdit}>Колонки, название и роли</Button></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{board.data.name}</h2><Button variant="outline" disabled={disabled} onClick={onEdit}>Колонки и название</Button></div>
   <BoardPersonalAccess userId={userId} boardId={boardId} disabled={disabled} onSaved={()=>void onRefresh()}/>
   <BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={disabled} onRefresh={reload}/>
   <BoardSavedViews shared manageFilters userId={userId} boardId={boardId} columns={board.data.columns} filters={defaultBoardFilters} personalFields={null} disabled={disabled} onApply={()=>{}}/>

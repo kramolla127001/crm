@@ -16,6 +16,7 @@ import {useQuery} from "@tanstack/react-query";
 import {getModuleAvailability} from "@/lib/api/canonical-analytics";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {settingsSections,settingsNavigationActive} from "@/lib/settings-navigation";
+import {listActiveBoards} from "@/lib/api/canonical-boards";
 import { hasPermission, canViewStylistStorage } from "@/lib/permissions";
 
 /** Primary navigation only; account actions are in the top-right header. */
@@ -23,10 +24,11 @@ export function AppSidebar() {
   const me = useMe();
   const settings=useSystemSettings();
   const availability=useQuery({queryKey:["crm-module-availability",me.id],queryFn:getModuleAvailability,retry:false,staleTime:0,gcTime:0});
+  const boards=useQuery({queryKey:["canonical-active-board-list",me.id],queryFn:()=>listActiveBoards(),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true,enabled:me.active&&me.role!=="superuser"});
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const items = [
-    { to: "/requests", label: "Заявки", icon: FolderKanban, show: true },
+    { to: "/requests", label: "Заявки", icon: FolderKanban, show: me.active&&(me.role==="superuser"||(!boards.isError&&!!boards.data?.length)) },
     { to: "/products", label: "Товары", icon: Package, show: settings.navigation.catalog && hasPermission(me, "catalog.view") },
     { to: "/storage", label: "Хранилище", icon: HardDrive, show: settings.navigation.storage && canViewStylistStorage(me) },
     { to: "/canonical-analytics", label: "Аналитика", icon: BarChart3, show: !availability.isError&&availability.data?.canonical_analytics===true },

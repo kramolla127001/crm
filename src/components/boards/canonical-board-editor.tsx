@@ -26,7 +26,7 @@ export function BoardEditor(props: Props) {
   if (!isBoardConfig(snapshot.data)) return <div className="space-y-2"><p role="alert">Нет доступа к настройкам доски.</p><Button variant="outline" onClick={props.onClose}>К доскам</Button></div>;
   const b = snapshot.data;
   return <EditorForm {...props} initial={{board_id:b.id, name:b.name, active:b.active,
-    configuration_revision:b.configuration_revision, columns:b.columns, allowed_roles:b.allowed_roles}}/>;
+    configuration_revision:b.configuration_revision, columns:b.columns, allowed_roles:[]}}/>;
 }
 
 function EditorForm({ userId, initial, onClose, onSaved }: Props & { initial: BoardSave }) {
@@ -51,8 +51,7 @@ function EditorForm({ userId, initial, onClose, onSaved }: Props & { initial: Bo
     enabled: !!versionId, retry: false, staleTime: 0, gcTime: 0,
     refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
-  const roles = (catalog.data?.eligible_roles ?? []).filter(r => r.slug !== "superuser" && r.slug !== "pending");
-  const eligible = roles.map(r => r.slug);
+  const eligible: string[] = [];
   const issues = catalog.data ? boardSaveProblems(draft, eligible, catalog.data.configuration_revision) : [];
   const selected = draft.columns.find(c => c.id === columnId);
   const loaded = version.data && version.data.version_id === versionId && version.data.published ? version.data : null;
@@ -60,7 +59,6 @@ function EditorForm({ userId, initial, onClose, onSaved }: Props & { initial: Bo
   const locked = busy || uncertain || catalog.isFetching || !catalog.data || catalog.isError ||
     catalog.data.configuration_revision !== draft.configuration_revision || !!staleVersion;
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const roleOptions = [...roles, ...draft.allowed_roles.filter(slug => !eligible.includes(slug)).map(slug => ({slug, name: slug + " (недоступная роль)"}))];
   function patchColumn(id: string, name: string) {
     setDraft(old => ({...old, columns:old.columns.map(c => c.id === id ? {...c,name} : c)}));
   }
@@ -154,12 +152,7 @@ function EditorForm({ userId, initial, onClose, onSaved }: Props & { initial: Bo
           loaded.stages.map(stage=><label key={stage.id} className="flex gap-2 text-sm"><input type="checkbox" disabled={!selected} checked={selected?.stage_ids.includes(stage.id)??false}
             onChange={e=>toggleStage(loaded,stage.id,e.target.checked)}/>{stage.name}{stage.is_terminal?" (завершение)":""}</label>):<p role="alert">Версия не опубликована.</p>)}
       </div>
-      <div className="space-y-2 rounded-md border p-3">
-        <h3 className="font-medium">Роли с доступом к доске</h3>
-        {roleOptions.map(role=><label key={role.slug} className="flex gap-2 text-sm"><input type="checkbox" checked={draft.allowed_roles.includes(role.slug)}
-          onChange={e=>setDraft(old=>({...old,allowed_roles:e.target.checked?[...new Set([...old.allowed_roles,role.slug])]:old.allowed_roles.filter(s=>s!==role.slug)}))}/>{role.name}</label>)}
-        {!draft.allowed_roles.length && <p className="text-sm text-muted-foreground">Без назначенных ролей доска видна только системному владельцу; права на заявки не добавляются.</p>}
-      </div>
+      <p className="text-sm text-muted-foreground">Персональные разрешения назначаются отдельно в разделе «Пользователи и доступ» после сохранения доски.</p>
     </fieldset>
     {issues.length>0&&<div className="space-y-1 text-sm text-muted-foreground">{issues.map(issue=><p key={issue}>{issue}</p>)}</div>}
     <Button type="button" disabled={locked||issues.length>0||(!dirty&&draft.board_id!==null)||version.isFetching} onClick={()=>void submit()}>{busy?"Сохранение…":"Сохранить доску"}</Button>

@@ -2,7 +2,7 @@ import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {FieldSections,FieldControl} from "@/components/requests/request-fields";
-import {effectiveFieldAccess,formLayoutProblems,type FormLayout,type FormTab,type FormContext,type FieldDefinition,type EditorRole,type ProcessStage} from "@/lib/api/processes";
+import {formLayoutProblems,type FormLayout,type FormTab,type FormContext,type FieldDefinition,type EditorRole,type ProcessStage} from "@/lib/api/processes";
 import type {RequestField} from "@/lib/api/requests";
 const makeId=(prefix:string)=>prefix+"_"+crypto.randomUUID().replaceAll("-","");
 function moved<T>(items:T[],index:number,delta:number):T[]{
@@ -11,11 +11,9 @@ function moved<T>(items:T[],index:number,delta:number):T[]{
  [next[index],next[to]]=[next[to]!,next[index]!];return next;
 }
 type Props={layout:FormLayout;fields:FieldDefinition[];roles:EditorRole[];stages:ProcessStage[];readOnly:boolean;onChange:(layout:FormLayout)=>void};
-export function FormLayoutEditor({layout,fields,roles,stages,readOnly,onChange}:Props){
+export function FormLayoutEditor({layout,fields,stages,readOnly,onChange}:Props){
  const [context,setContext]=useState<FormContext>("detail");
- const [role,setRole]=useState("");
  const [stage,setStage]=useState("");
- const roleId=roles.some(r=>r.slug===role)?role:roles[0]?.slug??"";
  const stageObj=context==="create"?stages.find(s=>s.is_initial):(stages.find(s=>s.id===stage)??stages[0]);
  const tabs=layout[context]??[];
  const explicit=layout[context]!==undefined;
@@ -24,11 +22,8 @@ export function FormLayoutEditor({layout,fields,roles,stages,readOnly,onChange}:
  const change=(next:FormTab[])=>onChange({...layout,[context]:next});
  const patchTab=(id:string,patch:Partial<FormTab>)=>change(tabs.map(t=>t.id===id?{...t,...patch}:t));
  const preview:RequestField[]=[];
- const visible=fields.filter(f=>{
-  const mode=effectiveFieldAccess(f,stageObj?.id??"",roleId);
-  return context==="create"?mode==="edit":mode!=="hidden";
- });
- const project=(f:FieldDefinition):RequestField=>({key:f.key,label:f.label,kind:f.kind,options:f.options,...(f.help_text!==undefined?{help_text:f.help_text}:{}),editable:effectiveFieldAccess(f,stageObj?.id??"",roleId)==="edit"&&!stageObj?.is_terminal,value:null});
+ const visible=fields;
+ const project=(f:FieldDefinition):RequestField=>({key:f.key,label:f.label,kind:f.kind,options:f.options,...(f.help_text!==undefined?{help_text:f.help_text}:{}),editable:!stageObj?.is_terminal,value:null});
  if(explicit){
   for(const t of tabs)for(const s of t.sections)for(const k of s.field_keys){
    const f=visible.find(x=>x.key===k);
@@ -69,10 +64,9 @@ export function FormLayoutEditor({layout,fields,roles,stages,readOnly,onChange}:
   {formLayoutProblems(layout,fields).map(error=><p key={error} role="alert" className="text-sm text-destructive">{error}</p>)}
   <div className="space-y-2 rounded-md border p-3">
    <h3 className="font-medium">Предварительный просмотр</h3>
-   <p className="text-xs text-muted-foreground">Симуляция прав поля выбранной роли и этапа. Не проверяет персональные области доступа; реальная заявка всегда проверяется сервером. Без реальных значений.</p>
-   <label className="block text-sm">Роль для просмотра<select className="ml-2 rounded-md border bg-background p-2" value={roleId} onChange={e=>setRole(e.target.value)}>{roles.map(r=><option key={r.slug} value={r.slug}>{r.name}</option>)}</select></label>
+   <p className="text-xs text-muted-foreground">Предварительный просмотр структуры формы от имени владельца. Персональные права сотрудника задаются в настройках доски. Без реальных значений.</p>
    {context==="detail"&&<label className="block text-sm">Этап для просмотра<select className="ml-2 rounded-md border bg-background p-2" value={stageObj?.id??""} onChange={e=>setStage(e.target.value)}>{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
-   {!roleId||!stageObj||!preview.length?<p className="text-sm text-muted-foreground">Нет доступных полей для просмотра.</p>:<FieldSections key={context} items={preview} renderField={f=><FieldControl key={f.key} f={f} value={null} disabled required={context==="create"&&fields.find(x=>x.key===f.key)?.required_at_create===true} onChange={()=>{}}/>}/>}
+   {!stageObj||!preview.length?<p className="text-sm text-muted-foreground">Нет доступных полей для просмотра.</p>:<FieldSections key={context} items={preview} renderField={f=><FieldControl key={f.key} f={f} value={null} disabled required={context==="create"&&fields.find(x=>x.key===f.key)?.required_at_create===true} onChange={()=>{}}/>}/>}
   </div>
  </section>;
 }
