@@ -64,6 +64,8 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
    await client.invalidateQueries({queryKey:["canonical-initial-responsibles",userId]});
    await client.invalidateQueries({queryKey:["canonical-create-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-participants",userId]});
+   await client.invalidateQueries({queryKey:["canonical-handoff-candidates",userId]});
+   await client.invalidateQueries({queryKey:["canonical-board-move-options",userId]});
    await client.invalidateQueries({queryKey:["canonical-history",userId]});
    await client.invalidateQueries({queryKey:["canonical-wip-audit",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
@@ -80,6 +82,11 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
    await client.invalidateQueries({queryKey:["canonical-create-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-wip",userId]});
+   await client.invalidateQueries({queryKey:["canonical-participants",userId]});
+   await client.invalidateQueries({queryKey:["canonical-handoff-candidates",userId]});
+   await client.invalidateQueries({queryKey:["canonical-history",userId]});
+   await client.invalidateQueries({queryKey:["canonical-wip-audit",userId]});
+   await client.invalidateQueries({queryKey:["canonical-board-move-options",userId]});
    await client.invalidateQueries({queryKey:["canonical-active-board-list",userId]});
    setReload(false);
   }finally{running.current=false;setBusy(false);}
@@ -119,7 +126,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
   </section>}
   {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
-   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision+":"+boardId} value={detail.data} userId={userId} boardId={boardId} disabled={disabled||detail.isFetching}
+   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision+":"+boardId+":"+(detail.data.access_revision??"unknown")} value={detail.data} userId={userId} boardId={boardId} disabled={disabled||detail.isFetching}
     onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch,boardId);setNotice("Поля сохранены.");})}
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description,boardId);setNotice("Описание сохранено.");})}
     onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed,boardId);setNotice("Этап изменён.");})}
@@ -199,6 +206,6 @@ function RequestEditor({value,userId,boardId,disabled,onSave,onTransition,onResp
   </div>)}</div>
   {value.stage_responsibles!==undefined&&<StageResponsibility boardId={boardId} requestId={value.id} userId={userId} revision={value.revision} current={value.stage_responsibles} required={value.responsible_required===true} canOverride={value.can_override_wip} canAssign={value.can_assign_responsible===true} disabled={disabled||dirty} onSave={onResponsible}/>} 
   {value.stage_responsibles!==undefined&&<RequestHandoff boardId={boardId} value={value} userId={userId} disabled={disabled||dirty} onHandoff={onHandoff}/>}
-  <RequestActivity boardId={boardId} canViewWipAudit={value.can_view_wip_audit} currentResponsibles={value.stage_responsible_ids} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
+  <RequestActivity boardId={boardId} canViewHistory={value.can_view_history} canViewParticipants={value.can_view_participants} canViewWipAudit={value.can_view_wip_audit} currentResponsibles={value.stage_responsible_ids} requestId={value.id} userId={userId} revision={value.revision} disabled={disabled||dirty} onParticipant={onParticipant}/>
  </div>;
 }

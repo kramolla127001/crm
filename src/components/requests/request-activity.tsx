@@ -6,18 +6,19 @@ import { LoadingState, ErrorState } from "@/components/common";
 import { LocalApiError } from "@/lib/local-client";
 import { listParticipants,listRequestHistory,eventLabel,type ParticipantPage } from "@/lib/api/requests";
 
-type Props={boardId?:string|null|undefined;canViewWipAudit?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
-export function RequestActivity({boardId,canViewWipAudit,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
+type Props={boardId?:string|null|undefined;canViewWipAudit?:boolean|undefined;canViewHistory?:boolean|undefined;canViewParticipants?:boolean|undefined;currentResponsibles?:string[]|undefined;requestId:string;userId:string;revision:string;disabled:boolean;onParticipant:(user:string,active:boolean,revision:string)=>void};
+export function RequestActivity({boardId,canViewWipAudit,canViewHistory,canViewParticipants,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [tab,setTab]=useState<"participants"|"history"|"wip-audit"|null>(null);
+ if(canViewHistory!==true&&canViewParticipants!==true&&canViewWipAudit!==true)return null;
  return <section className="space-y-3 border-t pt-4">
   <div className="flex flex-wrap gap-2">
-   <Button type="button" variant={tab==="participants"?"default":"outline"} onClick={()=>setTab(tab==="participants"?null:"participants")}>Участники</Button>
-   <Button type="button" variant={tab==="history"?"default":"outline"} onClick={()=>setTab(tab==="history"?null:"history")}>История</Button>
+   {canViewParticipants===true&&<Button type="button" disabled={disabled} variant={tab==="participants"?"default":"outline"} onClick={()=>setTab(tab==="participants"?null:"participants")}>Участники</Button>}
+   {canViewHistory===true&&<Button type="button" disabled={disabled} variant={tab==="history"?"default":"outline"} onClick={()=>setTab(tab==="history"?null:"history")}>История</Button>}
    {canViewWipAudit===true&&<Button type="button" variant={tab==="wip-audit"?"default":"outline"} onClick={()=>setTab(tab==="wip-audit"?null:"wip-audit")}>Превышения WIP</Button>}
   </div>
   {canViewWipAudit===true&&tab==="wip-audit"&&<RequestWipAudit boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
-  {tab==="participants"&&<Participants boardId={boardId} currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
-  {tab==="history"&&<History boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
+  {canViewParticipants===true&&tab==="participants"&&<Participants boardId={boardId} currentResponsibles={currentResponsibles} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision} disabled={disabled} onParticipant={onParticipant}/>}
+  {canViewHistory===true&&tab==="history"&&<History boardId={boardId} key={requestId+":"+revision} requestId={requestId} userId={userId} revision={revision}/>}
  </section>;
 }
 function AccessError({error,retry}:{error:unknown;retry:()=>void}){
@@ -26,9 +27,9 @@ function AccessError({error,retry}:{error:unknown;retry:()=>void}){
 }
 function Participants({boardId,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [offset,setOffset]=useState(0);
- const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),retry:false,staleTime:0});
+ const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
- if(query.isPending)return <LoadingState/>;
+ if(query.isPending||query.isFetching)return <LoadingState/>;
  const page:ParticipantPage=query.data;
  return <div className="space-y-3">
   <h4 className="font-medium">Назначение участников</h4>
@@ -47,9 +48,9 @@ function Participants({boardId,currentResponsibles,requestId,userId,revision,dis
 function History({boardId,requestId,userId,revision}:{boardId?:string|null|undefined;requestId:string;userId:string;revision:string}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const query=useQuery({queryKey:["canonical-history",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestHistory(requestId,before,boardId),retry:false,staleTime:0});
+ const query=useQuery({queryKey:["canonical-history",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestHistory(requestId,before,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
- if(query.isPending)return <LoadingState/>;
+ if(query.isPending||query.isFetching)return <LoadingState/>;
  const page=query.data;
  return <div className="space-y-3">
   <h4 className="font-medium">История изменений</h4>

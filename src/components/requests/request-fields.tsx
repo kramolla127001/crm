@@ -24,13 +24,12 @@ export function validFieldValue(f:RequestField,v:FieldValue):boolean{
 }
 type Props={boardId?:string|null|undefined;userId:string;requestId:string;revision:string;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void};
 export function RequestFields({boardId,userId,requestId,revision,disabled,onSave,onDirty}:Props){
- const [editing,setEditing]=useState(false);
- const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision,boardId??null],queryFn:()=>getRequestFields(requestId,boardId),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:!editing,refetchOnReconnect:!editing});
+ const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision,boardId??null],queryFn:()=>getRequestFields(requestId,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true,refetchOnReconnect:true});
  // Never render cached field values while permissions are being rechecked.
  if(query.isError){if(query.error instanceof LocalApiError&&query.error.status===503)return null;return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;}
  if(query.isPending||query.isFetching)return <LoadingState/>;
  if(query.data.revision!==revision)return <p role="alert" className="text-sm">Поля изменились. Обновите заявку.</p>;
- return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty} onEditing={setEditing}/>;
+ return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty}/>;
 }
 /** The server supplies only authorized fields, already in the selected form order. */
 export function FieldSections<T extends RequestField>({items,renderField}:{items:T[];renderField:(field:T)=>ReactNode}){

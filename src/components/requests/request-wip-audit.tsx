@@ -9,7 +9,7 @@ import { eventLabel } from "@/lib/api/requests";
 export function RequestWipAudit({boardId,userId,requestId,revision}:{boardId?:string|null|undefined;userId:string;requestId:string;revision:string}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const query=useQuery({queryKey:["canonical-wip-audit",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestWipAudit(requestId,before,boardId),retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["canonical-wip-audit",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestWipAudit(requestId,before,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
  // Do not display previously cached audit data during permission recheck.
  if(query.isError){
   if(query.error instanceof LocalApiError&&query.error.status===403)return <p role="status" className="text-sm text-muted-foreground">Нет разрешения на журнал превышений WIP.</p>;
