@@ -307,6 +307,18 @@
     {
       "path": "src/test/settings-page.test.tsx",
       "blob": "7a492a90178af4de0df354bc21c90920b802c938"
+    },
+    {
+      "path": "src/routes/_app.roles.tsx",
+      "blob": "59c6b319877d940ddf7c597c8aa9f3901e17e8f4"
+    },
+    {
+      "path": "src/test/roles-page.test.tsx",
+      "blob": "9920a21215f32ab33b2c3557a43df5f4867d6e93"
+    },
+    {
+      "path": "docs/quality/TEST_INVENTORY.json",
+      "blob": "9af77a43b8847a801ac260222440e8f4cbdeaafd"
     }
   ]
 }

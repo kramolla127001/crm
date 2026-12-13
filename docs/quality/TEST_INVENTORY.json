@@ -408,6 +408,11 @@
       "status": "retain"
     },
     {
+      "path": "src/test/roles-page.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
       "path": "src/test/settings-navigation.test.ts",
       "group": "canonical",
       "status": "retain"
