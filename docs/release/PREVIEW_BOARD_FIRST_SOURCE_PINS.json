@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "63d43a8197febe9f23732e133d0a8f6730a4e175"
+      "blob": "855ed33d63a7f733121a6dfd037f8a44951d13de"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -342,7 +342,7 @@
     },
     {
       "path": "src/lib/api/personal-permissions.ts",
-      "blob": "cdcd4ec35439ca3859b0b6c5de2cb45a2e5509d5"
+      "blob": "19673d42e340822ba59bcc1e684b6ec2d90a8bb8"
     },
     {
       "path": "src/components/admin/employee-global-permissions.tsx",
@@ -350,7 +350,7 @@
     },
     {
       "path": "src/components/boards/board-personal-access.tsx",
-      "blob": "9bc7ab18834708c2d46ffe7baf9223e289a1611d"
+      "blob": "4d565c5f54b1136c5026261a506365f04ed3f263"
     },
     {
       "path": "docs/sql/board_first_acl_stage_configuration.sql",
@@ -358,7 +358,7 @@
     },
     {
       "path": "src/components/boards/board-stage-access.tsx",
-      "blob": "71e3a6c3812380a752e41121468335450c806033"
+      "blob": "b12c62e5cae7d282814f3ae10fff7c46f3a91697"
     },
     {
       "path": "docs/sql/board_first_acl_evaluator.sql",
@@ -415,6 +415,14 @@
     {
       "path": "src/components/requests/request-wip-audit.tsx",
       "blob": "00f3f744f180e1e74ebe6ab5b5ee20fd33501248"
+    },
+    {
+      "path": "docs/sql/board_first_acl_template_copy.sql",
+      "blob": "9c78cd46cd1c25d99cdcec3ab92ded4506975c19"
+    },
+    {
+      "path": "src/components/boards/transition-access-graph.tsx",
+      "blob": "4cf5a0fc1cd82e64eaaffb88c6d0d1f20cb4805b"
     }
   ]
 }

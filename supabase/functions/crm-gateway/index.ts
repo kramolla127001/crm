@@ -606,6 +606,16 @@ Deno.serve(async (req) => {
       if(error?.code==="55000")return respond({error:"Операция недоступна на текущем этапе.",code:"REQUEST_STATE_CONFLICT"},409);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    if(op==="crm_board_acl_template_copy"){
+      const revision=data.configuration_revision;
+      if(!isUuid(data.board_id)||!isUuid(data.source_id)||typeof data.name!=="string"||data.name.trim().length<2||data.name.length>80||
+        typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n)
+        return respond({error:"Некорректные параметры копирования."},400);
+      const {data:result,error}=await admin.rpc("local_crm_board_acl_template_copy",{p_token:token,p_expected_revision:revision,p_board:data.board_id,p_source:data.source_id,p_name:data.name});
+      if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="23505")return respond({error:"Шаблон с таким названием уже существует."},409);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Personal ACL configuration is owner-checked and audited in SQL.
     if (["crm_global_override_get","crm_global_override_set","crm_board_acl_get","crm_board_acl_profile_save"].includes(op)) {
       const revision=data.configuration_revision;

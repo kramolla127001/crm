@@ -1,6 +1,7 @@
 import {useRef,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
+import {TransitionAccessGraph} from "@/components/boards/transition-access-graph";
 import {ErrorState,LoadingState} from "@/components/common";
 import {BOARD_SCOPE_LABELS,getAclDetail,saveAclDetail,type BoardAclSnapshot,type BoardScope,type VersionRules,type AclDetail,type AclProfile,type FieldRule} from "@/lib/api/personal-permissions";
 
@@ -15,7 +16,7 @@ export function BoardStageAccess({boardId,userId,profile,operations,disabled,onS
  const query=useQuery({queryKey:key,queryFn:()=>getAclDetail(boardId,profile.id,version||null),retry:false,staleTime:0,refetchOnWindowFocus:false});
  return <section className="space-y-3 rounded-lg border p-4">
   <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Этапы, поля и переходы</h4><Button size="sm" variant="outline" disabled={disabled||editing} onClick={onClose}>Закрыть</Button></div>
-  <p className="text-sm text-muted-foreground">Настройка опубликованной версии процесса. Общие правила и шаблон применяются только после подключения нового серверного расчёта. Изменения другой версии не затрагиваются.</p>
+  <p className="text-sm text-muted-foreground">Настройка опубликованной версии процесса. Общие правила и шаблон применяются после явного сохранения версии. Изменения другой версии не затрагиваются.</p>
   {query.isPending?<LoadingState/>:query.isError?<ErrorState error={query.error} onRetry={()=>{setVersion("");void query.refetch();}}/>:<>
    <label className="block text-sm">Версия процесса<select className={"mt-1 block w-full "+selectClass} value={version} disabled={disabled||query.isFetching||editing} onChange={e=>setVersion(e.target.value)}><option value="">Выберите версию</option>{query.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · версия {v.version_no}</option>)}</select></label>
    {!query.data.versions.length&&<p className="text-sm text-muted-foreground">Нет опубликованных этапов, связанных с доской.</p>}
@@ -32,7 +33,7 @@ function VersionEditor({boardId,userId,profileId,version,data,operations,disable
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const running=useRef(false);
  const locked=disabled||busy;
- const changed=JSON.stringify(rules)!==JSON.stringify(data.rules);
+ const changed=JSON.stringify(rules)!==JSON.stringify(data.rules)||!data.configured;
  async function save(){
   if(locked||running.current||!changed)return;
   running.current=true;setBusy(true);onBusy(true);setError("");
@@ -50,7 +51,8 @@ function VersionEditor({boardId,userId,profileId,version,data,operations,disable
    {operations.filter(o=>o.key!=="board.view"&&o.key!=="tasks.create").map(o=><tr key={o.key} className="border-t"><th className="p-2 text-left font-normal">{o.label}</th>{(Object.keys(BOARD_SCOPE_LABELS) as BoardScope[]).map(s=><td className="p-1" key={s}>{o.scopes.includes(s)?<RuleChoice label={o.label+" — "+BOARD_SCOPE_LABELS[s]} value={rules.stage_rules.find(r=>r.stage_id===stage&&r.operation===o.key&&r.scope===s)?.allowed} inherited={data.inherited.stage_rules.find(r=>r.stage_id===stage&&r.operation===o.key&&r.scope===s)?.allowed} disabled={locked} onChange={v=>stageRule(o.key,s,v)}/>: "—"}</td>)}</tr>)}
   </tbody></table></div>}
   {tab==="fields"&&<div className="space-y-2">{!data.field_definitions.length&&<p className="text-sm text-muted-foreground">В версии нет дополнительных полей.</p>}{data.field_definitions.map(f=><label key={f.key} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"><span>{f.label} <span className="text-xs text-muted-foreground">{f.key}</span></span><select className={selectClass} disabled={locked} value={rules.fields.find(r=>r.stage_id===stage&&r.field_key===f.key)?.access??"inherit"} onChange={e=>fieldRule(f.key,e.target.value)}><option value="inherit">Не задано{data.inherited.fields.find(r=>r.stage_id===stage&&r.field_key===f.key)? " (шаблон)":""}</option><option value="hidden">Скрыто</option><option value="read">Чтение</option><option value="edit">Редактирование</option></select></label>)}</div>}
-  {tab==="edges"&&<div className="space-y-2">{!data.edges.length&&<p className="text-sm text-muted-foreground">Нет переходов между отображаемыми этапами.</p>}{data.edges.map(e=><div key={e.from_stage_id+":"+e.to_stage_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"><span className="font-medium">{e.from_name} → {e.to_name}</span><RuleChoice label={e.from_name+" → "+e.to_name} value={rules.transitions.find(t=>t.from_stage_id===e.from_stage_id&&t.to_stage_id===e.to_stage_id)?.allowed} inherited={data.inherited.transitions.find(t=>t.from_stage_id===e.from_stage_id&&t.to_stage_id===e.to_stage_id)?.allowed} disabled={locked} onChange={v=>edgeRule(e.from_stage_id,e.to_stage_id,v)}/></div>)}</div>}
+  {tab==="edges"&&<TransitionAccessGraph stages={data.stages} edges={data.edges} rules={rules.transitions} inherited={data.inherited.transitions} disabled={locked} onChange={edgeRule}/>}
+  {!data.configured&&<p className="text-sm text-muted-foreground">{data.inherited_configured?"Версия настроена в активном шаблоне. Можно отдельно подтвердить личную конфигурацию.":"Версия ещё не настроена. Сохраните её, даже если все правила наследуются или не заданы."}</p>}
   {error&&<div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{error}</p><Button variant="outline" disabled={locked} onClick={()=>void client.invalidateQueries({queryKey:["crm-board-acl-detail",userId,boardId,profileId]})}>Обновить правила</Button></div>}
   <Button disabled={locked||!changed} onClick={()=>void save()}>Сохранить права версии</Button>
  </div>;
