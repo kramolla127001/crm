@@ -226,11 +226,11 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "9256b74ae320ac2bf439f39287e5f1a01ede22f4"
+      "blob": "bbd68b1cdfd19d1c5f6325ca11adb6d70a48875d"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
-      "blob": "a42470b10581a8f9dedf979e9201c64ef4d97396"
+      "blob": "3e76aaf1d1c674c2f57f596e6459a3fd153db522"
     },
     {
       "path": "src/components/boards/request-board-workspace.tsx",
@@ -262,7 +262,7 @@
     },
     {
       "path": "src/lib/settings-navigation.ts",
-      "blob": "eaff2c54fbdf7461f90e4afd4a7699d61c0da2df"
+      "blob": "9175be1d49cc15427937b4c335dd64ca45d22404"
     },
     {
       "path": "src/test/settings-navigation.test.ts",
@@ -290,7 +290,7 @@
     },
     {
       "path": "src/routes/_app.tsx",
-      "blob": "f87e5ea51fbdca2f38819cba0718d7b14158daaa"
+      "blob": "750e1ca8a5c018e64afb3c893c83b39c63e9952c"
     },
     {
       "path": "src/routes/_app.canonical-analytics.tsx",
@@ -586,11 +586,15 @@
     },
     {
       "path": "docs/release/BOARD_FIRST_EMPLOYEE_LIFECYCLE_BOUNDARY.md",
-      "blob": "5b268b4ef7681d39de0f01351f4ca25caeaaf695"
+      "blob": "3796cdba4a2ee4889e5c72bd6efa4e745b69e8be"
     },
     {
       "path": "docs/e1/employee-onboarding.candidate.sql",
       "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
+    },
+    {
+      "path": "src/hooks/use-workspace-navigation.ts",
+      "blob": "f2dd40781bd3a55f58333bb2b212d39fdd34a6a8"
     }
   ]
 }

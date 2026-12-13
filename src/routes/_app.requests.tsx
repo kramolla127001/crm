@@ -1,11 +1,12 @@
 import {requestAccessRefresh} from "@/lib/request-access-refresh";
-import { createFileRoute,useNavigate } from "@tanstack/react-router";
+import { createFileRoute,useNavigate,Link } from "@tanstack/react-router";
 import { useState,useRef,useEffect } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingState,ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import {useWorkspaceNavigation} from "@/hooks/use-workspace-navigation";
 import { RequestBoardWorkspace } from "@/components/boards/request-board-workspace";
 import { getBoard,boardCreationMatches,type BoardCreationContext } from "@/lib/api/canonical-boards";
 import { readTaskListView,saveTaskListView,type TaskListView } from "@/lib/task-view-preference";
@@ -25,7 +26,31 @@ export const Route=createFileRoute("/_app/requests")({validateSearch:requestRout
 function RequestsPage(){
  const me=useMe();
  const {request,view,board}=Route.useSearch();
+ const navigation=useWorkspaceNavigation();
+ if(!navigation.requestsAllowed)return <WorkspaceEntry navigation={navigation}/>;
  return <Workspace key={me.id} userId={me.id} selected={request??null} boardId={board??null} view={view??readTaskListView(me.id)}/>;
+}
+/** The existing login destination also serves as a neutral start page for
+ * active employees without Canvas access. No request queries mount here. */
+function WorkspaceEntry({navigation}:{navigation:ReturnType<typeof useWorkspaceNavigation>}){
+ const [refreshing,setRefreshing]=useState(false);
+ const available=[...navigation.items.filter(item=>item.to!=="/requests"&&item.show),...(navigation.administration.show?[navigation.administration]:[])];
+ async function refresh(){
+  if(refreshing)return;
+  setRefreshing(true);
+  try{await navigation.refresh();}finally{setRefreshing(false);}
+ }
+ return <section className="mx-auto max-w-3xl space-y-4">
+  <h1 className="text-xl font-semibold">Рабочее пространство</h1>
+  <div className="space-y-3 rounded-lg border bg-card p-5">
+   {navigation.pending?<LoadingState label="Проверяем доступные разделы…"/>:navigation.failed?
+    <p role="status" className="text-sm">Не удалось проверить доступ к одному или нескольким разделам. Попробуйте обновить данные.</p>:
+    available.length?<p className="text-sm text-muted-foreground">Выберите доступный раздел. Доступ к Canvas пока не назначен.</p>:
+    <><h2 className="font-semibold">Рабочие разделы пока недоступны</h2><p className="text-sm text-muted-foreground">Вы вошли в активную учётную запись. Для работы системный владелец должен назначить необходимые разрешения. Настройки личного профиля и выход доступны в меню учётной записи в рамках ваших полномочий.</p></>}
+   {available.length>0&&<div className="grid gap-2 sm:grid-cols-2">{available.map(item=><Link key={item.to} to={item.to} className="flex items-center gap-3 rounded-md border p-3 text-sm font-medium hover:bg-accent/40"><item.icon className="size-5"/>{item.label}</Link>)}</div>}
+   <Button variant="outline" type="button" disabled={refreshing} onClick={()=>void refresh()}><RefreshCw className="size-4"/>Проверить доступ</Button>
+  </div>
+ </section>;
 }
 function Workspace({userId,selected,boardId,view}:{userId:string;selected:string|null;boardId:string|null;view:TaskListView}){
  const client=useQueryClient();
