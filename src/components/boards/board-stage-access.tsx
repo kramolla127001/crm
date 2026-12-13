@@ -9,7 +9,7 @@ const selectClass="rounded-md border bg-background p-2 text-sm";
 function RuleChoice({label,value,inherited,disabled,onChange}:{label:string;value:boolean|undefined;inherited:boolean|undefined;disabled:boolean;onChange:(v:boolean|undefined)=>void}){
  return <select aria-label={label} className={selectClass} value={value===undefined?"inherit":value?"allow":"deny"} disabled={disabled} onChange={e=>onChange(e.target.value==="inherit"?undefined:e.target.value==="allow")}><option value="inherit">Не задано{inherited===undefined?"":inherited?" (шаблон: да)":" (шаблон: нет)"}</option><option value="allow">Разрешить</option><option value="deny">Запретить</option></select>;
 }
-export function BoardStageAccess({boardId,userId,profile,operations,disabled,onSaved,onClose,onBusy}:{boardId:string;userId:string;profile:AclProfile;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void|Promise<void>;onClose:()=>void;onBusy?:(busy:boolean)=>void}){
+export function BoardStageAccess({boardId,userId,profile,operations,disabled,onSaved,onClose,onBusy}:{boardId:string;userId:string;profile:AclProfile;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void|Promise<void>;onClose:()=>void;onBusy?:((busy:boolean)=>void)|undefined}){
  const [version,setVersion]=useState("");
  const [editing,setEditing]=useState(false);
  const key=["crm-board-acl-detail",userId,boardId,profile.id,version];
