@@ -226,7 +226,7 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "3484200eae36933b8969d3fffb9bd2bf40e60c4a"
+      "blob": "9256b74ae320ac2bf439f39287e5f1a01ede22f4"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
@@ -234,7 +234,7 @@
     },
     {
       "path": "src/components/boards/request-board-workspace.tsx",
-      "blob": "153225ac3a6677c58c395924d62e03d7dcab85eb"
+      "blob": "a811c607114ff5d1a9e3033a51ee09dcbe24d9ef"
     },
     {
       "path": ".github/workflows/verify.yml",
@@ -398,23 +398,23 @@
     },
     {
       "path": "src/components/requests/request-fields.tsx",
-      "blob": "3ea4e7a0f35e24628d42e77f9d71811634dd4377"
+      "blob": "0c67be18380c3acd85439b1c7a19586d026f527c"
     },
     {
       "path": "src/components/requests/request-activity.tsx",
-      "blob": "c6d6dd6b03885de4d916ee274219336122f2e164"
+      "blob": "17c87dda96f688ccd07a24ac505d80c61f7ea715"
     },
     {
       "path": "src/components/requests/stage-responsibility.tsx",
-      "blob": "746efe4a0e3e9446397d069cb7850474b1821fad"
+      "blob": "31f4f2b001959dcc8197addd758149f4d8badea9"
     },
     {
       "path": "src/components/requests/request-handoff.tsx",
-      "blob": "4bc8fa9217d62cdd60206ac4d397724137dfbd58"
+      "blob": "7694609e8622b1d08dd24caba52b71b55a0900e6"
     },
     {
       "path": "src/components/requests/request-wip-audit.tsx",
-      "blob": "e2919abf1b226e2e873cc392dc06dc1292b1d4cd"
+      "blob": "b299e4b861625e4e887c03bdf13a8be6fdd745c9"
     },
     {
       "path": "docs/sql/board_first_acl_template_copy.sql",
@@ -518,7 +518,7 @@
     },
     {
       "path": "src/components/boards/board-card-move.tsx",
-      "blob": "24a2b0c63d65afbb995de1bfb30a9613001c72cc"
+      "blob": "21a8d5951300a031e904e3d3ada39f25a73a0b96"
     },
     {
       "path": "docs/sql/board_first_acl_history_projection.sql",
@@ -562,11 +562,19 @@
     },
     {
       "path": "src/hooks/use-auth.tsx",
-      "blob": "c7f87d07fc63152dade26a118d2a5563c401cd7d"
+      "blob": "d108d2009e98f431a931ab5b6d3e1df1386ceb15"
     },
     {
       "path": "docs/release/BOARD_FIRST_CLIENT_ACCESS_REFRESH.md",
       "blob": "d1ba36d6efa2e47112bdffb72cc5cdd94d5eb3ea"
+    },
+    {
+      "path": "src/lib/request-access-refresh.ts",
+      "blob": "97f715144a2fa908244803ffd25016f059692819"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_REQUEST_CONTEXT_REFRESH.md",
+      "blob": "73a8f13cb5afce3c80149fd22d904551d3a714b5"
     }
   ]
 }

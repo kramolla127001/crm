@@ -1,0 +1,7 @@
+# Request context refresh
+
+Request membership and workflow changes can change access without changing the global configuration revision. The request list, open request detail, board list, board configuration, column pages, WIP and on-demand request activity/candidate/move queries now revalidate every 30 seconds in the foreground and on focus/reconnect. Query keys retain employee/request/board scope. Server denial replaces the previous projection; the owner is also subject to request revision checks. No request mutations are retried automatically.
+
+Field drafts are retained only while the same request revision and field-access projection remain valid. During a field recheck the form is hidden and disabled, not discarded; an error or changed revision/access projection unmounts it. Description edit authority is part of the editor key. Drag sessions expire after 15 seconds of unchanged drag state; board and column polling is temporarily suppressed while dragging to avoid losing the dragged element, but the drop still requires a server revision/authorization check. A failed drop reports that the operation was not confirmed and refreshes the board.
+
+These are foreground polling intervals, not a guarantee of instantaneous access revocation or synchronized snapshots of all columns. The server remains authoritative, and already observed data cannot be retroactively revoked. No new database migration, employee account lifecycle changes, functional tests or deployment are included in this iteration.

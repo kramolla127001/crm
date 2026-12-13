@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { useState } from "react";
 import { RequestWipAudit } from "./request-wip-audit";
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ function AccessError({error,retry}:{error:unknown;retry:()=>void}){
 }
 function Participants({boardId,currentResponsibles,requestId,userId,revision,disabled,onParticipant}:Props){
  const [offset,setOffset]=useState(0);
- const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
+ const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),...requestAccessRefresh});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
  if(query.isPending||query.isFetching)return <LoadingState/>;
  const page:ParticipantPage=query.data;
@@ -48,7 +49,7 @@ function Participants({boardId,currentResponsibles,requestId,userId,revision,dis
 function History({boardId,requestId,userId,revision}:{boardId?:string|null|undefined;requestId:string;userId:string;revision:string}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const query=useQuery({queryKey:["canonical-history",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestHistory(requestId,before,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
+ const query=useQuery({queryKey:["canonical-history",userId,requestId,revision,before,boardId??null],queryFn:()=>listRequestHistory(requestId,before,boardId),...requestAccessRefresh});
  if(query.isError)return <AccessError error={query.error} retry={()=>void query.refetch()}/>;
  if(query.isPending||query.isFetching)return <LoadingState/>;
  const page=query.data;

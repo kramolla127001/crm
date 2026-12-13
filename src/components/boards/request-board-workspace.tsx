@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ export function RequestBoardWorkspace({userId,onOpenRequest,onCreateRequest,view
   const [preferred,setPreferred]=useState<string|null>(()=>{try{return window.localStorage.getItem(preferenceKey);}catch{return null;}});
   const [all,setAll]=useState(false);
   const client=useQueryClient();
-  const list=useQuery({queryKey:["canonical-active-board-list",userId],queryFn:()=>listActiveBoards(),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true});
+  const list=useQuery({queryKey:["canonical-active-board-list",userId],queryFn:()=>listActiveBoards(),...requestAccessRefresh});
   const selected=resolveActiveBoard(list.data??[],preferred);
   useEffect(()=>{
     if(!list.isSuccess||list.isFetching)return;
@@ -55,6 +56,7 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
   const directMoveRunning=useRef(false);
   const dragged=useRef<DragSession|null>(null);
   const [drag,setDrag]=useState<DragSession|null>(null);
+  useEffect(()=>{if(!drag)return;const timer=window.setTimeout(()=>{dragged.current=null;setDrag(null);setHovered(null);},15000);return()=>window.clearTimeout(timer);},[drag]);
   const [hovered,setHovered]=useState<string|null>(null);
   function clearDrag(){dragged.current=null;setDrag(null);setHovered(null);}
   useEffect(()=>()=>{dragged.current=null;},[]);
@@ -83,8 +85,8 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
     setPersonalFields(preferred.card_fields);setColumnLayout({column_order:preferred.column_order??[],hidden_columns:preferred.hidden_columns??[]});
     setFilters(next);setEpoch(v=>v+1);
   },[initialViews.isSuccess,initialViews.isError,initialViews.data]);
-  const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),retry:false,staleTime:0,gcTime:0});
-  const wip=useQuery({queryKey:["canonical-board-wip",userId,boardId],queryFn:()=>getBoardWipWarnings(boardId),retry:false,staleTime:0,gcTime:0});
+  const display=useQuery({queryKey:["canonical-board-display",userId,boardId],queryFn:()=>getBoardDisplay(boardId),...requestAccessRefresh});
+  const wip=useQuery({queryKey:["canonical-board-wip",userId,boardId],queryFn:()=>getBoardWipWarnings(boardId),...requestAccessRefresh});
   function applyFilters(next:BoardFilters){clearDrag();setFilters(next);setEpoch(v=>v+1);}
 
   function openMove(card:RequestRow,source:string,target:string|null){
@@ -108,8 +110,10 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
     if(!command||disabled||moving||directMoveRunning.current||view!=="kanban")return;
     directMoveRunning.current=true;setDropping(true);setNotice("");
     try{const result=await moveBoardCard(command);if(result.id!==command.request_id||result.stage_id!==command.to_stage_id)throw Error("Unexpected board move receipt");}
-    catch{/* No dialog or notification for a failed drop; restore authoritative server state. Never retry a mutation automatically. */}
-    finally{try{await refresh("");}finally{directMoveRunning.current=false;setDropping(false);}}
+    catch{/* Restore authoritative server state; never retry a mutation automatically. */
+      try{await refresh("Перемещение не подтверждено. Данные обновлены; проверьте текущий этап.");}finally{directMoveRunning.current=false;setDropping(false);}return;
+    }
+    try{await refresh("Этап заявки изменён.");}finally{directMoveRunning.current=false;setDropping(false);}
   }
   async function refresh(message:string){
     setMoving(null);clearDrag();setNotice(message);setEpoch(v=>v+1);
@@ -117,12 +121,14 @@ function Board({ userId, boardId,onOpenRequest,onCreateRequest,disabled,view,sel
       ["canonical-board-view",userId,boardId],["canonical-board-cards",userId],["canonical-requests",userId],
       ["canonical-request-detail",userId],["canonical-history",userId],["canonical-participants",userId],
       ["canonical-wip-audit",userId],["canonical-board-wip",userId,boardId],
+      ["canonical-request-fields",userId],["canonical-handoff-candidates",userId],["canonical-board-move-options",userId],
     ].map(queryKey=>client.invalidateQueries({queryKey})));
   }
   const board = useQuery({
     queryKey: ["canonical-board-view", userId, boardId],
     queryFn: () => getBoard(boardId),
-    retry: false, staleTime: 0, gcTime: 0,
+    ...requestAccessRefresh,
+    refetchInterval:drag?false:requestAccessRefresh.refetchInterval,
   });
   if (board.isError) return <div className="space-y-3">{header()}{selector(true)}<ErrorState error={board.error} onRetry={() => board.refetch()}/></div>;
   if (display.isError) return <div className="space-y-3">{header()}{selector(true)}<ErrorState error={display.error} onRetry={() => display.refetch()}/></div>;
@@ -173,7 +179,8 @@ function Column({ userId, boardId, column, view, grouping, warning,filters,field
   const page = useQuery({
     queryKey: ["canonical-board-cards", userId, boardId, column.id, before,filters],
     queryFn: () => listFilteredBoardCards(boardId, column.id, before,filters),
-    retry: false, staleTime: 0, gcTime: 0,
+    ...requestAccessRefresh,
+    refetchInterval:draggingId?false:requestAccessRefresh.refetchInterval,
   });
   const accepts=view==="kanban"&&!disabled&&canReceive;
   function allowDrop(e:React.DragEvent<HTMLElement>){
@@ -186,7 +193,7 @@ function Column({ userId, boardId, column, view, grouping, warning,filters,field
     onDragOver={allowDrop} onDragEnter={allowDrop}
     onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))onDragLeave();}}
     onDrop={e=>{if(accepts&&e.dataTransfer.types.includes("application/x-crm-board-card")){e.preventDefault();onDrop();}}}>
-    <div className="flex items-center justify-between gap-2"><h3 className="break-words text-sm font-semibold">{column.name}</h3>{page.data&&!page.isFetching&&<span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground" title="Количество заявок на текущей странице">{page.data.items.length}{page.data.next_before!==null?"+":""}</span>}</div>
+    <div className="flex items-center justify-between gap-2"><h3 className="break-words text-sm font-semibold">{column.name}</h3>{page.data&&!page.isError&&!page.isFetching&&<span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground" title="Количество заявок на текущей странице">{page.data.items.length}{page.data.next_before!==null?"+":""}</span>}</div>
     <BoardWipStatus warning={warning}/>
     {page.isError ? <ErrorState error={page.error} onRetry={() => page.refetch()}/> :
       page.isPending || page.isFetching ? <LoadingState/> : page.data && <>

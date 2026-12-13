@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { ResponsiblePicker,type ResponsibleChoice } from "./responsible-picker";
 type Props={boardId?:string|null|undefined;userId:string;requestId:string;revision:string;current:StageResponsible[];required:boolean;canOverride?:boolean|undefined;disabled:boolean;canAssign:boolean;onSave:(employees:string[],reason:string|null)=>void};
 export function StageResponsibility({boardId,userId,requestId,revision,current,required,canOverride,disabled,canAssign,onSave}:Props){
  const [open,setOpen]=useState(false),[offset,setOffset]=useState(0),[selected,setSelected]=useState<ResponsibleChoice[]>(current),[override,setOverride]=useState(false),[reason,setReason]=useState("");
- const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),enabled:open&&canAssign,retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["canonical-participants",userId,requestId,revision,offset,boardId??null],queryFn:()=>listParticipants(requestId,offset,boardId),enabled:open&&canAssign,...requestAccessRefresh});
  const page=query.data;
  const candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
  const locked=disabled||query.isFetching||query.isError||!page?.editable||page.revision!==revision;
@@ -22,7 +23,7 @@ export function StageResponsibility({boardId,userId,requestId,revision,current,r
   {!current.length&&<p className="text-sm">Без ответственных</p>}
   {current.map(p=><div key={p.id} className="text-sm">{p.name}{p.needs_review&&<p role="status" className="text-destructive">Проверьте назначение: сотрудник недоступен в текущем контексте.</p>}</div>)}
   {canAssign&&<Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(!open)}>{open?"Закрыть назначение":"Изменить ответственных"}</Button>}
-  {open&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending?<LoadingState/>:
+  {open&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending||query.isFetching?<LoadingState/>:
    <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(valid)onSave(selected.map(p=>p.id),useOverride?reason.trim():null);}}>
     <p className="text-xs text-muted-foreground">Выберите уже назначенных участников. Снятие ответственности не удаляет участника.</p>
     <ResponsiblePicker label="Ответственные сотрудники" selected={selected} candidates={candidates} disabled={locked} onChange={setSelected}/>

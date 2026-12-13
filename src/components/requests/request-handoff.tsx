@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ export function RequestHandoff({boardId,userId,value,disabled,onHandoff}:Props){
  const [open,setOpen]=useState(false),[stage,setStage]=useState(""),[employees,setEmployees]=useState<ResponsibleChoice[]>([]),[offset,setOffset]=useState(0),[confirmed,setConfirmed]=useState(false),[override,setOverride]=useState(false),[reason,setReason]=useState("");
  const choice=value.transitions.find(t=>t.to_stage_id===stage);
  const canAssign=value.can_assign_responsible===true;
- const query=useQuery({queryKey:["canonical-handoff-candidates",userId,value.id,value.revision,stage,offset,boardId??null],queryFn:()=>listHandoffCandidates(value.id,stage,offset,boardId),enabled:open&&canAssign&&!!choice&&choice.terminal!==true,retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["canonical-handoff-candidates",userId,value.id,value.revision,stage,offset,boardId??null],queryFn:()=>listHandoffCandidates(value.id,stage,offset,boardId),enabled:open&&canAssign&&!!choice&&choice.terminal!==true,...requestAccessRefresh});
  const page=query.data,candidates=page?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
  const useOverride=value.can_override_wip===true&&override;
  const next=choice?.terminal===true?[]:employees;
@@ -27,7 +28,7 @@ export function RequestHandoff({boardId,userId,value,disabled,onHandoff}:Props){
    </select></label>
    {choice?.terminal===true&&<p className="text-sm text-muted-foreground">Завершающий этап: ответственность будет снята.</p>}
    {choice?.responsible_required&&<p className="text-sm">На этом этапе обязателен хотя бы один ответственный.{!canAssign?" У вас нет разрешения назначать сотрудников.":""}</p>}
-   {choice&&choice.terminal!==true&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending?<LoadingState/>:<>
+   {choice&&choice.terminal!==true&&canAssign&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isPending||query.isFetching?<LoadingState/>:<>
     <ResponsiblePicker label="Ответственные на следующем этапе" selected={employees} candidates={candidates} disabled={locked} onChange={setEmployees}/>
     <div className="flex gap-2"><Button type="button" variant="outline" disabled={disabled||query.isFetching||offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>Предыдущие участники</Button><Button type="button" variant="outline" disabled={disabled||query.isFetching||page?.next_offset==null} onClick={()=>{if(page?.next_offset!=null)setOffset(page.next_offset);}}>Следующие участники</Button></div>
     {page?.revision!==value.revision&&<p role="alert">Карточка устарела. Обновите заявку.</p>}

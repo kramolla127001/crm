@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -22,16 +23,15 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
   const running=useRef(false);
   const options=useQuery({
     queryKey:["canonical-board-move-options",userId,source.board_id,source.request_id,source.source_column_id,source.revision],
-    queryFn:()=>getBoardMoveOptions(source),retry:false,staleTime:0,gcTime:0,
-    refetchOnWindowFocus:false,refetchOnReconnect:false,
+    queryFn:()=>getBoardMoveOptions(source),...requestAccessRefresh,
   });
   const consistent=options.data?.request_id===source.request_id&&options.data?.revision===source.revision&&options.data?.source_column_id===source.source_column_id;
-  const choices=options.data&&consistent?boardMoveChoices(options.data,target):[];
+  const choices=options.data&&consistent&&!options.isError&&options.isFetchedAfterMount?boardMoveChoices(options.data,target):[];
   const choice=choices.find(c=>c.to_stage_id===selected);
   const terminal=choice?.terminal===true;
-  const detail=useQuery({queryKey:["canonical-request-detail",userId,source.request_id,source.board_id],queryFn:()=>getRequest(source.request_id,source.board_id),enabled:handoff&&!!choice,retry:false,staleTime:0,gcTime:0});
+  const detail=useQuery({queryKey:["canonical-request-detail",userId,source.request_id,source.board_id],queryFn:()=>getRequest(source.request_id,source.board_id),enabled:handoff&&!!choice,...requestAccessRefresh});
   const canAssign=choice?.can_assign_responsible===true&&detail.data?.can_assign_responsible===true&&detail.data.revision===source.revision;
-  const participants=useQuery({queryKey:["canonical-handoff-candidates",userId,source.request_id,source.revision,selected,offset,source.board_id],queryFn:()=>listHandoffCandidates(source.request_id,selected,offset,source.board_id),enabled:handoff&&!!choice&&!terminal&&canAssign,retry:false,staleTime:0,gcTime:0});
+  const participants=useQuery({queryKey:["canonical-handoff-candidates",userId,source.request_id,source.revision,selected,offset,source.board_id],queryFn:()=>listHandoffCandidates(source.request_id,selected,offset,source.board_id),enabled:handoff&&!!choice&&!terminal&&canAssign,...requestAccessRefresh});
   const candidates=participants.data?.items.filter(p=>p.assigned&&p.can_be_responsible===true)??[];
   const required=choice?.responsible_required===true;
   const nextEmployees=terminal?[]:employees;
@@ -58,7 +58,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
     }finally{running.current=false;setBusy(false);}
   }
   return <section aria-label="Перемещение карточки" className="space-y-3 rounded-lg border bg-card p-4">
-    <h3 className="font-semibold">Переместить: {title}</h3>
+    <h3 className="font-semibold">Переместить{consistent&&!options.isError&&!options.isFetching?": "+title:" заявку"}</h3>
     <p className="text-sm text-muted-foreground">Выберите конкретный этап. Доступ и условия повторно проверяются сервером при сохранении.</p>
     {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending||options.isFetching?<LoadingState/>:
       !consistent?<p role="alert">Данные заявки изменились. Обновите доску.</p>:choices.length===0?
@@ -76,7 +76,7 @@ export function BoardCardMove({userId,source,title,target,wipEnabled=false,onClo
         </fieldset>}
     {required&&<p className="text-sm">Назначьте хотя бы одного ответственного для перехода.</p>}
     {choice?.wip_capacity_reached===true&&<p role="status" className="text-sm text-muted-foreground">На целевом этапе достигнут лимит WIP. {canOverride?"Для перехода укажите причину превышения.":"Переход сейчас недоступен."}</p>}
-    {!!choice&&(wipEnabled||required||choice.can_assign_responsible===true||canOverride)&&<div className="space-y-2 border-t pt-2">
+    {!options.isFetching&&!!choice&&(wipEnabled||required||choice.can_assign_responsible===true||canOverride)&&<div className="space-y-2 border-t pt-2">
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={handoff} disabled={busy||uncertain} onChange={e=>{setHandoff(e.target.checked);setEmployees([]);setOffset(0);setOverride(false);setReason("");}}/>Передать ответственность или запросить превышение WIP</label>
       {handoff&&<>
         {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||detail.isFetching?<LoadingState/>:detail.data?.revision!==source.revision?<p role="alert">Карточка устарела. Обновите доску.</p>:null}

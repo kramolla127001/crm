@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { useState,useEffect,useId,type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,16 @@ export function validFieldValue(f:RequestField,v:FieldValue):boolean{
 }
 type Props={boardId?:string|null|undefined;userId:string;requestId:string;revision:string;disabled:boolean;onSave:(patch:Record<string,FieldValue>)=>void;onDirty:(dirty:boolean)=>void};
 export function RequestFields({boardId,userId,requestId,revision,disabled,onSave,onDirty}:Props){
- const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision,boardId??null],queryFn:()=>getRequestFields(requestId,boardId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true,refetchOnReconnect:true});
- // Never render cached field values while permissions are being rechecked.
+ const query=useQuery({queryKey:["canonical-request-fields",userId,requestId,revision,boardId??null],queryFn:()=>getRequestFields(requestId,boardId),...requestAccessRefresh});
+ // Hide field values while rechecking, retaining a draft only if the
+ // response keeps the same request revision and authorized field projection.
  if(query.isError){if(query.error instanceof LocalApiError&&query.error.status===503)return null;return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;}
- if(query.isPending||query.isFetching)return <LoadingState/>;
+ if(query.isPending||!query.isFetchedAfterMount)return <LoadingState/>;
  if(query.data.revision!==revision)return <p role="alert" className="text-sm">Поля изменились. Обновите заявку.</p>;
- return <FieldEditor key={revision} page={query.data} disabled={disabled} onSave={onSave} onDirty={onDirty}/>;
+ const fieldAccess=JSON.stringify(query.data.items.map(f=>[f.key,f.editable,f.kind,f.options]));
+ return <>{query.isFetching&&<LoadingState/>}<div hidden={query.isFetching}>
+  <FieldEditor key={revision+":"+fieldAccess} page={query.data} disabled={disabled||query.isFetching} onSave={onSave} onDirty={onDirty}/>
+ </div></>;
 }
 /** The server supplies only authorized fields, already in the selected form order. */
 export function FieldSections<T extends RequestField>({items,renderField}:{items:T[];renderField:(field:T)=>ReactNode}){

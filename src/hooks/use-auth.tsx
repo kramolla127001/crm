@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const { data: profileData, isPending: profilePending, error: profileError,
     refetch: refetchProfile } = profileQuery;
-  const currentProfile=profileData?.id===uid&&!profileError?profileData:null;
+  const currentProfile=profileData&&profileData.id===uid&&!profileError?profileData:null;
   const fingerprint=currentProfile?accessFingerprint(currentProfile):null;
   const accessRefreshing=!!fingerprint&&acceptedAccess!==fingerprint;
   useEffect(()=>{

@@ -1,3 +1,4 @@
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 import { createFileRoute,useNavigate } from "@tanstack/react-router";
 import { useState,useRef,useEffect } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
@@ -30,7 +31,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
  const client=useQueryClient();
  const [cursors,setCursors]=useState<(string|null)[]>([null]);
  const before=cursors[cursors.length-1]??null;
- const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),enabled:true,retry:false,staleTime:0});
+ const list=useQuery({queryKey:["canonical-requests",userId,before],queryFn:()=>listRequests(before),...requestAccessRefresh});
  const navigate=useNavigate({from:"/requests"});
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -48,7 +49,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
  const options=useQuery({queryKey:["canonical-create-options",userId,creationBoard?.id??null,offset],queryFn:()=>listCreationOptions(offset,creationBoard?.id),enabled:creating&&!selected,retry:false,staleTime:0});
- const detail=useQuery({queryKey:["canonical-request-detail",userId,selected,boardId],queryFn:()=>getRequest(selected!,boardId),enabled:!!selected,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:true});
+ const detail=useQuery({queryKey:["canonical-request-detail",userId,selected,boardId],queryFn:()=>getRequest(selected!,boardId),enabled:!!selected,...requestAccessRefresh});
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(false);
  const [error,setError]=useState("");
@@ -126,7 +127,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
   </section>}
   {selected&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <div className="flex items-center justify-between"><h2 className="font-semibold">Карточка заявки</h2><Button variant="outline" disabled={busy} onClick={()=>setSelected(null)}>Закрыть</Button></div>
-   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision+":"+boardId+":"+(detail.data.access_revision??"unknown")} value={detail.data} userId={userId} boardId={boardId} disabled={disabled||detail.isFetching}
+   {detail.isError?<ErrorState error={detail.error} onRetry={()=>detail.refetch()}/>:detail.isPending||!detail.isFetchedAfterMount?<LoadingState/>:detail.data&&<RequestEditor key={detail.data.id+":"+detail.data.revision+":"+boardId+":"+(detail.data.access_revision??"unknown")+":"+String(detail.data.can_edit_description)} value={detail.data} userId={userId} boardId={boardId} disabled={disabled||detail.isFetching}
     onFields={patch=>void mutate(async()=>{await setRequestFields(detail.data.id,detail.data.revision,patch,boardId);setNotice("Поля сохранены.");})}
     onSave={description=>void mutate(async()=>{await editRequestDescription(detail.data.id,detail.data.revision,description,boardId);setNotice("Описание сохранено.");})}
     onTransition={(to,confirmed)=>void mutate(async()=>{await transitionRequest(detail.data.id,detail.data.revision,to,confirmed,boardId);setNotice("Этап изменён.");})}
@@ -135,7 +136,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
     onHandoff={(stage,confirmed,employee,reason)=>void mutate(async()=>{await handoffRequestMany(detail.data.id,detail.data.revision,stage,confirmed,employee,reason,boardId);setNotice("Этап и ответственность изменены.");})}
     onParticipant={(user,active,revision)=>void mutate(async()=>{await setParticipant(detail.data.id,revision,user,active,boardId);setNotice(active?"Участник назначен.":"Участник исключён.");})}/>}
   </section>}
-  <RequestBoardWorkspace userId={userId} view={view} toolbar={<><div role="group" aria-label="Вид заявок" className="inline-flex items-center gap-1"><Button type="button" size="icon" className="h-8 w-8" variant={view==="kanban"?"default":"outline"} title="Canvas" aria-label="Canvas" aria-pressed={view==="kanban"} disabled={disabled||creating||!!selected} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/></Button><Button type="button" size="icon" className="h-8 w-8" variant={view==="table"?"default":"outline"} title="Таблица" aria-label="Таблица" aria-pressed={view==="table"} disabled={disabled||creating||!!selected} onClick={()=>changeView("table")}><Table2 className="size-4"/></Button></div><Button size="icon" className="h-8 w-8" variant="outline" title="Обновить список" aria-label="Обновить список" disabled={busy} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button></>} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={(id,context)=>{if(!busy){setSelected(id,context??null);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
+  <RequestBoardWorkspace userId={userId} view={view} toolbar={<><div role="group" aria-label="Вид заявок" className="inline-flex items-center gap-1"><Button type="button" size="icon" className="h-8 w-8" variant={view==="kanban"?"default":"outline"} title="Canvas" aria-label="Canvas" aria-pressed={view==="kanban"} disabled={disabled||creating||!!selected} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/></Button><Button type="button" size="icon" className="h-8 w-8" variant={view==="table"?"default":"outline"} title="Таблица" aria-label="Таблица" aria-pressed={view==="table"} disabled={disabled||creating||!!selected} onClick={()=>changeView("table")}><Table2 className="size-4"/></Button></div><Button size="icon" className="h-8 w-8" variant="outline" title="Обновить список" aria-label="Обновить список" disabled={busy} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button></>} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={(id,context)=>{if(!busy){setSelected(id,context??null);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending||list.isFetching?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
     <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
