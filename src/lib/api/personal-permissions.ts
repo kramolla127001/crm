@@ -21,3 +21,7 @@ export const getAclDetail=(board_id:string,profile_id:string,version_id:string|n
 export const saveAclDetail=(board_id:string,profile_id:string,version_id:string,configuration_revision:string,rules:VersionRules)=>gateway<{configuration_revision:string}>("crm_board_acl_detail_save",{board_id,profile_id,version_id,configuration_revision,...rules});
 
 export const copyBoardTemplate=(board_id:string,source_id:string,name:string,configuration_revision:string)=>gateway<{id:string;configuration_revision:string}>("crm_board_acl_template_copy",{board_id,source_id,name,configuration_revision});
+
+export type EmployeeBoardAccessRow={id:string;name:string;active:boolean;member_id:string|null;member_active:boolean|null;template_name:string|null;template_active:boolean|null;effective_visible:boolean};
+export type EmployeeBoardAccessPage={configuration_revision:string;actor_active:boolean;items:EmployeeBoardAccessRow[];next_offset:number|null};
+export const getEmployeeBoardAccess=(user_id:string,offset=0)=>gateway<EmployeeBoardAccessPage>("crm_employee_board_access",{user_id,limit:50,offset});

@@ -473,6 +473,16 @@ Deno.serve(async (req) => {
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Новая модель заявок ещё не подключена.",code:"E1_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
+    // Employee-centric Canvas directory; authorization remains in PostgreSQL.
+    if(op==="crm_employee_board_access"){
+      if(!isUuid(data.user_id)||typeof data.limit!=="number"||!Number.isInteger(data.limit)||data.limit<1||data.limit>50||
+        typeof data.offset!=="number"||!Number.isInteger(data.offset)||data.offset<0||data.offset>1000000)
+        return respond({error:"Некорректный сотрудник или страница."},400);
+      const {data:result,error}=await admin.rpc("local_crm_employee_board_access",{p_token:token,p_user:data.user_id,p_limit:data.limit,p_offset:data.offset});
+      if(error?.code==="40001")return respond({error:"Настройки изменились. Обновите список досок.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Список доступа сотрудника ещё не подключён.",code:"EMPLOYEE_BOARD_ACCESS_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Owner-bound profile fields; separate from account creation/activation.
     if (op === "crm_employee_profile_get" || op === "crm_employee_profile_set") {
       const read=op==="crm_employee_profile_get", revision=data.configuration_revision;
