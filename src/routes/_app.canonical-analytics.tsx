@@ -1,3 +1,4 @@
+import {requestAccessRefresh,analyticsResultRefresh} from "@/lib/request-access-refresh";
 import {createFileRoute,Link} from "@tanstack/react-router";
 import {useState} from "react";
 import {ReportBuilder} from "@/components/analytics/report-builder";
@@ -19,18 +20,18 @@ export function AnalyticsPage(){
  return canViewAnalytics(me)?<Workspace key={me.id} userId={me.id} timezone={timezone}/>:<div className="space-y-3"><PageHeader title="Аналитика"/><p role="status">Нет разрешения на просмотр аналитики.</p></div>;
 }
 function Workspace({userId,timezone}:{userId:string;timezone:string}){
- const availability=useQuery({queryKey:["crm-module-availability",userId],queryFn:getModuleAvailability,retry:false,staleTime:0,gcTime:0});
+ const availability=useQuery({queryKey:["crm-module-availability",userId],queryFn:getModuleAvailability,...requestAccessRefresh});
  if(availability.isError)return <ErrorState error={availability.error} onRetry={()=>availability.refetch()}/>;
- if(!availability.data||availability.isFetching)return <LoadingState/>;
+ if(!availability.data)return <LoadingState/>;
  if(!availability.data.canonical_analytics)return <div className="space-y-3"><PageHeader title="Аналитика"/><p role="status">Модуль отключён или доступ к аналитике изменился. Обновите профиль.</p><Button asChild variant="outline"><Link to="/requests">К заявкам</Link></Button></div>;
- return <AnalyticsWorkspace key={timezone} userId={userId} timezone={timezone}/>;
+ return <><div hidden={availability.isFetching}><AnalyticsWorkspace key={timezone} userId={userId} timezone={timezone}/></div>{availability.isFetching&&<LoadingState/>}</>;
 }
 function AnalyticsWorkspace({userId,timezone}:{userId:string;timezone:string}){
  const [draft,setDraft]=useState(()=>analyticsMonth(timezone)),[period,setPeriod]=useState(()=>analyticsMonth(timezone));
  const [mode,setMode]=useState<"cohort"|"flow"|"report"|"library">("cohort");
  const problem=analyticsPeriodProblem(draft.from,draft.until);
- const result=useQuery({queryKey:["crm-analytics-overview",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsOverview(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="cohort"});
- const flow=useQuery({queryKey:["crm-analytics-flow",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsFlow(period.from,period.until),retry:false,staleTime:0,gcTime:0,enabled:mode==="flow"});
+ const result=useQuery({queryKey:["crm-analytics-overview",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsOverview(period.from,period.until),...analyticsResultRefresh,enabled:mode==="cohort"});
+ const flow=useQuery({queryKey:["crm-analytics-flow",userId,period.from,period.until,timezone],queryFn:()=>getAnalyticsFlow(period.from,period.until),...analyticsResultRefresh,enabled:mode==="flow"});
  const active=mode==="cohort"?result:flow;
  return <div className="space-y-5">
   <PageHeader title="Аналитика"/>

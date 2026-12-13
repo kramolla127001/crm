@@ -1,4 +1,4 @@
-import {assertLocalSession,currentLocalSession,LocalApiError} from "./local-client";
+import {assertLocalSession,currentLocalSession,LocalApiError,captureLocalAccessEpoch,assertLocalAccessEpoch} from "./local-client";
 import {downloadReport,type ExportSource,type ExportFormat} from "./analytics-export";
 
 // Separate the live authorization/load phase from file creation. A panel
@@ -7,8 +7,10 @@ import {downloadReport,type ExportSource,type ExportFormat} from "./analytics-ex
 export async function exportFreshReport(userId:string,load:()=>Promise<ExportSource>,format:ExportFormat,isMounted:()=>boolean):Promise<void>{
  const session=currentLocalSession();
  if(!session||session.id!==userId)throw new LocalApiError("Сессия изменилась. Повторите действие.",409,"CRM_SESSION_CHANGED");
+ const epoch=captureLocalAccessEpoch();
  const source=await load();
  if(!isMounted())return;
  assertLocalSession(session);
+ assertLocalAccessEpoch(epoch);
  downloadReport(source,format);
 }

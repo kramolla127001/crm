@@ -11,6 +11,7 @@ import { ProductDialog } from "@/components/products/create-product-dialog";
 import { useMe } from "@/hooks/use-auth";
 import { gateway } from "@/lib/local-client";
 import { hasPermission } from "@/lib/permissions";
+import {requestAccessRefresh} from "@/lib/request-access-refresh";
 
 
 export const Route = createFileRoute("/_app/products")({ component: Products });
@@ -23,15 +24,18 @@ function Products() {
   const canDelete = allowed && hasPermission(me, "catalog.delete");
   const cache = useQueryClient();
   const queryKey = ["catalog-products", me?.id];
-  const products = useQuery({ queryKey, enabled: allowed, queryFn: () => gateway<CatalogRow[]>("product_list") });
+  const products = useQuery({ queryKey, enabled: allowed, queryFn: () => gateway<CatalogRow[]>("product_list"),...requestAccessRefresh });
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [editing, setEditing] = useState<CatalogRow>();
   const [removing, setRemoving] = useState<CatalogRow>();
   const [deleteError, setDeleteError] = useState("");
+  const fresh=!products.isError&&!products.isFetching&&products.isFetchedAfterMount&&!!products.data;
+  const editingCurrent=!editing||!!products.data?.some(p=>p.id===editing.id&&p.updated_at===editing.updated_at);
+  const removingCurrent=!removing||!!products.data?.some(p=>p.id===removing.id&&p.updated_at===removing.updated_at);
   async function remove() {
-    if (!canDelete || !removing || saving) return;
+    if (!canDelete || !removing || saving || !fresh || !removingCurrent) return;
     setSaving(true);
     try {
       await gateway("product_delete", {id:removing.id, updated_at:removing.updated_at});
@@ -52,18 +56,19 @@ function Products() {
   return <section className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold">Товары</h1>
-      {(canCreate || canEdit) && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); } }}>
-        {canCreate && <DialogTrigger asChild><Button>Создать товар</Button></DialogTrigger>}
-        {open && (editing ? canEdit : canCreate) && <ProductDialog {...(editing !== undefined ? { product: editing } : {})} saving={saving} setSaving={setSaving} onSaved={saved} />}
+      {!products.isError&&(canCreate || canEdit) && <Dialog open={open} onOpenChange={next => { if (!saving) { setEditing(undefined); setOpen(next); } }}>
+        {canCreate && <DialogTrigger asChild><Button disabled={!fresh}>Создать товар</Button></DialogTrigger>}
+        {open && (editing ? canEdit : canCreate) && <ProductDialog {...(editing !== undefined ? { product: editing } : {})} saving={saving} disabled={!fresh||!editingCurrent} stale={!editingCurrent} setSaving={setSaving} onSaved={saved} />}
       </Dialog>}
     </div>
-    <AlertDialog open={canDelete && !!removing} onOpenChange={next => { if (!next && !saving) setRemoving(undefined); }}>
+    <AlertDialog open={!products.isError&&canDelete && !!removing} onOpenChange={next => { if (!next && !saving) setRemoving(undefined); }}>
       <AlertDialogContent>
         <AlertDialogTitle>Удалить товар «{removing?.article}»?</AlertDialogTitle>
         <AlertDialogDescription>Товар будет удалён из каталога.</AlertDialogDescription>
+        {!removingCurrent&&<p role="alert" className="text-sm text-destructive">Товар изменился. Закройте окно и выберите актуальную запись.</p>}
         {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
         <AlertDialogFooter><AlertDialogCancel disabled={saving}>Отмена</AlertDialogCancel>
-          <Button variant="destructive" disabled={saving} onClick={remove}>{saving ? "Удаление…" : "Удалить"}</Button>
+          <Button variant="destructive" disabled={saving||!fresh||!removingCurrent} onClick={remove}>{saving ? "Удаление…" : "Удалить"}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -76,7 +81,7 @@ function Products() {
             <th scope="col"><span className="sr-only">Действия</span></th>
           </tr></thead>
           <tbody>
-            {!products.isError && products.data?.map(product => <tr key={product.id} className={product.active
+            {fresh && products.data?.map(product => <tr key={product.id} className={product.active
               ? "border-b bg-success/5 last:border-0"
               : "border-b bg-muted text-muted-foreground last:border-0"}>
               <td className="px-4 py-3 font-medium">{product.article}</td>
@@ -97,10 +102,10 @@ function Products() {
                   onClick={() => {setRemoving(product); setDeleteError("");}}><X /></Button>}
               </div></td>
             </tr>)}
-            {(products.isError || !products.data?.length) && <tr><td colSpan={5} className="px-4 py-6 text-center">
+            {(!fresh || !products.data?.length) && <tr><td colSpan={5} className="px-4 py-6 text-center">
               {products.isError ? <><span role="alert">Не удалось загрузить товары. </span>
                 <Button variant="outline" onClick={() => void products.refetch()}>Повторить</Button></> :
-                products.isPending ? "Загрузка…" : "Пока нет товаров."}
+                !fresh ? "Обновляем каталог…" : "Пока нет товаров."}
             </td></tr>}
           </tbody>
         </table>

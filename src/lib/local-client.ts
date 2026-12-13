@@ -66,7 +66,8 @@ export function assertLocalSession(expected:LocalSession|null):void {
 // A response started before a known access change must not repopulate the UI.
 let accessEpoch=0;
 export function advanceLocalAccessEpoch():void { accessEpoch++; }
-function assertLocalAccessEpoch(expected:number):void {
+export function captureLocalAccessEpoch():number {return accessEpoch;}
+export function assertLocalAccessEpoch(expected:number):void {
  if(expected!==accessEpoch)throw new LocalApiError("Разрешения изменились. Обновите данные.",409,"CRM_ACCESS_CHANGED");
 }
 
@@ -76,6 +77,8 @@ function assertLocalAccessEpoch(expected:number):void {
 const READ_OPS = new Set([
   "crm_process_editor_list", "crm_process_editor_get",
   "crm_role_admin_get", "crm_org_get", "crm_employee_profile_get", "crm_employee_board_access", "crm_employee_security_get", "crm_admin_scope_get", "crm_admin_employee_names", "crm_admin_audit_list", "crm_system_settings_get", "crm_system_settings_admin_get", "crm_module_availability_get", "crm_module_admin_get", "crm_analytics_catalog", "crm_analytics_overview", "crm_analytics_flow", "crm_reports_list", "crm_report_processes", "crm_report_run", "crm_report_drilldown", "crm_analytics_library_list", "crm_analytics_audience_options", "crm_analytics_library_run", "crm_analytics_library_drilldown",
+  "product_list", "crm_global_override_get", "crm_board_acl_get", "crm_board_acl_detail_get",
+  "crm_board_request_create_options", "crm_board_request_create_field_options", "crm_board_request_create_responsible_options",
   "crm_request_create_field_options", "crm_request_fields", "crm_request_list", "crm_request_create_options", "crm_request_create_responsible_options", "crm_request_detail",
   "crm_request_participants", "crm_request_handoff_candidates", "crm_request_history", "crm_request_wip_audit",
   "crm_board_list", "crm_board_get", "crm_board_cards", "crm_board_move_options", "crm_board_cards_filtered", "crm_board_display", "crm_board_views", "crm_board_audience", "crm_board_shared_views", "crm_board_wip_warnings", "crm_wip_rules",
@@ -288,6 +291,7 @@ export async function uploadLocalCommentImage(
 export async function uploadLocalStylistStorageImage(folder:string,file:File):Promise<{ok:boolean;path:string;catalog_synced:boolean}> {
  const session=currentLocalSession();
  if(!session)throw new LocalApiError("Сессия истекла",401);
+ const epoch=captureLocalAccessEpoch();
  const form=new FormData();
  form.append("purpose","stylist_storage");
  form.append("folder",folder);
@@ -306,5 +310,8 @@ export async function uploadLocalStylistStorageImage(folder:string,file:File):Pr
   if(response.status===401&&currentLocalSession()?.token===session.token)setLocalSession(null);
   throw new LocalApiError(body.error||"Не удалось загрузить фотографию",response.status,body.code);
  }
+ // An already accepted upload may have committed; never present a stale receipt
+ // as confirmation for a changed access context or continue the old batch.
+ assertLocalAccessEpoch(epoch);
  return body.data;
 }

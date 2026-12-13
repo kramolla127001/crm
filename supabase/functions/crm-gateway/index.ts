@@ -978,14 +978,17 @@ Deno.serve(async (req) => {
     }
 
     if (op === "change_password") {
-      const { data: profile, error: profileError } = await admin.rpc("local_gateway", {
-        p_token: token, p_op: "me", p_data: {},
+      // The database authorizes and locks this mutation atomically. No role-name
+      // shortcut and no separate stale permission preflight.
+      if(typeof data.old_password!=="string"||data.old_password.length<1||data.old_password.length>256||
+        typeof data.new_password!=="string"||data.new_password.length<10||data.new_password.length>256)
+        return respond({error:"Проверьте текущий и новый пароль."},422);
+      const {data:result,error}=await admin.rpc("local_gateway",{
+        p_token:token,p_op:"change_password",p_data:{old_password:data.old_password,new_password:data.new_password},
       });
-      if (profileError || !profile) return respond({ error: "Сессия недействительна" }, 401);
-      if (profile.role !== "superuser" &&
-          !(Array.isArray(profile.permissions) && profile.permissions.includes("profile.change_password"))) {
-        return respond({ error: "Смена пароля запрещена настройками роли" }, 403);
-      }
+      if(error?.code==="40001")return respond({error:"Состояние аккаунта изменилось. Обновите профиль.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="P0001")return respond({error:"Не удалось изменить пароль. Проверьте текущий пароль."},422);
+      return error?safeRpcResponse(error):respond({data:result});
     }
     if (op === "asset_version_select") {
       const isUuid=(id:unknown)=>typeof id==="string" &&

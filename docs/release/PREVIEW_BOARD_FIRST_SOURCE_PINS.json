@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "38d31c57ff01c84994f0e1cf3030841c892d680d"
+      "blob": "38db1aee692064c307bc2dacff3892a79c7ae841"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -130,7 +130,7 @@
     },
     {
       "path": "src/components/analytics/report-builder.tsx",
-      "blob": "d3bc00c403cb0212d5292130f2ab85cd547e8b94"
+      "blob": "b69198492218abc7595df9ea3258c38bb24507ae"
     },
     {
       "path": "src/lib/api/system-settings.ts",
@@ -294,7 +294,7 @@
     },
     {
       "path": "src/routes/_app.canonical-analytics.tsx",
-      "blob": "aee83e7b630df8991cbe82136038038481918d7a"
+      "blob": "0ec5c473246723b0948037508ad27a6e3a1c0bc9"
     },
     {
       "path": "src/test/system-settings.test.tsx",
@@ -446,7 +446,7 @@
     },
     {
       "path": "src/lib/local-client.ts",
-      "blob": "1107ac29ceb7a7fd41a32df916cd253a032ede9b"
+      "blob": "94bf56731070ff9508f9d6155957ee613ce47749"
     },
     {
       "path": "src/components/admin/employee-profile-editor.tsx",
@@ -506,7 +506,7 @@
     },
     {
       "path": "src/routes/_app.products.tsx",
-      "blob": "3b3c184b64282c4521c33d75f989fd3622e83bf8"
+      "blob": "3445bcc9137fa9e8cfe5a2ab7cfab1c290db8c0e"
     },
     {
       "path": "docs/sql/board_first_acl_assignment_context.sql",
@@ -542,7 +542,7 @@
     },
     {
       "path": "src/components/storage/storage-browser.tsx",
-      "blob": "9c4f7bc18968dfe7f10b4d4a16dab381b33ea979"
+      "blob": "b84914d67ec7304406ba53a676ec10841955b4e7"
     },
     {
       "path": "src/routes/_app.storage.tsx",
@@ -570,7 +570,7 @@
     },
     {
       "path": "src/lib/request-access-refresh.ts",
-      "blob": "97f715144a2fa908244803ffd25016f059692819"
+      "blob": "cee2b147464a3bda00f9bef978dcde8383fa43f6"
     },
     {
       "path": "docs/release/BOARD_FIRST_REQUEST_CONTEXT_REFRESH.md",
@@ -702,7 +702,7 @@
     },
     {
       "path": "src/components/analytics/analytics-library.tsx",
-      "blob": "7986af8cee1dfd4cd0426b5df8f3c7933c36b0d4"
+      "blob": "9233f9b3fb9f6435e2643d9c2fa7dd6470e65bd5"
     },
     {
       "path": "src/components/analytics/month-picker.tsx",
@@ -762,7 +762,7 @@
     },
     {
       "path": "src/components/products/create-product-dialog.tsx",
-      "blob": "54fb7eea7723b43b395bcd87a6a32ff1a28d446d"
+      "blob": "d7c60292c356c7783fedeb590ca8d78ff8cf2f7f"
     },
     {
       "path": "src/components/requests/responsible-picker.tsx",
@@ -1066,7 +1066,7 @@
     },
     {
       "path": "src/lib/analytics-export-session.ts",
-      "blob": "75e2fc3e673f31c7262c1981a51a8d7091226cfe"
+      "blob": "1e4da027fadbb9bfc3cd5e38a52d16f7712e1f68"
     },
     {
       "path": "src/lib/analytics-policy.ts",
@@ -1438,7 +1438,7 @@
     },
     {
       "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "2cdc57ad39759fa527c01a7a956b1a1473e33b11"
+      "blob": "b1c9c808c95a0f9a99b895426ccdbc035ffc9b11"
     },
     {
       "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
@@ -1463,6 +1463,14 @@
     {
       "path": "docs/release/BOARD_FIRST_CREATE_CONTEXT_REFRESH.md",
       "blob": "2a741925b6cd6c3424123b3324027dbec5453af2"
+    },
+    {
+      "path": "docs/sql/board_first_self_profile_global_guard.sql",
+      "blob": "96be2886863f646f06eb5521e1cb372bd47dc727"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_GLOBAL_MODULE_CONTEXT.md",
+      "blob": "91f5fb312cb41077c542c5ed84902f47c70c9016"
     }
   ]
 }

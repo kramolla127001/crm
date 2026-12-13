@@ -8,7 +8,7 @@ import {createStylistStorageFolder,fetchStylistStorage,uploadStylistStorageFile,
 import {validateStylistStorageFolderName,validateStylistStorageImage} from "@/lib/stylist-storage-write";
 import {toast} from "@/lib/toast";
 import {cn} from "@/lib/utils";
-import {LocalApiError,currentLocalSession,assertLocalSession} from "@/lib/local-client";
+import {LocalApiError,currentLocalSession,assertLocalSession,captureLocalAccessEpoch,assertLocalAccessEpoch} from "@/lib/local-client";
 
 const PAGE_SIZE=100;
 const storageKey=["stylist-storage","page"] as const;
@@ -106,21 +106,32 @@ export function StorageBrowser({canManage=false,userId=""}:{canManage?:boolean;u
   }
   const initiatedSession=currentLocalSession();
   if(!initiatedSession||initiatedSession.id!==userId){toast.error("Сессия изменилась. Войдите заново.");return;}
+  const initiatedEpoch=captureLocalAccessEpoch();
   setUploading(true);
   const currentFolder=folder;
   let succeeded=0;
   const failures:string[]=[];
+  let interrupted=false;
   try{
    for(const [index,file] of files.entries()){
     setUploadStatus("Загрузка "+(index+1)+"/"+files.length+": "+file.name);
     try{
      assertLocalSession(initiatedSession);
+     assertLocalAccessEpoch(initiatedEpoch);
      await uploadStylistStorageFile(currentFolder,file);
+     assertLocalAccessEpoch(initiatedEpoch);
      succeeded++;
     }catch(error){
      failures.push(file.name+": "+(error instanceof Error?error.message:"Ошибка загрузки"));
-     if(error instanceof LocalApiError&&(error.status===401||error.status===403||error.code==="CRM_SESSION_CHANGED"||error.code==="CRM_ACCESS_CHANGED"))break;
+     if(error instanceof LocalApiError&&(error.status===401||error.status===403||error.code==="CRM_SESSION_CHANGED"||error.code==="CRM_ACCESS_CHANGED")){interrupted=true;break;}
     }
+   }
+   if(interrupted){
+    // Do not repopulate another session/access epoch with stale folder data.
+    if(currentLocalSession()?.token===initiatedSession.token){
+     toast.error("Загрузка остановлена: доступ изменился. Обновите папку; часть файлов могла сохраниться.");
+    }
+    return;
    }
    if(succeeded){
     setSearchInput("");setSearch("");setOffset(0);

@@ -1,3 +1,4 @@
+import {requestAccessRefresh,analyticsResultRefresh} from "@/lib/request-access-refresh";
 import {useEffect,useRef,useState} from "react";
 import type {ExportSource,ExportFormat} from "@/lib/analytics-export";
 import {exportFreshReport} from "@/lib/analytics-export-session";
@@ -13,17 +14,17 @@ import {drilldownBucket,runDrilldown,type DrilldownBucket,type DrilldownPage,arc
 export function ReportBuilder({userId,timezone}:{userId:string;timezone:string}){
  const client=useQueryClient();
  const listKey=["crm-personal-reports",userId];
- const reports=useQuery({queryKey:listKey,queryFn:listReports,retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true});
+ const reports=useQuery({queryKey:listKey,queryFn:listReports,...requestAccessRefresh});
  const [cursorStack,setCursorStack]=useState<(string|null)[]>([null]);
  const after=cursorStack.at(-1)??null;
- const processes=useQuery({queryKey:["crm-report-processes",userId,after],queryFn:()=>listReportProcesses(after),retry:false,staleTime:0,gcTime:0});
+ const processes=useQuery({queryKey:["crm-report-processes",userId,after],queryFn:()=>listReportProcesses(after),...requestAccessRefresh});
  const [draft,setDraft]=useState(()=>defaultReport(timezone));
  const [selected,setSelected]=useState<SavedReport|null>(null);
  const [name,setName]=useState("");
  const [applied,setApplied]=useState<ReportConfig|null>(null);
  const [busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[message,setMessage]=useState("");
  const running=useRef(false);
- const query=useQuery({queryKey:["crm-report-run",userId,timezone,applied],queryFn:()=>runReport(applied!),enabled:applied!==null,retry:false,staleTime:0,gcTime:0});
+ const query=useQuery({queryKey:["crm-report-run",userId,timezone,applied],queryFn:()=>runReport(applied!),enabled:applied!==null,...analyticsResultRefresh});
  const problem=reportConfigProblem(draft),nameProblem=reportNameProblem(name);
  const locked=busy||uncertain||reports.isFetching||reports.isError||reports.isPending;
  const stale=selected!==null&&!reports.data?.items.some(r=>r.id===selected.id&&r.revision===selected.revision);
@@ -51,8 +52,8 @@ export function ReportBuilder({userId,timezone}:{userId:string;timezone:string})
   }catch(e){setUncertain(true);setMessage(e instanceof Error?e.message:"Не удалось изменить отчёт.");}
   finally{running.current=false;setBusy(false);}
  }
- function calculate(){if(problem||reports.isError||reports.isPending||busy||query.isFetching)return;if(applied&&JSON.stringify(applied)===JSON.stringify(draft))void query.refetch();else setApplied({...draft,metrics:[...draft.metrics]});}
- const processItems=processes.isError?[]:processes.data?.items??[];
+ function calculate(){if(problem||stale||reports.isError||reports.isPending||reports.isFetching||busy||query.isFetching)return;if(applied&&JSON.stringify(applied)===JSON.stringify(draft))void query.refetch();else setApplied({...draft,metrics:[...draft.metrics]});}
+ const processItems=processes.isError||processes.isFetching?[]:processes.data?.items??[];
  // A failed authorization refresh must not keep rendering previously cached definitions/results.
  if(reports.isError)return <ErrorState error={reports.error} onRetry={()=>void reload()}/>;
  return <div className="space-y-4">
@@ -87,9 +88,9 @@ export function ReportBuilder({userId,timezone}:{userId:string;timezone:string})
     <div className="space-y-1">{draft.metrics.map((k,i)=><div key={k} className="flex items-center gap-2 rounded-md border p-2 text-sm"><span className="flex-1">{i+1}. {metricLabels[k]}</span><Button type="button" variant="outline" size="sm" aria-label={"Выше: "+metricLabels[k]} disabled={i===0} onClick={()=>change(moveReportMetric(draft,k,-1))}>↑</Button><Button type="button" variant="outline" size="sm" aria-label={"Ниже: "+metricLabels[k]} disabled={i===draft.metrics.length-1} onClick={()=>change(moveReportMetric(draft,k,1))}>↓</Button></div>)}</div>
    </fieldset>
    {problem&&<p role="alert" className="text-sm text-destructive">{problem}</p>}
-   <Button type="button" disabled={!!problem||busy||reports.isError||reports.isPending||selected?.archived===true||query.isFetching} onClick={calculate}>Рассчитать отчёт</Button>
+   <Button type="button" disabled={!!problem||busy||stale||reports.isError||reports.isPending||reports.isFetching||selected?.archived===true||query.isFetching} onClick={calculate}>Рассчитать отчёт</Button>
   </section>
-  {applied&&!reports.isFetching&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults key={query.data.as_of+JSON.stringify(applied)} config={applied} data={query.data} drilldownUserId={userId} exportLoad={async()=>({config:applied,result:await runReport(applied)})}/>)}
+  {applied&&!stale&&!reports.isFetching&&(query.isError?<ErrorState error={query.error} onRetry={()=>query.refetch()}/>:query.isFetching||!query.data?<LoadingState/>:<ReportResults key={query.data.as_of+JSON.stringify(applied)} config={applied} data={query.data} drilldownUserId={userId} exportLoad={async()=>({config:applied,result:await runReport(applied)})}/>)}
  </div>;
 }
 const headers:Record<string,string>={group_name:"Группа",department_name:"Подразделение команды",created:"Создано",open_now:"Незавершённые сейчас",terminal_now:"На конечных этапах сейчас",day:"Дата",count:"Количество",process_name:"Процесс",version_no:"Версия",stage_name:"Этап",terminal:"Конечный",time_mode:"Модель времени",terminals:"Завершения",lead_measured:"Lead измерено",cycle_measured:"Cycle измерено",lead_mean_seconds:"Lead среднее",lead_median_seconds:"Lead медиана",cycle_mean_seconds:"Cycle среднее",cycle_median_seconds:"Cycle медиана",visits:"Посещения",measured_visits:"Измерено",total_seconds:"Сумма",mean_seconds:"Среднее",median_seconds:"Медиана",measured:"SLA измерено",breached:"SLA превышено"};
@@ -124,7 +125,7 @@ function DrilldownPanel({userId,config,data,source,selection,onClose}:{userId:st
  const sla=selection.metric==="process_sla"||selection.metric==="stage_sla";
  const duration=selection.metric==="duration_by_mode";
  const actualLabel=selection.metric==="process_sla"?"Lead Time":selection.metric==="stage_sla"?"Длительность посещения":duration?(selection.bucket["count"]==="cycle_measured"?"Cycle Time":"Lead Time"):"Длительность посещения";
- const page=useQuery({queryKey:["crm-report-drilldown",userId,source?["library",...source.key]:["personal",config],data.from,data.until,data.timezone,data.as_of,selection.metric,selection.bucket,after],queryFn:()=>source?source.load(selection.metric,selection.bucket,after):runDrilldown(config,data,selection.metric,selection.bucket,after),retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:true});
+ const page=useQuery({queryKey:["crm-report-drilldown",userId,source?["library",...source.key]:["personal",config],data.from,data.until,data.timezone,data.as_of,selection.metric,selection.bucket,after],queryFn:()=>source?source.load(selection.metric,selection.bucket,after):runDrilldown(config,data,selection.metric,selection.bucket,after),...analyticsResultRefresh});
  return <section className="space-y-3 rounded-lg border bg-card p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Детализация: {selection.label}</h3><Button type="button" variant="outline" onClick={onClose}>Закрыть</Button></div>
  <p className="text-sm text-muted-foreground">{config.mode==="flow"?"Каждая строка — отдельный переход; одна заявка может встречаться несколько раз. Требуются разрешения аналитики, карточки и истории. ":"Только заявки, доступные одновременно по аналитике и просмотру карточек. "}Состояние актуально на момент детализации, поэтому список может отличаться от агрегата. Период зафиксирован по результату отчёта. {source&&"Для общего шаблона повторно проверяются аудитория, версия и фильтры. При изменении периода пересчитайте блок."}</p>
  {page.isError?<ErrorState error={page.error} onRetry={()=>page.refetch()}/>:page.isFetching||!page.data?<LoadingState/>:page.data.items.length?<table className="w-full text-sm"><thead><tr><th className="text-left">Номер заявки</th>{config.mode==="flow"?<><th className="text-left">Из этапа</th><th className="text-left">В этап</th><th className="text-left">Переход</th><th className="text-left">{actualLabel}</th>{sla&&<><th className="text-left">Норматив</th><th className="text-left">Превышение</th><th className="text-left">SLA</th></>}</>:<th className="text-left">Создана</th>}</tr></thead><tbody>{page.data.items.map(r=><tr key={r.event_id??r.id} className="border-t"><td><Link to="/requests" search={{request:r.id}} preload={false} className="font-medium text-primary underline-offset-4 hover:underline" aria-label={"Открыть заявку № "+r.number}>{r.number}</Link></td>{config.mode==="flow"?<><td>{r.stage_name??"—"}</td><td>{r.to_stage_name??"—"}</td><td>{r.departed?formatSystemTime(r.departed,data.timezone):"—"}</td><td>{sla||duration?(r.actual_seconds==null?"—":r.actual_seconds+" с"):display("seconds_seconds",r.seconds)} · {display("time_mode",r.time_mode)}</td>{sla&&<><td>{r.target_seconds==null?"—":r.target_seconds+" с"}</td><td>{r.overrun_seconds==null?"—":r.overrun_seconds+" с"}</td><td>{r.sla_breached===true?"Нарушен":r.sla_breached===false?"Соблюдён":"—"}</td></>}</>:<td>{formatSystemTime(r.created_at,data.timezone)}</td>}</tr>)}</tbody></table>:<p>Нет доступных для просмотра заявок.</p>}

@@ -1,3 +1,4 @@
+import {requestAccessRefresh,analyticsResultRefresh} from "@/lib/request-access-refresh";
 import {useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
@@ -10,8 +11,8 @@ import {dashboardProcessConflict,type DashboardFilters,archiveLibraryItem,audien
 
 export function AnalyticsLibrary({userId,timezone}:{userId:string;timezone:string}){
  const [cursors,setCursors]=useState<(string|null)[]>([null]),after=cursors.at(-1)??null;
- const page=useQuery({queryKey:["crm-analytics-library",userId,after],queryFn:()=>listAnalyticsLibrary(after),retry:false,staleTime:0,gcTime:0});
- const templates=useQuery({queryKey:["crm-personal-reports",userId],queryFn:listReports,retry:false,staleTime:0,gcTime:0});
+ const page=useQuery({queryKey:["crm-analytics-library",userId,after],queryFn:()=>listAnalyticsLibrary(after),...requestAccessRefresh});
+ const templates=useQuery({queryKey:["crm-personal-reports",userId],queryFn:listReports,...requestAccessRefresh});
  const [selected,setSelected]=useState<LibraryItem|null>(null);
  const [kind,setKind]=useState<LibraryKind>("dashboard"),[name,setName]=useState("");
  const [definition,setDefinition]=useState<LibraryDefinition>({version:1,tiles:[]});
@@ -20,13 +21,13 @@ export function AnalyticsLibrary({userId,timezone}:{userId:string;timezone:strin
  const [busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[message,setMessage]=useState("");
  const running=useRef(false);
  const canPublish=kind==="report"?page.data?.can_publish_reports===true:page.data?.can_publish_dashboards===true;
- const options=useQuery({queryKey:["crm-analytics-audience",userId,kind],queryFn:()=>getAudienceOptions(kind),enabled:canPublish&&audience.mode==="selected"&&(!selected||selected.owned),retry:false,staleTime:0,gcTime:0});
- const audienceOptions=canPublish&&!options.isError?options.data:undefined;
+ const options=useQuery({queryKey:["crm-analytics-audience",userId,kind],queryFn:()=>getAudienceOptions(kind),enabled:canPublish&&audience.mode==="selected"&&(!selected||selected.owned),...requestAccessRefresh});
+ const audienceOptions=canPublish&&!options.isError&&!options.isFetching?options.data:undefined;
  const stale=selected!==null&&!page.data?.items.some(r=>r.id===selected.id&&r.revision===selected.revision);
  const canEdit=!selected||selected.owned&&!selected.archived;
  const locked=busy||uncertain||stale||page.isFetching||page.isError||page.isPending;
  const problem=definitionProblem(kind,definition)||audienceProblem(audience)||reportNameProblem(name);
- const selectedTemplate=!templates.isError?templates.data?.items.find(r=>r.id===templateId&&!r.archived):undefined;
+ const selectedTemplate=!templates.isError&&!templates.isFetching?templates.data?.items.find(r=>r.id===templateId&&!r.archived):undefined;
  function reset(nextKind:LibraryKind="dashboard"){
   setSelected(null);setKind(nextKind);setName("");setAudience(personalAudience());
   setDefinition(nextKind==="report"?defaultReport(timezone):{version:1,tiles:[]});setTemplateId("");
@@ -86,7 +87,7 @@ export function AnalyticsLibrary({userId,timezone}:{userId:string;timezone:strin
    <Button type="button" disabled={locked||!!problem||(audience.mode!=="personal"&&!canPublish)} onClick={()=>void mutate("save")}>{audience.mode==="personal"?"Сохранить личный шаблон":"Сохранить и опубликовать"}</Button>
   </section>}
   {!stale&&selected?.owned&&<Button type="button" variant="outline" disabled={locked||(selected.archived&&selected.shared&&!canPublish)} onClick={()=>void mutate(selected.archived?"restore":"archive")}>{selected.archived?"Восстановить":"Архивировать"}</Button>}
-  {!page.isFetching&&!stale&&selected&&!selected.archived&&<LibraryPreview key={selected.id+":"+selected.revision} item={selected} userId={userId} timezone={timezone}/>}
+  {!stale&&selected&&!selected.archived&&<div hidden={page.isFetching}><LibraryPreview key={selected.id+":"+selected.revision} item={selected} userId={userId} timezone={timezone}/></div>}
  </div>;
 }
 function LibraryPreview({item,userId,timezone}:{item:LibraryItem;userId:string;timezone:string}){
@@ -95,10 +96,10 @@ function LibraryPreview({item,userId,timezone}:{item:LibraryItem;userId:string;t
  const [dates,setDates]=useState(()=>analyticsMonth(timezone));
  const [process,setProcess]=useState("");
  const [cursors,setCursors]=useState<(string|null)[]>([null]),after=cursors.at(-1)??null;
- const options=useQuery({queryKey:["crm-report-processes",userId,after],queryFn:()=>listReportProcesses(after),enabled:dashboard,retry:false,staleTime:0,gcTime:0});
+ const options=useQuery({queryKey:["crm-report-processes",userId,after],queryFn:()=>listReportProcesses(after),enabled:dashboard,...requestAccessRefresh});
  const [applied,setApplied]=useState<DashboardFilters>({});
  const problem=period==="fixed"?analyticsPeriodProblem(dates.from,dates.until):null;
- const processItems=options.isError?[]:options.data?.items??[];
+ const processItems=options.isError||options.isFetching?[]:options.data?.items??[];
  const draft:DashboardFilters={...(period==="tile"?{}:period==="fixed"?{period,...dates}:{period}),...(process?{process_id:process}:{})};
  const dirty=JSON.stringify(draft)!==JSON.stringify(applied);
  function reset(){setPeriod("tile");setDates(analyticsMonth(timezone));setProcess("");setApplied({});}
@@ -117,6 +118,6 @@ function LibraryPreview({item,userId,timezone}:{item:LibraryItem;userId:string;t
 }
 function LibraryTile({item,tile,title,userId,filters}:{item:LibraryItem;tile:string|null;title:string;userId:string;filters:DashboardFilters}){
  const [enabled,setEnabled]=useState(false);
- const result=useQuery({queryKey:["crm-analytics-library-run",userId,item.id,item.revision,tile,filters],queryFn:()=>runLibraryItem(item,tile,filters),enabled,retry:false,staleTime:0,gcTime:0,refetchOnWindowFocus:false});
+ const result=useQuery({queryKey:["crm-analytics-library-run",userId,item.id,item.revision,tile,filters],queryFn:()=>runLibraryItem(item,tile,filters),enabled,...analyticsResultRefresh});
  return <div className="space-y-3 rounded-lg border bg-card p-3"><h3 className="font-medium">{title}</h3><Button type="button" variant="outline" disabled={result.isFetching} onClick={()=>{if(enabled)void result.refetch();else setEnabled(true);}}>Рассчитать блок</Button>{enabled&&(result.isError?<ErrorState error={result.error} onRetry={()=>result.refetch()}/>:result.isFetching||!result.data?<LoadingState/>:<ReportResults key={result.data.result.as_of} config={result.data.config} data={result.data.result} drilldownUserId={userId} exportLoad={()=>runLibraryItem(item,tile,filters)} drilldownSource={{key:[item.id,item.revision,tile,filters],load:(metric,bucket,after)=>runLibraryDrilldown(item,tile,filters,result.data!.result,metric,bucket,after)}}/>)}</div>;
 }
