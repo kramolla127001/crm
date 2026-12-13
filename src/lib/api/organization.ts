@@ -33,9 +33,10 @@ export async function setEmployeeActive(user_id:string,active:boolean,configurat
 }
 
 export type EmployeeProfileValues={login:string;name:string;telegram:string;telegram_id:string|null;scroll_mode:"columns"|"page"};
-export type EmployeeProfileSnapshot={id:string;protected:boolean;configuration_revision:string;values:EmployeeProfileValues};
+export type EmployeeProfileMirror=Pick<EmployeeProfileValues,"name"|"telegram"|"telegram_id">;
+export type EmployeeProfileSnapshot={id:string;protected:boolean;configuration_revision:string;values:EmployeeProfileValues;profile_mirror:EmployeeProfileMirror;synchronized:boolean};
 export const getEmployeeProfile=(user_id:string)=>gateway<EmployeeProfileSnapshot>("crm_employee_profile_get",{user_id});
-export const saveEmployeeProfile=(user_id:string,configuration_revision:string,expected:EmployeeProfileValues,values:EmployeeProfileValues)=>
+export const saveEmployeeProfile=(user_id:string,configuration_revision:string,expected:Pick<EmployeeProfileSnapshot,"values"|"profile_mirror">,values:EmployeeProfileValues)=>
  gateway<{configuration_revision:string;changed:boolean}>("crm_employee_profile_set",{user_id,configuration_revision,expected,...values});
 
 export type EmployeeSecurityState={active:boolean;failed_logins:number;locked_until:string|null;permanently_locked:boolean;lock_started_at:string|null;password_changed_at:string};

@@ -44,7 +44,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
   await client.cancelQueries({queryKey:key});
   client.setQueryData(key,await getOrganization());
   const prefixes=["profile","profiles","crm-employee-profile","crm-employee-security",
-   "crm-global-overrides","crm-admin-scope","crm-employee-board-access","crm-board-acl",
+   "crm-global-overrides","crm-admin-scope","crm-admin-scoped-employees","crm-employee-board-access","crm-board-acl",
    "crm-board-acl-detail","crm-role-admin","crm-process-editor","canonical-board-list",
    "canonical-active-board-list","canonical-board-view","canonical-board-cards",
    "canonical-request-detail","canonical-requests","canonical-create-options",

@@ -434,7 +434,7 @@
     },
     {
       "path": "src/components/admin/organization-workspace.tsx",
-      "blob": "f75702e943b58590d60ef9b1ee86b0468c85795c"
+      "blob": "19ef785601a2c46e4051f265837f129f449abf11"
     },
     {
       "path": "docs/sql/board_first_employee_profile_admin.sql",
@@ -442,7 +442,7 @@
     },
     {
       "path": "src/lib/api/organization.ts",
-      "blob": "1710741db0c1717d982b17995dcc3bf658850446"
+      "blob": "72d2d134ec071f38c266726c1596d6cef2d3740c"
     },
     {
       "path": "src/lib/local-client.ts",
@@ -450,7 +450,7 @@
     },
     {
       "path": "src/components/admin/employee-profile-editor.tsx",
-      "blob": "bd993cc3bbf637cdede77a5f89cdc96fedc0a3cc"
+      "blob": "71b8534f55cef98d3d28e06369756c71ad9f5c47"
     },
     {
       "path": "docs/sql/board_first_employee_board_access.sql",
@@ -494,7 +494,7 @@
     },
     {
       "path": "src/components/admin/delegated-employees.tsx",
-      "blob": "effc134117fd1abdb38f22f7338ccd900b2a6133"
+      "blob": "78e6f90dd3a0ad3fbfd56ea20b8c1d73ae323f40"
     },
     {
       "path": "docs/sql/board_first_global_module_integration.sql",
@@ -607,6 +607,14 @@
     {
       "path": "docs/release/BOARD_FIRST_TRANSITION_CLIENT_CONTRACT.md",
       "blob": "cbe55f9bc6b8c967cc169b24b8fd6f884e45703b"
+    },
+    {
+      "path": "docs/sql/board_first_employee_profile_reconciliation.sql",
+      "blob": "020f499a8260a47d6c773da3533ecb8e98e94d45"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_PROFILE_RECONCILIATION.md",
+      "blob": "ba9d99a3f162a02e7a8ce176f57f4c07735fc71d"
     }
   ]
 }
