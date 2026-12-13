@@ -73,7 +73,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
  function startCreate(board:{id:string;name:string;contexts:BoardCreationContext[]}|null){setCreationBoard(board);setCreating(true);setSelected(null);setOffset(0);setNotice("");}
  useEffect(()=>{if(selected)setCreating(false);},[selected]);
  const [offset,setOffset]=useState(0);
- const options=useQuery({queryKey:["canonical-create-options",userId,creationBoard?.id??null,offset],queryFn:()=>listCreationOptions(offset,creationBoard?.id),enabled:creating&&!selected,retry:false,staleTime:0});
+ const options=useQuery({queryKey:["canonical-create-options",userId,creationBoard?.id??null,offset],queryFn:()=>listCreationOptions(offset,creationBoard?.id),enabled:creating&&!selected,...requestAccessRefresh});
  const detail=useQuery({queryKey:["canonical-request-detail",userId,selected,boardId],queryFn:()=>getRequest(selected!,boardId),enabled:!!selected,...requestAccessRefresh});
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(false);
@@ -106,6 +106,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
    if(results.some(v=>v.isError)){setError("Не удалось обновить данные.");return;}
    await client.invalidateQueries({queryKey:["canonical-request-fields",userId]});
    await client.invalidateQueries({queryKey:["canonical-create-fields",userId]});
+   await client.invalidateQueries({queryKey:["canonical-initial-responsibles",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-cards",userId]});
    await client.invalidateQueries({queryKey:["canonical-board-wip",userId]});
    await client.invalidateQueries({queryKey:["canonical-participants",userId]});
@@ -131,7 +132,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
     catch(e){setError(e instanceof Error?e.message:"Не удалось сбросить ключ.");}
    }}>Сбросить незавершённую отправку</Button>
    {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
-    <CreateEditor key={(creationBoard?.id??"all")+":"+offset} userId={userId} boardId={creationBoard?.id??null} options={options.data.items} disabled={disabled||options.isFetching} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
+    <CreateEditor key={(creationBoard?.id??"all")+":"+offset} userId={userId} boardId={creationBoard?.id??null} options={options.data.items} accessRevision={options.data.access_revision} disabled={disabled||options.isFetching||!options.isFetchedAfterMount} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
      if(creationBoard){
       const current=await getBoard(creationBoard.id);
       if(!current.active||!boardCreationMatches(current.creation_contexts,option.process_id,version))throw new Error("Доска или начальный этап изменились. Закройте форму и выберите доску заново.");
@@ -172,40 +173,54 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
   </section>}/>
  </div>;
 }
-function CreateEditor({options,userId,boardId,disabled,onCreate}:{options:CreateOption[];userId:string;boardId:string|null;disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,employees:string[],r:string|null,version:string,values:Record<string,string|boolean>)=>void}){
+function CreateEditor({options,accessRevision,userId,boardId,disabled,onCreate}:{options:CreateOption[];accessRevision?:string|undefined;userId:string;boardId:string|null;disabled:boolean;onCreate:(o:CreateOption,t:string,d:string,employees:string[],r:string|null,version:string,values:Record<string,string|boolean>)=>void}){
  const [chosen,setChosen]=useState("");
  const [title,setTitle]=useState("");
  const [description,setDescription]=useState("");
  const [override,setOverride]=useState(false);
  const [reason,setReason]=useState("");
  const option=options.find(o=>optionKey(o)===chosen);
- const [employees,setEmployees]=useState<ResponsibleChoice[]>([]),[employeeOffset,setEmployeeOffset]=useState(0);
- const initial=useQuery({queryKey:["canonical-initial-responsibles",userId,boardId,chosen,employeeOffset],queryFn:()=>listInitialResponsibles(option!,employeeOffset,boardId),enabled:!!option,retry:false,staleTime:0,gcTime:0});
- const page=initial.data;
- const form=useQuery({queryKey:["canonical-create-fields",userId,boardId,chosen],queryFn:()=>getInitialFieldOptions(option!,boardId),enabled:!!option,retry:false,staleTime:0,gcTime:0});
- const [fieldDraft,setFieldDraft]=useState<{version:string;values:Record<string,string|boolean>}|null>(null);
- const schema=form.data;
- const stale=!!fieldDraft&&(fieldDraft.version!==schema?.version_id||Object.keys(fieldDraft.values).some(k=>!schema?.items.some(f=>f.key===k)));
+ const [selection,setSelection]=useState<{context:string;items:ResponsibleChoice[]}|null>(null);
+ const [employeeOffset,setEmployeeOffset]=useState(0);
+ const context=option&&option.version_id&&typeof accessRevision==="string"?JSON.stringify([chosen,option.version_id,accessRevision]):null;
+ const initial=useQuery({queryKey:["canonical-initial-responsibles",userId,boardId,chosen,employeeOffset,context],queryFn:()=>listInitialResponsibles(option!,employeeOffset,boardId),enabled:!!context,...requestAccessRefresh});
+ const form=useQuery({queryKey:["canonical-create-fields",userId,boardId,chosen,context],queryFn:()=>getInitialFieldOptions(option!,boardId),enabled:!!context,...requestAccessRefresh});
+ const page=initial.data&&context&&initial.data.access_revision===accessRevision&&initial.data.version_id===option?.version_id&&!initial.isError&&initial.isFetchedAfterMount?initial.data:undefined;
+ const schema=form.data&&context&&form.data.access_revision===accessRevision&&form.data.version_id===option?.version_id&&!form.isError&&form.isFetchedAfterMount?form.data:undefined;
+ const changedSelection=!!selection&&selection.items.length>0&&selection.context!==context;
+ const employees=selection?.context===context&&page?.can_assign===true?selection.items:[];
+ const selectionDenied=!!selection&&selection.items.length>0&&selection.context===context&&!!page&&!page.can_assign;
+ function setEmployees(items:ResponsibleChoice[]){setSelection(context?{context,items}:null);}
+ const [fieldDraft,setFieldDraft]=useState<{schemaKey:string;values:Record<string,string|boolean>}|null>(null);
+ const schemaKey=schema?JSON.stringify([chosen,schema.version_id,schema.items.map(f=>[f.key,f.kind,f.options,f.required,f.editable])]):null;
+ const stale=!!fieldDraft&&fieldDraft.schemaKey!==schemaKey;
  const values=fieldDraft?.values??{};
- const fieldsReady=!!schema&&!schema.blocked&&!form.isFetching&&!form.isError&&!stale&&schema.items.every(f=>(!f.required||Object.hasOwn(values,f.key))&&validFieldValue(f,Object.hasOwn(values,f.key)?values[f.key]??null:null))&&Object.keys(values).every(k=>schema.items.some(f=>f.key===k));
- const useOverride=page?.can_override_wip===true&&override;
- const ready=fieldsReady&&!!option&&!!page&&!initial.isFetching&&!initial.isError&&(!page.responsible_required||employees.length>0)&&(!employees.length||page.can_assign)&&(!useOverride||!!reason.trim());
- if(!options.length)return <p className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужен опубликованный процесс и разрешение на создание заявки в соответствующей области.</p>;
+ const consistent=!!context&&!!page&&!!schema;
+ const fieldsReady=!!schema&&!schema.blocked&&!form.isFetching&&!stale&&schema.items.every(f=>(!f.required||Object.hasOwn(values,f.key))&&validFieldValue(f,Object.hasOwn(values,f.key)?values[f.key]??null:null))&&Object.keys(values).every(k=>schema.items.some(f=>f.key===k));
+ const [overrideContext,setOverrideContext]=useState<string|null>(null);
+ const useOverride=page?.can_override_wip===true&&override&&context!==null&&overrideContext===context;
+ const staleOverride=override&&(!useOverride)&&!!page;
+ const ready=consistent&&fieldsReady&&!!option&&!!page&&!initial.isFetching&&!changedSelection&&!selectionDenied&&!staleOverride&&(!page.responsible_required||employees.length>0)&&(!employees.length||page.can_assign)&&(!useOverride||!!reason.trim());
  return <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&option&&title.trim()&&ready&&schema)onCreate(option,title.trim(),description,employees.map(p=>p.id),useOverride?reason.trim():null,schema.version_id,values);}}>
-  <label className="block text-sm">Процесс и организационная область<select className="mt-1 block w-full rounded-md border bg-background p-2" value={chosen} disabled={disabled} onChange={e=>{setChosen(e.target.value);setEmployees([]);setEmployeeOffset(0);setOverride(false);setReason("");setFieldDraft(null);}}><option value="">Выберите процесс</option>{options.map(o=><option key={optionKey(o)} value={optionKey(o)}>{optionLabel(o)}</option>)}</select></label>
+  <label className="block text-sm">Процесс и организационная область<select className="mt-1 block w-full rounded-md border bg-background p-2" value={option?chosen:""} disabled={disabled} onChange={e=>{setChosen(e.target.value);setSelection(null);setEmployeeOffset(0);setOverride(false);setOverrideContext(null);setReason("");setFieldDraft(null);}}><option value="">Выберите процесс</option>{options.map(o=><option key={optionKey(o)} value={optionKey(o)}>{optionLabel(o)}</option>)}</select></label>
+  {!options.length&&<p role="status" className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужен опубликованный процесс и разрешение на создание заявки.</p>}
+  {chosen&&!option&&<p role="alert" className="text-sm">Выбранный процесс или область больше не доступны на этой странице. Выберите актуальный вариант.</p>}
+  {option&&!context&&<p role="alert" className="text-sm">Сервер не подтвердил версию и ревизию создания. Обновите список.</p>}
+  {context&&!initial.isFetching&&!form.isFetching&&!initial.isError&&!form.isError&&!consistent&&<p role="alert" className="text-sm">Снимки разрешений не совпадают. Обновите список и параметры создания.</p>}
+  {(changedSelection||selectionDenied||staleOverride)&&<div className="space-y-2 rounded-md border p-3 text-sm"><p role="alert">Условия назначения или превышения WIP изменились. Подтвердите новый выбор.</p><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setSelection(null);setEmployeeOffset(0);setOverride(false);setOverrideContext(null);setReason("");}}>Сбросить назначения и WIP</Button></div>}
   <label className="block text-sm">Название<Input className="mt-1" value={title} onChange={e=>setTitle(e.target.value)} maxLength={200} disabled={disabled}/></label>
   <label className="block text-sm">Описание<textarea className="mt-1 block w-full rounded-md border bg-background p-2" rows={4} maxLength={20000} value={description} disabled={disabled} onChange={e=>setDescription(e.target.value)}/></label>
-  {option&&(initial.isError?<ErrorState error={initial.error} onRetry={()=>initial.refetch()}/>:initial.isPending||initial.isFetching?<LoadingState/>:page&&<>
+  {context&&(initial.isError?<ErrorState error={initial.error} onRetry={()=>initial.refetch()}/>:initial.isPending||initial.isFetching?<LoadingState/>:page&&<>
    <p className="text-sm">{page.responsible_required?"На начальном этапе обязателен хотя бы один ответственный.":"Начальный этап допускает отсутствие ответственных."}{page.responsible_required&&!page.can_assign?" Нет разрешения на назначение.":""}</p>
-   {page.can_assign&&<><ResponsiblePicker label="Ответственные при создании" selected={employees} candidates={page.items} disabled={disabled} onChange={setEmployees}/>
+   {page.can_assign&&<><ResponsiblePicker label="Ответственные при создании" selected={employees} candidates={page.items} disabled={disabled||changedSelection||selectionDenied} onChange={setEmployees}/>
     <div className="flex gap-2"><Button type="button" variant="outline" disabled={disabled||employeeOffset===0} onClick={()=>setEmployeeOffset(Math.max(0,employeeOffset-50))}>Предыдущие сотрудники</Button><Button type="button" variant="outline" disabled={disabled||page.next_offset===null} onClick={()=>{if(page.next_offset!==null)setEmployeeOffset(page.next_offset);}}>Следующие сотрудники</Button></div></>}
   </>)}
-  {option&&(form.isError?<ErrorState error={form.error} onRetry={()=>form.refetch()}/>:form.isPending||form.isFetching?<LoadingState/>:schema&&<section className="space-y-2 rounded-md border p-3" aria-label="Поля новой заявки">
+  {context&&(form.isError?<ErrorState error={form.error} onRetry={()=>form.refetch()}/>:form.isPending||form.isFetching?<LoadingState/>:schema&&<section className="space-y-2 rounded-md border p-3" aria-label="Поля новой заявки">
    {schema.blocked&&<p role="alert" className="text-sm">Не выполнены условия доступа к обязательным полям. Обратитесь к администратору.</p>}
-   {stale?<><p role="alert">Версия или доступ к полям изменились. Проверьте новые условия.</p><Button type="button" disabled={disabled} onClick={()=>setFieldDraft(null)}>Сбросить значения полей</Button></>:<FieldSections items={schema.items} renderField={f=><FieldControl key={f.key} f={f} required={f.required} value={Object.hasOwn(values,f.key)?values[f.key]??null:null} disabled={disabled||schema.blocked} onChange={v=>{const next={...values};if(v===null)delete next[f.key];else next[f.key]=v;setFieldDraft({version:schema.version_id,values:next});}}/>}/>}
+   {stale?<><p role="alert">Версия или доступ к полям изменились. Проверьте новые условия.</p><Button type="button" disabled={disabled} onClick={()=>setFieldDraft(null)}>Сбросить значения полей</Button></>:<FieldSections items={schema.items} renderField={f=><FieldControl key={f.key} f={f} required={f.required} value={Object.hasOwn(values,f.key)?values[f.key]??null:null} disabled={disabled||schema.blocked} onChange={v=>{const next={...values};if(v===null)delete next[f.key];else next[f.key]=v;setFieldDraft({schemaKey:schemaKey!,values:next});}}/>}/>}
   </section>)}
-  {page?.can_override_wip===true&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={override} disabled={disabled} onChange={e=>setOverride(e.target.checked)}/>Запросить превышение WIP при создании</label>}
-  {useOverride&&<label className="block text-sm">Причина превышения при создании<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={disabled} onChange={e=>setReason(e.target.value)}/></label>}
+  {!initial.isFetching&&page?.can_override_wip===true&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={useOverride} disabled={disabled} onChange={e=>{setOverride(e.target.checked);setOverrideContext(e.target.checked?context:null);if(!e.target.checked)setReason("");}}/>Запросить превышение WIP при создании</label>}
+  {!initial.isFetching&&useOverride&&<label className="block text-sm">Причина превышения при создании<textarea className="mt-1 block w-full rounded-md border bg-background p-2" maxLength={1000} value={reason} disabled={disabled} onChange={e=>setReason(e.target.value)}/></label>}
   <Button type="submit" disabled={disabled||!ready||!title.trim()}>Создать заявку</Button>
  </form>;
 }

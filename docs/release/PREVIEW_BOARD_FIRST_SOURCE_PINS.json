@@ -66,7 +66,7 @@
     },
     {
       "path": "src/lib/api/requests.ts",
-      "blob": "f8e919812a4ce4a9e05e744dda6a1a4e0343e7e0"
+      "blob": "0ec8693c8f8b1f97e4ff68d32033442115b42e0b"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
@@ -226,7 +226,7 @@
     },
     {
       "path": "src/routes/_app.requests.tsx",
-      "blob": "7a8dd1a598923ad29315335abb58d72f7a124ac7"
+      "blob": "e88d664bc608a5c2633231bf8b3e3e251b729e7a"
     },
     {
       "path": "src/components/layout/app-sidebar.tsx",
@@ -1438,7 +1438,7 @@
     },
     {
       "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "2322f010c437b537fccbdd4db4b8d99a3fe24538"
+      "blob": "2cdc57ad39759fa527c01a7a956b1a1473e33b11"
     },
     {
       "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
@@ -1455,6 +1455,14 @@
     {
       "path": "docs/release/BOARD_FIRST_EMPLOYEE_ADMIN_COMPLETION.md",
       "blob": "39840c96a17846ae13c15332fd54499b7eb91a2a"
+    },
+    {
+      "path": "docs/sql/board_first_create_context_revision.sql",
+      "blob": "a41f3c24d5e204a618d4afdf41cf5d660b4d0183"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_CREATE_CONTEXT_REFRESH.md",
+      "blob": "2a741925b6cd6c3424123b3324027dbec5453af2"
     }
   ]
 }

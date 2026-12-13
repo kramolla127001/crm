@@ -5,8 +5,8 @@ export function requestGateway<T>(action:string,op:string,request_id:string,boar
 }
 export type RequestRow={id:string;number:string;title:string;process_id:string;process_name:string;stage_id:string;stage_name:string;revision:string;terminal:boolean;priority?:string;responsible_group?:{id:string;name:string}};
 export type RequestPage={items:RequestRow[];next_before:string|null};
-export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null};
-export type CreatePage={items:CreateOption[];next_offset:number|null};
+export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null;version_id?:string};
+export type CreatePage={items:CreateOption[];next_offset:number|null;access_revision?:string};
 export type CompletionStatus={mode:"none"|"one"|"all"|"count";required:number;confirmed:number;responsible_count:number;ready:boolean;my_approved:boolean;can_approve:boolean};
 export type CompletionOption={to_stage_id:string;name:string;completion:CompletionStatus};
 export type TransitionChoice={to_stage_id:string;name:string;require_confirmation:boolean;terminal?:boolean;responsible_required?:boolean;can_assign_responsible?:boolean;can_override_wip?:boolean;wip_capacity_reached?:boolean;can_handoff?:boolean;can_transition_without_responsibles?:boolean;completion?:CompletionStatus;missing_required_fields?:{key:string;label:string}[];blocked_reason:"description"|"participant"|"completion"|"fields"|null};
@@ -60,7 +60,7 @@ export const createRequestOverride=(option:CreateOption,title:string,description
 export type StageResponsible={id:string;name:string;needs_review:boolean};
 export type MultiResponsibilityResult={id:string;revision:string;stage_responsible_ids:string[];changed:boolean};
 export type MultiHandoffResult={id:string;revision:string;stage_id:string;stage_responsible_ids:string[]};
-export type InitialResponsibilityPage={responsible_required:boolean;can_assign:boolean;can_override_wip:boolean;items:{id:string;name:string}[];next_offset:number|null};
+export type InitialResponsibilityPage={version_id?:string;access_revision?:string;responsible_required:boolean;can_assign:boolean;can_override_wip:boolean;items:{id:string;name:string}[];next_offset:number|null};
 export const listInitialResponsibles=(option:CreateOption,offset=0,boardId?:string|null)=>gateway<InitialResponsibilityPage>(boardId?"crm_board_request_create_responsible_options":"crm_request_create_responsible_options",{process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,limit:50,offset,...(boardId?{board_id:boardId}:{})});
 export const setStageResponsibles=(request_id:string,revision:string,employee_ids:string[],wip_reason:string|null=null,boardId?:string|null)=>requestGateway<MultiResponsibilityResult>("responsibles_set","crm_request_responsibles_set",request_id,boardId,{revision,employee_ids,wip_reason});
 export const handoffRequestMany=(request_id:string,revision:string,to_stage_id:string,confirmed:boolean,next_responsible_ids:string[],wip_reason:string|null=null,boardId?:string|null)=>requestGateway<MultiHandoffResult>("handoff_many","crm_request_handoff_many",request_id,boardId,{revision,to_stage_id,confirmed,next_responsible_ids,wip_reason});
@@ -74,6 +74,6 @@ export type RequestFieldsPage={revision:string;items:RequestField[]};
 export const getRequestFields=(request_id:string,boardId?:string|null)=>requestGateway<RequestFieldsPage>("fields","crm_request_fields",request_id,boardId);
 export const setRequestFields=(request_id:string,revision:string,patch:Record<string,FieldValue>,boardId?:string|null)=>requestGateway<{id:string;revision:string;changed:boolean}>("fields_set","crm_request_fields_set",request_id,boardId,{revision,patch});
 
-export type InitialFieldOptions={version_id:string;blocked:boolean;items:(RequestField&{required:boolean})[]};
+export type InitialFieldOptions={version_id:string;access_revision?:string;blocked:boolean;items:(RequestField&{required:boolean})[]};
 export const getInitialFieldOptions=(option:CreateOption,boardId?:string|null)=>gateway<InitialFieldOptions>(boardId?"crm_board_request_create_field_options":"crm_request_create_field_options",{process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,...(boardId?{board_id:boardId}:{})});
 export const createConfiguredRequest=(option:CreateOption,title:string,description:string,operation_id:string,employee_ids:string[],wip_reason:string|null,version_id:string,initial_values:Record<string,Exclude<FieldValue,null>>,board_id?:string)=>gateway<{id:string;number:string;revision:string;stage_id:string;stage_responsible_ids:string[];replayed:boolean}>(board_id?"crm_board_request_create_configured":"crm_request_create_configured",{operation_id,process_id:option.process_id,department_id:option.department_id,team_id:option.team_id,title,description,employee_ids,wip_reason,version_id,initial_values,...(board_id?{board_id}:{})});
