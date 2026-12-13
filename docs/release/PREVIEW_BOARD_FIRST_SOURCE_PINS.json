@@ -363,6 +363,10 @@
     {
       "path": "docs/sql/board_first_acl_evaluator.sql",
       "blob": "9595468123dee29a4a685127c7a6aa44e0534a5c"
+    },
+    {
+      "path": "docs/sql/board_first_acl_request_activation.sql",
+      "blob": "b17bfba833e58014d668d8f52fc4ab5ca498f369"
     }
   ]
 }
