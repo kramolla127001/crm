@@ -9,7 +9,7 @@ const selectClass="rounded-md border bg-background p-2 text-sm";
 function RuleChoice({label,value,inherited,disabled,onChange}:{label:string;value:boolean|undefined;inherited:boolean|undefined;disabled:boolean;onChange:(v:boolean|undefined)=>void}){
  return <select aria-label={label} className={selectClass} value={value===undefined?"inherit":value?"allow":"deny"} disabled={disabled} onChange={e=>onChange(e.target.value==="inherit"?undefined:e.target.value==="allow")}><option value="inherit">Не задано{inherited===undefined?"":inherited?" (шаблон: да)":" (шаблон: нет)"}</option><option value="allow">Разрешить</option><option value="deny">Запретить</option></select>;
 }
-export function BoardStageAccess({boardId,userId,profile,operations,disabled,onSaved,onClose}:{boardId:string;userId:string;profile:AclProfile;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void;onClose:()=>void}){
+export function BoardStageAccess({boardId,userId,profile,operations,disabled,onSaved,onClose,onBusy}:{boardId:string;userId:string;profile:AclProfile;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void|Promise<void>;onClose:()=>void;onBusy?:(busy:boolean)=>void}){
  const [version,setVersion]=useState("");
  const [editing,setEditing]=useState(false);
  const key=["crm-board-acl-detail",userId,boardId,profile.id,version];
@@ -20,11 +20,11 @@ export function BoardStageAccess({boardId,userId,profile,operations,disabled,onS
   {query.isPending?<LoadingState/>:query.isError?<ErrorState error={query.error} onRetry={()=>{setVersion("");void query.refetch();}}/>:<>
    <label className="block text-sm">Версия процесса<select className={"mt-1 block w-full "+selectClass} value={version} disabled={disabled||query.isFetching||editing} onChange={e=>setVersion(e.target.value)}><option value="">Выберите версию</option>{query.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · версия {v.version_no}</option>)}</select></label>
    {!query.data.versions.length&&<p className="text-sm text-muted-foreground">Нет опубликованных этапов, связанных с доской.</p>}
-   {version&&<VersionEditor key={version+":"+query.data.configuration_revision} boardId={boardId} userId={userId} profileId={profile.id} version={version} data={query.data} operations={operations} disabled={disabled||query.isFetching} onSaved={onSaved} onBusy={setEditing}/>}
+   {version&&<VersionEditor key={version+":"+query.data.configuration_revision} boardId={boardId} userId={userId} profileId={profile.id} version={version} data={query.data} operations={operations} disabled={disabled||query.isFetching} onSaved={onSaved} onBusy={v=>{setEditing(v);onBusy?.(v);}}/>}
   </>}
  </section>;
 }
-function VersionEditor({boardId,userId,profileId,version,data,operations,disabled,onSaved,onBusy}:{boardId:string;userId:string;profileId:string;version:string;data:AclDetail;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void;onBusy:(v:boolean)=>void}){
+function VersionEditor({boardId,userId,profileId,version,data,operations,disabled,onSaved,onBusy}:{boardId:string;userId:string;profileId:string;version:string;data:AclDetail;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void|Promise<void>;onBusy:(v:boolean)=>void}){
  const client=useQueryClient();
  const mapped=new Set(data.stages.map(s=>s.id)),fieldKeys=new Set(data.field_definitions.map(f=>f.key)),edgeKeys=new Set(data.edges.map(e=>e.from_stage_id+":"+e.to_stage_id));
  const [rules,setRules]=useState<VersionRules>(()=>({stage_rules:data.rules.stage_rules.filter(r=>mapped.has(r.stage_id)),fields:data.rules.fields.filter(r=>mapped.has(r.stage_id)&&fieldKeys.has(r.field_key)),transitions:data.rules.transitions.filter(r=>edgeKeys.has(r.from_stage_id+":"+r.to_stage_id))}));
@@ -37,7 +37,7 @@ function VersionEditor({boardId,userId,profileId,version,data,operations,disable
  async function save(){
   if(locked||running.current||!changed)return;
   running.current=true;setBusy(true);onBusy(true);setError("");
-  try{await saveAclDetail(boardId,profileId,version,data.configuration_revision,rules);await client.invalidateQueries({queryKey:["crm-board-acl-detail",userId,boardId,profileId]});onSaved();}
+  try{await saveAclDetail(boardId,profileId,version,data.configuration_revision,rules);await onSaved();await client.invalidateQueries({queryKey:["crm-board-acl-detail",userId,boardId,profileId]});}
   catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить правила. Обновите настройки.");}
   finally{running.current=false;setBusy(false);onBusy(false);}
  }

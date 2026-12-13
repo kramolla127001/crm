@@ -346,11 +346,11 @@
     },
     {
       "path": "src/components/admin/employee-global-permissions.tsx",
-      "blob": "29b7d26fe402c97cb6ad064af39636a8593f5310"
+      "blob": "779a7e2fa60afc8b838af1e424e464c8b9eca36a"
     },
     {
       "path": "src/components/boards/board-personal-access.tsx",
-      "blob": "d6415091b5517d0119256e3c3464a9735aeb0c7b"
+      "blob": "6f56df0c58b5ccac7745202e22c2dae3a4ff1aae"
     },
     {
       "path": "docs/sql/board_first_acl_stage_configuration.sql",
@@ -358,7 +358,7 @@
     },
     {
       "path": "src/components/boards/board-stage-access.tsx",
-      "blob": "b12c62e5cae7d282814f3ae10fff7c46f3a91697"
+      "blob": "2597843941268b029c2b0ec900670c5dd1ee6091"
     },
     {
       "path": "docs/sql/board_first_acl_evaluator.sql",
@@ -434,7 +434,7 @@
     },
     {
       "path": "src/components/admin/organization-workspace.tsx",
-      "blob": "1b38ed3cc4bf84a8d1738cb3f58c81b9e588a1e4"
+      "blob": "f75702e943b58590d60ef9b1ee86b0468c85795c"
     },
     {
       "path": "docs/sql/board_first_employee_profile_admin.sql",
@@ -458,7 +458,7 @@
     },
     {
       "path": "src/components/admin/employee-board-access.tsx",
-      "blob": "34a646421b783cbcf6e3bcbc9cdd29d4b2480080"
+      "blob": "49cacd0aaf8877211c943d042148360df0c84ffd"
     },
     {
       "path": "docs/sql/board_first_employee_security.sql",
@@ -575,6 +575,10 @@
     {
       "path": "docs/release/BOARD_FIRST_REQUEST_CONTEXT_REFRESH.md",
       "blob": "73a8f13cb5afce3c80149fd22d904551d3a714b5"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_WORKSPACE.md",
+      "blob": "3238fc0e3d1cea13962c1e8612e799d879b4751c"
     }
   ]
 }

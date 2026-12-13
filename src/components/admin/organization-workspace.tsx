@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordGeneratorField } from "@/components/admin/password-generator-field";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import {isSystemOwner} from "@/lib/permissions";
 import {EmployeeAdminScope} from "@/components/admin/employee-admin-scope";
 import {EmployeeSecurityEditor} from "@/components/admin/employee-security-editor";
 import {EmployeeBoardAccess} from "@/components/admin/employee-board-access";
@@ -16,12 +17,12 @@ import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipAct
 
 export function OrganizationWorkspace({section}:{section:"organization"|"employees"}){
  const me=useMe();
- return me.active&&me.role==="superuser"?<Workspace key={me.id+":"+section} ownerId={me.id} section={section}/>:<p>Раздел доступен системному владельцу.</p>;
+ return isSystemOwner(me)?<Workspace key={me.id+":"+section} ownerId={me.id} section={section}/>:<p>Раздел доступен системному владельцу.</p>;
 }
 function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"employees"}){
  const client=useQueryClient();
  const key=["crm-organization",ownerId];
- const query=useQuery({queryKey:key,queryFn:getOrganization,retry:false,staleTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false});
+ const query=useQuery({queryKey:key,queryFn:getOrganization,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false});
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(false);
  const [error,setError]=useState("");
@@ -32,34 +33,45 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
  const [parent,setParent]=useState("");
  const [name,setName]=useState("");
  const [employee,setEmployee]=useState("");
+ const [employeeTab,setEmployeeTab]=useState<"profile"|"security"|"role"|"global"|"delegation"|"canvas">("profile");
+ const [editorBusy,setEditorBusy]=useState(false);
  const [employeeSearch,setEmployeeSearch]=useState("");
  const [employeeStatus,setEmployeeStatus]=useState<"all"|"active"|"inactive"|"locked">("all");
  const snapshot=query.data;
+ // The configuration revision is shared across every administration editor.
+ // Refresh the parent snapshot and invalidate all dependent projections.
+ async function synchronize(){
+  await client.cancelQueries({queryKey:key});
+  client.setQueryData(key,await getOrganization());
+  const prefixes=["profile","profiles","crm-employee-profile","crm-employee-security",
+   "crm-global-overrides","crm-admin-scope","crm-employee-board-access","crm-board-acl",
+   "crm-board-acl-detail","crm-role-admin","crm-process-editor","canonical-board-list",
+   "canonical-active-board-list","canonical-board-view","canonical-board-cards",
+   "canonical-request-detail","canonical-requests","canonical-create-options",
+   "canonical-board-move-options","canonical-request-fields","canonical-participants",
+   "canonical-handoff-candidates","canonical-history","canonical-wip-audit",
+   "canonical-board-wip","crm-module-availability"];
+  await Promise.all(prefixes.map(prefix=>client.invalidateQueries({queryKey:[prefix]})));
+ }
  async function run(fn:()=>Promise<unknown>,message:string){
   if(running.current||reload)return;
   running.current=true;setBusy(true);setError("");setNotice("");
+  let committed=false;
   try{
-   await fn();await client.cancelQueries({queryKey:key});
-   client.setQueryData(key,await getOrganization());
-   setNotice(message);
-   void client.invalidateQueries({queryKey:["profile",ownerId]});
-   void client.invalidateQueries({queryKey:["profiles"]});
-   void client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});
-   void client.invalidateQueries({queryKey:["crm-employee-security",ownerId]});
-   void client.invalidateQueries({queryKey:["crm-role-admin",ownerId]});
-   void client.invalidateQueries({queryKey:["crm-process-editor",ownerId]});
-  }catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить изменения");setReload(true);}
+   await fn();committed=true;await synchronize();setNotice(message);
+  }catch(e){setError((committed?"Изменение сохранено, но данные не обновлены. ":"")+(e instanceof Error?e.message:"Не удалось сохранить изменения"));setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
  async function refresh(){
   if(running.current)return;running.current=true;setBusy(true);setError("");setNotice("");
-  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());await client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});await client.invalidateQueries({queryKey:["crm-employee-security",ownerId]});await client.invalidateQueries({queryKey:["crm-admin-scope",ownerId]});setReload(false);}
+  try{await synchronize();setReload(false);}
   catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить данные");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
  if(!snapshot&&query.isPending)return <LoadingState/>;
- if(!snapshot)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
+ if(query.isError||!snapshot)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
  const disabled=busy||reload||query.isFetching;
+ const navigationLocked=disabled||editorBusy;
  const revision=snapshot.configuration_revision;
  const current=snapshot.employees.find(e=>e.id===employee);
  const term=employeeSearch.trim().toLocaleLowerCase("ru-RU");
@@ -99,19 +111,24 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
     setEmployee(created.id);
    },"Учётная запись создана в отключённом состоянии. Назначьте роль и активируйте сотрудника.")}/>:<p className="text-sm text-muted-foreground">Создание и активация сотрудников недоступны до отдельного релиза.</p>}
 
-   <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Поиск по имени или роли<Input className="mt-1" value={employeeSearch} onChange={e=>{setEmployeeSearch(e.target.value);setEmployee("");}} disabled={disabled}/></label><label className="text-sm">Статус<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeStatus} onChange={e=>{const value=e.target.value;setEmployeeStatus(value==="active"||value==="inactive"||value==="locked"?value:"all");setEmployee("");}} disabled={disabled}><option value="all">Все</option><option value="active">Активные</option><option value="inactive">Отключённые</option><option value="locked">Заблокированные</option></select></label></div>
+   <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Поиск по имени или роли<Input className="mt-1" value={employeeSearch} onChange={e=>{setEmployeeSearch(e.target.value);setEmployee("");setEmployeeTab("profile");}} disabled={navigationLocked}/></label><label className="text-sm">Статус<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeStatus} onChange={e=>{const value=e.target.value;setEmployeeStatus(value==="active"||value==="inactive"||value==="locked"?value:"all");setEmployee("");setEmployeeTab("profile");}} disabled={navigationLocked}><option value="all">Все</option><option value="active">Активные</option><option value="inactive">Отключённые</option><option value="locked">Заблокированные</option></select></label></div>
    <p className="text-sm text-muted-foreground">Найдено: {visibleEmployees.length} из {snapshot.employees.length}</p>
-   <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={disabled} onChange={e=>setEmployee(e.target.value)}><option value="">Выберите сотрудника</option>{(current&&!visibleEmployees.some(p=>p.id===current.id)?[current,...visibleEmployees]:visibleEmployees).map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
-   {current&&<EmployeeProfileEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
+   <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={navigationLocked} onChange={e=>{setEmployee(e.target.value);setEmployeeTab("profile");}}><option value="">Выберите сотрудника</option>{(current&&!visibleEmployees.some(p=>p.id===current.id)?[current,...visibleEmployees]:visibleEmployees).map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
+   {current&&<div className="space-y-3 rounded-md border bg-background p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{current.name}</h3><p className="text-sm text-muted-foreground">{current.protected?"Системный владелец":snapshot.roles.find(r=>r.slug===current.role)?.name??current.role} · {current.active?"Активен":"Отключён"}{current.locked?" · Вход заблокирован":""}</p></div><Button variant="outline" disabled={navigationLocked} onClick={()=>void refresh()}>Обновить карточку</Button></div>
+    <div role="group" aria-label="Разделы карточки сотрудника" className="flex flex-wrap gap-2">{([["profile","Профиль"],["security","Безопасность"],["role","Роль и членство"],["global","Глобальные права"],["delegation","Делегирование"],["canvas","Canvas"]] as const).filter(([id])=>!current.protected||id==="profile").map(([id,label])=><Button key={id} type="button" size="sm" variant={employeeTab===id?"default":"outline"} aria-pressed={employeeTab===id} disabled={navigationLocked} onClick={()=>setEmployeeTab(id)}>{label}</Button>)}</div>
+    <p className="text-xs text-muted-foreground">Перед переходом в другой раздел сохраните несохранённые изменения. Ревизия настроек: {revision}.</p>
+   </div>}
+   {current&&employeeTab==="profile"&&<EmployeeProfileEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
    {current?.protected&&<p className="text-sm text-muted-foreground">Учётная запись владельца защищена от изменений роли и членства.</p>}
-   {current&&!current.protected&&<EmployeeSecurityEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
-   {current&&!current.protected&&<EmployeeEditor key={current.id+":"+revision} employee={current} snapshot={snapshot} disabled={disabled}
+   {current&&!current.protected&&employeeTab==="security"&&<EmployeeSecurityEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
+   {current&&!current.protected&&employeeTab==="role"&&<EmployeeEditor key={current.id+":"+revision} employee={current} snapshot={snapshot} disabled={disabled}
      onActive={active=>void run(()=>setEmployeeActive(current.id,active,revision),active?"Учётная запись активирована.":"Учётная запись отключена, сессии отозваны.")}
      onRole={role=>void run(()=>assignEmployeeRole(current.id,role,revision),"Роль сотрудника сохранена. Старые сессии отозваны.")}
      onMember={(k,id,active)=>void run(()=>setMembership({configuration_revision:revision,kind:k,unit_id:id,user_id:current.id,active}),"Членство сохранено.")}/>}
-   {current&&!current.protected&&<EmployeeGlobalPermissions key={current.id+":"+revision} ownerId={ownerId} userId={current.id} disabled={disabled} onSaved={()=>void refresh()}/>}
-   {current&&!current.protected&&<EmployeeAdminScope key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
-   {current&&!current.protected&&<EmployeeBoardAccess key={current.id} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onSaved={()=>void refresh()}/>}
+   {current&&!current.protected&&employeeTab==="global"&&<EmployeeGlobalPermissions key={current.id} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onSave={(fn,message)=>void run(fn,message)} onRefresh={()=>void refresh()}/>}
+   {current&&!current.protected&&employeeTab==="delegation"&&<EmployeeAdminScope key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
+   {current&&!current.protected&&employeeTab==="canvas"&&<EmployeeBoardAccess key={current.id} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onBusy={setEditorBusy} onSaved={refresh}/>}
    {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников.</p>}
   </section>}
  </div>;

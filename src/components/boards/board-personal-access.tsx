@@ -1,4 +1,4 @@
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -6,7 +6,7 @@ import {ErrorState,LoadingState} from "@/components/common";
 import {BoardStageAccess} from "@/components/boards/board-stage-access";
 import {BOARD_SCOPE_LABELS,getBoardAcl,saveBoardAcl,copyBoardTemplate,type AclDraft,type AclProfile,type BoardScope} from "@/lib/api/personal-permissions";
 const blank=(kind:AclDraft["kind"]):AclDraft=>({id:null,kind,name:kind==="template"?"":null,employee_id:null,template_id:null,active:true,rules:[]});
-export function BoardPersonalAccess({boardId,userId,disabled,onSaved,employeeId}:{boardId:string;userId:string;disabled:boolean;onSaved:()=>void;employeeId?:string}){
+export function BoardPersonalAccess({boardId,userId,disabled,onSaved,employeeId,onBusy}:{boardId:string;userId:string;disabled:boolean;onSaved:()=>void|Promise<void>;employeeId?:string;onBusy?:(busy:boolean)=>void}){
  const client=useQueryClient(),key=["crm-board-acl",userId,boardId];
  const query=useQuery({queryKey:key,queryFn:()=>getBoardAcl(boardId),retry:false,staleTime:0,refetchOnWindowFocus:false});
  const [draft,setDraft]=useState<AclDraft|null>(null),[draftRevision,setDraftRevision]=useState(""),[search,setSearch]=useState("");
@@ -14,6 +14,7 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved,employeeId}
  const [detailId,setDetailId]=useState<string|null>(null);
  const [copy,setCopy]=useState<{id:string;name:string;revision:string}|null>(null);
  const running=useRef(false);
+ useEffect(()=>{onBusy?.(busy);return()=>onBusy?.(false);},[busy,onBusy]);
  if(query.isPending)return <LoadingState/>;
  if(query.isError||!query.data)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
  const data=query.data,templates=data.profiles.filter(p=>p.kind==="template"),members=data.profiles.filter(p=>p.kind==="member");
@@ -29,14 +30,14 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved,employeeId}
   if(draft.kind==="template"?((draft.name??"").trim().length<2):!draft.employee_id)return;
   if(employeeId&&(draft.kind!=="member"||draft.employee_id!==employeeId))return;
   running.current=true;setBusy(true);setError("");setNotice("");
-  try{const receipt=await saveBoardAcl(boardId,draftRevision,draft);await client.cancelQueries({queryKey:key});const next=await getBoardAcl(boardId);client.setQueryData(key,next);const saved=next.profiles.find(p=>p.id===receipt.id);setDraft(saved??null);setDraftRevision(next.configuration_revision);setNotice("Настройки сохранены.");onSaved();}
+  try{const receipt=await saveBoardAcl(boardId,draftRevision,draft);await client.cancelQueries({queryKey:key});const next=await getBoardAcl(boardId);client.setQueryData(key,next);const saved=next.profiles.find(p=>p.id===receipt.id);setDraft(saved??null);setDraftRevision(next.configuration_revision);setNotice("Настройки сохранены.");await onSaved();}
   catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить настройки.");}
   finally{running.current=false;setBusy(false);}
  }
  async function duplicate(){
   if(!copy||locked||running.current||copy.revision!==data.configuration_revision||copy.name.trim().length<2)return;
   running.current=true;setBusy(true);setError("");setNotice("");
-  try{const receipt=await copyBoardTemplate(boardId,copy.id,copy.name.trim(),copy.revision);await client.cancelQueries({queryKey:key});const next=await getBoardAcl(boardId);client.setQueryData(key,next);const saved=next.profiles.find(p=>p.id===receipt.id);setCopy(null);setDraft(saved??null);setDraftRevision(next.configuration_revision);setNotice("Создана отключённая копия шаблона. Проверьте правила перед включением.");onSaved();}
+  try{const receipt=await copyBoardTemplate(boardId,copy.id,copy.name.trim(),copy.revision);await client.cancelQueries({queryKey:key});const next=await getBoardAcl(boardId);client.setQueryData(key,next);const saved=next.profiles.find(p=>p.id===receipt.id);setCopy(null);setDraft(saved??null);setDraftRevision(next.configuration_revision);setNotice("Создана отключённая копия шаблона. Проверьте правила перед включением.");await onSaved();}
   catch(e){setError(e instanceof Error?e.message:"Не удалось скопировать шаблон.");}
   finally{running.current=false;setBusy(false);}
  }
@@ -45,7 +46,7 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved,employeeId}
   <h3 className="font-semibold">Пользователи и доступ</h3>
   <p className="text-sm text-muted-foreground">{employeeId?"Настройка выбранного сотрудника. Новое членство отключено по умолчанию.":"Локальные шаблоны и персональные права этой доски."} Для заявок требуется настроенная версия процесса. Владелец имеет полный доступ.</p>
   <div className="flex flex-wrap gap-2">{!employeeId&&<Button variant="outline" disabled={locked} onClick={()=>choose(blank("template"))}>Новый шаблон</Button>}<Button disabled={locked||!available.length} onClick={()=>choose({...blank("member"),employee_id:employeeId??null,active:employeeId?false:true})}>Добавить сотрудника</Button><Button variant="outline" disabled={locked} onClick={()=>void query.refetch()}>Обновить</Button></div>
-  {!available.length&&!members.length&&<p className="text-sm text-muted-foreground">Нет сотрудников для добавления. Создайте их в разделе «Сотрудники» после подключения создания аккаунтов.</p>}
+  {!available.length&&!visibleMembers.length&&<p className="text-sm text-muted-foreground">Нет сотрудников для добавления. Создайте их в разделе «Сотрудники» после подключения создания аккаунтов.</p>}
   {!employeeId&&<Input aria-label="Поиск участника или шаблона" placeholder="Поиск…" value={search} onChange={e=>setSearch(e.target.value)}/>}
   {(employeeId?[{title:"Персональная конфигурация",items:visibleMembers}]:[{title:"Локальные шаблоны",items:templates},{title:"Участники",items:members}]).map(group=><div key={group.title} className="space-y-2"><h4 className="text-sm font-medium">{group.title}</h4>{group.items.filter(p=>name(p).toLocaleLowerCase("ru-RU").includes(search.trim().toLocaleLowerCase("ru-RU"))).map(p=><button type="button" className="flex w-full items-center justify-between rounded-md border p-3 text-left text-sm hover:bg-accent/30" key={p.id} disabled={locked} onClick={()=>choose(p)}><span>{name(p)}{p.template_id?" · "+(templates.find(t=>t.id===p.template_id)?.name??"Шаблон недоступен"):""}</span><span className="text-muted-foreground">{p.active?"Активен":"Отключён"}</span></button>)}</div>)}
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -69,6 +70,6 @@ export function BoardPersonalAccess({boardId,userId,disabled,onSaved,employeeId}
    {stale&&<p role="alert" className="text-sm text-destructive">Конфигурация изменилась. Выберите профиль заново перед сохранением.</p>}
    <div className="flex flex-wrap gap-2"><Button disabled={locked||stale||!valid} onClick={()=>void save()}>Сохранить</Button>{draft.id&&<Button variant="outline" disabled={locked||stale||JSON.stringify(draft)!==JSON.stringify(data.profiles.find(p=>p.id===draft.id))} onClick={()=>{setDetailId(draft.id);setDraft(null);}}>Этапы, поля и переходы</Button>}{draft.id&&draft.kind==="template"&&<Button variant="outline" disabled={locked||stale||JSON.stringify(draft)!==JSON.stringify(data.profiles.find(p=>p.id===draft.id))} onClick={()=>{setCopy({id:draft.id!,name:((draft.name??"Шаблон").slice(0,72)+" — копия").slice(0,80),revision:data.configuration_revision});setDraft(null);setError("");setNotice("");}}>Копировать шаблон</Button>}<Button variant="outline" disabled={busy} onClick={()=>setDraft(null)}>Закрыть</Button></div>
   </div>}
-  {detailId&&data.profiles.some(p=>p.id===detailId)&&<BoardStageAccess key={detailId} boardId={boardId} userId={userId} profile={data.profiles.find(p=>p.id===detailId)!} operations={data.operations} disabled={locked} onClose={()=>setDetailId(null)} onSaved={()=>{void query.refetch();onSaved();}}/>}
+  {detailId&&data.profiles.some(p=>p.id===detailId)&&<BoardStageAccess key={detailId} boardId={boardId} userId={userId} profile={data.profiles.find(p=>p.id===detailId)!} operations={data.operations} disabled={locked} onClose={()=>setDetailId(null)} onBusy={onBusy} onSaved={async()=>{await query.refetch();await onSaved();}}/>}
  </section>;
 }
