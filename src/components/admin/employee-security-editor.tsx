@@ -3,21 +3,23 @@ import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
 import {LoadingState,ErrorState} from "@/components/common";
 import {PasswordGeneratorField} from "@/components/admin/password-generator-field";
-import {getEmployeeSecurity,setEmployeeSecurity,type EmployeeSecuritySnapshot} from "@/lib/api/organization";
-import {gateway} from "@/lib/local-client";
+import {getEmployeeSecurity,setEmployeeSecurity,resetEmployeePasswordSecure,type EmployeeSecuritySnapshot} from "@/lib/api/organization";
+import {useSystemSettings} from "@/hooks/use-system-settings";
+import {formatSystemTime} from "@/lib/api/system-settings";
 
 type Props={ownerId:string;userId:string;revision:string;disabled:boolean;onRefresh:()=>void;onSave:(fn:()=>Promise<unknown>,message:string)=>void};
 export function EmployeeSecurityEditor(props:Props){
  const query=useQuery({queryKey:["crm-employee-security",props.ownerId,props.userId,props.revision],
- queryFn:()=>getEmployeeSecurity(props.userId),retry:false,staleTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false});
+ queryFn:()=>getEmployeeSecurity(props.userId),retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false});
  if(query.isPending)return <LoadingState/>;
  if(query.isError||!query.data)return <ErrorState error={query.error} onRetry={()=>query.refetch()}/>;
  if(query.data.configuration_revision!==props.revision)return <div className="space-y-2 rounded-md border p-3"><p>Настройки изменились. Обновите карточку.</p><Button variant="outline" disabled={props.disabled} onClick={props.onRefresh}>Обновить</Button></div>;
- return <SecurityForm key={query.dataUpdatedAt} snapshot={query.data} userId={props.userId} disabled={props.disabled||query.isFetching} onSave={props.onSave} onRefresh={props.onRefresh}/>;
+ return <SecurityForm key={JSON.stringify([query.data.configuration_revision,query.data.state,query.data.is_locked])} snapshot={query.data} userId={props.userId} disabled={props.disabled||query.isFetching} onSave={props.onSave} onRefresh={props.onRefresh}/>;
 }
-function formatDate(value:string|null){if(!value)return "—";const date=new Date(value);return Number.isNaN(date.getTime())?"—":date.toLocaleString("ru-RU");}
 function SecurityForm({snapshot,userId,disabled,onSave,onRefresh}:{snapshot:EmployeeSecuritySnapshot;userId:string;disabled:boolean;onSave:Props["onSave"];onRefresh:Props["onRefresh"]}){
  const s=snapshot.state,[password,setPassword]=useState("");
+ const {timezone}=useSystemSettings();
+ const formatDate=(value:string|null)=>value?formatSystemTime(value,timezone):"—";
  const locked=snapshot.is_locked;
  function change(action:"lock"|"unlock"){
   if(disabled)return;
@@ -41,7 +43,7 @@ function SecurityForm({snapshot,userId,disabled,onSave,onRefresh}:{snapshot:Empl
   </div>
   <form className="space-y-3 border-t pt-3" onSubmit={e=>{e.preventDefault();if(disabled||password.length<12||password.length>256)return;
    if(!window.confirm("Сбросить пароль сотрудника и отозвать его сессии? Блокировка и активность останутся без изменений."))return;
-   const next=password;setPassword("");onSave(()=>gateway("reset_password",{user_id:userId,new_password:next}),"Пароль сброшен, сессии отозваны.");
+   const next=password;setPassword("");onSave(()=>resetEmployeePasswordSecure(userId,snapshot.configuration_revision,s,next),"Пароль сброшен, сессии отозваны.");
   }}>
    <PasswordGeneratorField label="Новый пароль" placeholder="Не менее 12 символов" value={password} onChange={setPassword} disabled={disabled}/>
    <Button type="submit" variant="outline" disabled={disabled||password.length<12||password.length>256}>Сбросить пароль</Button>

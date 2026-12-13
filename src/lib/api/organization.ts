@@ -3,7 +3,7 @@ export type UnitKind="department"|"team";
 export type Department={id:string;name:string;active:boolean};
 export type Team=Department&{department_id:string};
 export type Membership={kind:UnitKind;unit_id:string;user_id:string;active:boolean};
-export type Employee={id:string;name:string;role:string;active:boolean;protected:boolean;locked:boolean};
+export type Employee={id:string;name:string;login?:string;created_at?:string;role:string;active:boolean;protected:boolean;locked:boolean};
 export type OrgRole={slug:string;name:string;active:boolean};
 export type OrgSnapshot={
   configuration_revision:string;departments:Department[];teams:Team[];memberships:Membership[];
@@ -44,3 +44,6 @@ export type EmployeeSecuritySnapshot={configuration_revision:string;state:Employ
 export const getEmployeeSecurity=(user_id:string)=>gateway<EmployeeSecuritySnapshot>("crm_employee_security_get",{user_id});
 export const setEmployeeSecurity=(user_id:string,configuration_revision:string,expected:EmployeeSecurityState,action:"lock"|"unlock")=>
  gateway<{configuration_revision:string;changed:boolean}>("crm_employee_security_set",{user_id,configuration_revision,expected,action});
+
+export const resetEmployeePasswordSecure=(user_id:string,configuration_revision:string,expected:EmployeeSecurityState,new_password:string)=>
+ gateway<{configuration_revision:string;changed:boolean}>("crm_employee_password_reset",{user_id,configuration_revision,expected,new_password});

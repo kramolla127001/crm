@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { PasswordGeneratorField } from "@/components/admin/password-generator-field";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import {useSystemSettings} from "@/hooks/use-system-settings";
+import {formatSystemTime} from "@/lib/api/system-settings";
 import {isSystemOwner} from "@/lib/permissions";
 import {EmployeeAdminScope} from "@/components/admin/employee-admin-scope";
 import {EmployeeSecurityEditor} from "@/components/admin/employee-security-editor";
@@ -21,6 +23,7 @@ export function OrganizationWorkspace({section}:{section:"organization"|"employe
 }
 function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"employees"}){
  const client=useQueryClient();
+ const {timezone}=useSystemSettings();
  const key=["crm-organization",ownerId];
  const query=useQuery({queryKey:key,queryFn:getOrganization,retry:false,staleTime:0,gcTime:0,refetchOnMount:"always",refetchOnWindowFocus:false,refetchOnReconnect:false});
  const [busy,setBusy]=useState(false);
@@ -37,6 +40,8 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
  const [editorBusy,setEditorBusy]=useState(false);
  const [employeeSearch,setEmployeeSearch]=useState("");
  const [employeeStatus,setEmployeeStatus]=useState<"all"|"active"|"inactive"|"locked">("all");
+ const [employeeRole,setEmployeeRole]=useState("");
+ const [employeePage,setEmployeePage]=useState(0);
  const snapshot=query.data;
  // The configuration revision is shared across every administration editor.
  // Refresh the parent snapshot and invalidate all dependent projections.
@@ -44,7 +49,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
   await client.cancelQueries({queryKey:key});
   client.setQueryData(key,await getOrganization());
   const prefixes=["profile","profiles","crm-employee-profile","crm-employee-security",
-   "crm-global-overrides","crm-admin-scope","crm-admin-scoped-employees","crm-employee-board-access","crm-board-acl",
+   "crm-global-overrides","crm-admin-scope","crm-admin-scoped-employees","crm-admin-audit","crm-employee-board-access","crm-board-acl",
    "crm-board-acl-detail","crm-role-admin","crm-process-editor","canonical-board-list",
    "canonical-active-board-list","canonical-board-view","canonical-board-cards",
    "canonical-request-detail","canonical-requests","canonical-create-options",
@@ -75,7 +80,11 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
  const revision=snapshot.configuration_revision;
  const current=snapshot.employees.find(e=>e.id===employee);
  const term=employeeSearch.trim().toLocaleLowerCase("ru-RU");
- const visibleEmployees=snapshot.employees.filter(p=>(employeeStatus==="all"||(employeeStatus==="active"&&p.active&&!p.locked)||(employeeStatus==="inactive"&&!p.active)||(employeeStatus==="locked"&&p.locked))&&(!term||[p.name,p.role].some(value=>value.toLocaleLowerCase("ru-RU").includes(term))));
+ const roleLabel=(p:Employee)=>p.protected?"Системный владелец":p.role==="pending"?"Без бизнес-роли":snapshot.roles.find(r=>r.slug===p.role)?.name??p.role;
+ const roleOptions=[...new Set(snapshot.employees.map(p=>p.role))].map(slug=>({slug,name:roleLabel(snapshot.employees.find(p=>p.role===slug)!)})).sort((a,b)=>a.name.localeCompare(b.name,"ru-RU"));
+ const visibleEmployees=snapshot.employees.filter(p=>(employeeStatus==="all"||(employeeStatus==="active"&&p.active&&!p.locked)||(employeeStatus==="inactive"&&!p.active)||(employeeStatus==="locked"&&p.locked))&&(!employeeRole||p.role===employeeRole)&&(!term||[p.name,p.login??"",p.role,roleLabel(p)].some(value=>value.toLocaleLowerCase("ru-RU").includes(term))));
+ const pageSize=25,lastPage=Math.max(0,Math.ceil(visibleEmployees.length/pageSize)-1),page=Math.min(employeePage,lastPage);
+ const pageEmployees=visibleEmployees.slice(page*pageSize,(page+1)*pageSize);
  const departments=snapshot.departments;
  const teams=snapshot.teams;
  const items=kind==="department"?departments:teams.filter(t=>t.department_id===parent);
@@ -108,14 +117,24 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
    <h2 className="font-semibold">Учётные записи</h2>
    {employeeOnboardingEnabled?<EmployeeCreateForm disabled={navigationLocked} onCreate={(login,name,password)=>void run(async()=>{
     const created=await createEmployeeAccount(login,name,password,revision);
-    setEmployee(created.id);setEmployeeTab("role");setEmployeeSearch("");setEmployeeStatus("all");
+    setEmployee(created.id);setEmployeeTab("role");setEmployeeSearch("");setEmployeeStatus("all");setEmployeeRole("");setEmployeePage(0);
    },"Учётная запись создана в отключённом состоянии. Назначьте роль и активируйте сотрудника.")}/>:<p className="text-sm text-muted-foreground">Создание и активация сотрудников недоступны до отдельного релиза.</p>}
 
-   <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Поиск по имени или роли<Input className="mt-1" value={employeeSearch} onChange={e=>{setEmployeeSearch(e.target.value);setEmployee("");setEmployeeTab("profile");}} disabled={navigationLocked}/></label><label className="text-sm">Статус<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeStatus} onChange={e=>{const value=e.target.value;setEmployeeStatus(value==="active"||value==="inactive"||value==="locked"?value:"all");setEmployee("");setEmployeeTab("profile");}} disabled={navigationLocked}><option value="all">Все</option><option value="active">Активные</option><option value="inactive">Отключённые</option><option value="locked">Заблокированные</option></select></label></div>
+   <div className="grid gap-3 sm:grid-cols-3">
+    <label className="text-sm">Поиск по ФИО, логину или роли<Input className="mt-1" value={employeeSearch} onChange={e=>{setEmployeeSearch(e.target.value);setEmployeePage(0);}} disabled={navigationLocked}/></label>
+    <label className="text-sm">Роль<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeRole} onChange={e=>{setEmployeeRole(e.target.value);setEmployeePage(0);}} disabled={navigationLocked}><option value="">Все роли</option>{roleOptions.map(r=><option key={r.slug} value={r.slug}>{r.name}</option>)}</select></label>
+    <label className="text-sm">Статус<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeStatus} onChange={e=>{const value=e.target.value;setEmployeeStatus(value==="active"||value==="inactive"||value==="locked"?value:"all");setEmployeePage(0);}} disabled={navigationLocked}><option value="all">Все</option><option value="active">Активные без блокировки</option><option value="inactive">Отключённые</option><option value="locked">Заблокированные</option></select></label>
+   </div>
+   <div className="flex flex-wrap gap-3 text-xs text-muted-foreground"><span>Всего: {snapshot.employees.length}</span><span>Активных: {snapshot.employees.filter(p=>p.active).length}</span><span>Отключённых: {snapshot.employees.filter(p=>!p.active).length}</span><span>Вход заблокирован: {snapshot.employees.filter(p=>p.locked).length}</span></div>
    <p className="text-sm text-muted-foreground">Найдено: {visibleEmployees.length} из {snapshot.employees.length}</p>
-   <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={navigationLocked} onChange={e=>{setEmployee(e.target.value);setEmployeeTab("profile");}}><option value="">Выберите сотрудника</option>{(current&&!visibleEmployees.some(p=>p.id===current.id)?[current,...visibleEmployees]:visibleEmployees).map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
+   {!pageEmployees.length?<p role="status" className="text-sm text-muted-foreground">По выбранным условиям сотрудники не найдены.</p>:<div className="overflow-x-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-muted/40 text-left"><tr><th scope="col" className="p-3">Сотрудник</th><th scope="col" className="p-3">Роль</th><th scope="col" className="p-3">Статус</th><th scope="col" className="p-3">Действие</th></tr></thead><tbody>
+    {pageEmployees.map(p=><tr key={p.id} className={p.id===employee?"border-t bg-accent/40":"border-t"}><td className="p-3"><p className="font-medium break-words">{p.name}</p><p className="break-all text-xs text-muted-foreground">{p.login??"—"}</p></td><td className="p-3">{roleLabel(p)}</td><td className="p-3"><p>{p.active?"Активен":"Отключён"}</p>{p.locked&&<p className="text-xs text-destructive">Вход заблокирован</p>}</td><td className="p-3"><Button size="sm" type="button" variant={p.id===employee?"default":"outline"} aria-pressed={p.id===employee} disabled={navigationLocked} onClick={()=>{if(employee!==p.id){setEmployee(p.id);setEmployeeTab("profile");}}}>{p.id===employee?"Выбран":"Открыть"}</Button></td></tr>)}
+   </tbody></table></div>}
+   {lastPage>0&&<div className="flex flex-wrap items-center gap-2"><Button variant="outline" type="button" disabled={navigationLocked||page===0} onClick={()=>setEmployeePage(page-1)}>Назад</Button><span className="text-sm text-muted-foreground">Страница {page+1} из {lastPage+1}</span><Button variant="outline" type="button" disabled={navigationLocked||page===lastPage} onClick={()=>setEmployeePage(page+1)}>Далее</Button></div>}
+   {current&&!visibleEmployees.some(p=>p.id===current.id)&&<p className="text-xs text-muted-foreground">Открытая карточка не соответствует текущему фильтру. Она сохранена, чтобы не потерять черновик.</p>}
    {current&&<div className="space-y-3 rounded-md border bg-background p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{current.name}</h3><p className="text-sm text-muted-foreground">{current.protected?"Системный владелец":snapshot.roles.find(r=>r.slug===current.role)?.name??current.role} · {current.active?"Активен":"Отключён"}{current.locked?" · Вход заблокирован":""}</p></div><Button variant="outline" disabled={navigationLocked} onClick={()=>void refresh()}>Обновить карточку</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{current.name}</h3><p className="text-sm text-muted-foreground">{roleLabel(current)} · {current.active?"Активен":"Отключён"}{current.locked?" · Вход заблокирован":""}</p></div><Button variant="outline" disabled={navigationLocked} onClick={()=>void refresh()}>Обновить карточку</Button></div>
+    <dl className="grid gap-2 text-sm sm:grid-cols-2"><div><dt className="text-muted-foreground">Логин</dt><dd className="break-all">{current.login??"—"}</dd></div><div><dt className="text-muted-foreground">Дата создания</dt><dd>{current.created_at?formatSystemTime(current.created_at,timezone):"—"}</dd></div><div className="sm:col-span-2"><dt className="text-muted-foreground">ID сотрудника (UUID)</dt><dd className="break-all font-mono text-xs">{current.id}</dd></div></dl>
     <div role="group" aria-label="Разделы карточки сотрудника" className="flex flex-wrap gap-2">{([["profile","Профиль"],["security","Безопасность"],["role","Роль и членство"],["global","Глобальные права"],["delegation","Делегирование"],["canvas","Canvas"]] as const).filter(([id])=>!current.protected||id==="profile").map(([id,label])=><Button key={id} type="button" size="sm" variant={employeeTab===id?"default":"outline"} aria-pressed={employeeTab===id} disabled={navigationLocked} onClick={()=>setEmployeeTab(id)}>{label}</Button>)}</div>
     <p className="text-xs text-muted-foreground">Перед переходом в другой раздел сохраните несохранённые изменения. Ревизия настроек: {revision}.</p>
    </div>}
@@ -138,10 +157,10 @@ function EmployeeEditor({employee,snapshot,disabled,onRole,onMember,onActive}:{e
  const roles=snapshot.roles.filter(r=>r.active);
  const known=roles.some(r=>r.slug===role);
  const old=employee.role==="pending"?"":employee.role;
- const roleValid=role===""||known;
+ const roleValid=role===""?!employee.active:known;
  return <div className="space-y-4 rounded-md border bg-background p-4">
   <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(disabled||!roleValid||role===old)return;if(window.confirm("Изменить роль сотрудника? Его действующие сессии будут отозваны."))onRole(role||null);}}>
-   <label className="min-w-52 flex-1 text-sm">Пользовательская роль<select className="mt-1 block w-full rounded-md border bg-background p-2" value={role} disabled={disabled} onChange={e=>setRole(e.target.value)}><option value="">Без бизнес-роли</option>{role&&!known&&<option value={role}>{role} (недоступная роль)</option>}{roles.map(r=><option key={r.slug} value={r.slug}>{r.name}</option>)}</select></label>
+   <label className="min-w-52 flex-1 text-sm">Пользовательская роль<select className="mt-1 block w-full rounded-md border bg-background p-2" value={role} disabled={disabled} onChange={e=>setRole(e.target.value)}><option value="" disabled={employee.active}>Без бизнес-роли</option>{role&&!known&&<option value={role}>{role} (недоступная роль)</option>}{roles.map(r=><option key={r.slug} value={r.slug}>{r.name}</option>)}</select></label>
    <Button type="submit" disabled={disabled||!roleValid||role===old}>Назначить роль</Button>
   </form>
   <div className="flex flex-wrap items-center gap-3 border-t pt-3">
@@ -154,7 +173,7 @@ function EmployeeEditor({employee,snapshot,disabled,onRole,onMember,onActive}:{e
    {!employee.active&&!roles.some(r=>r.slug===employee.role)&&<p className="text-sm text-muted-foreground">Назначьте и сохраните активную бизнес-роль перед активацией.</p>}
    {!employee.active&&!employee.locked&&roles.some(r=>r.slug===employee.role)&&<p className="text-sm text-muted-foreground">Можно активировать без рабочих разрешений. Доступ к модулям и Canvas назначается отдельно.</p>}
   </div>
-  <p className="text-sm text-muted-foreground">Изменение роли не активирует и не разблокирует учётную запись. Членство изменяется отдельно.</p>
+  <p className="text-sm text-muted-foreground">Изменение роли не активирует и не разблокирует учётную запись. Чтобы снять бизнес-роль, сначала отключите сотрудника. Членство и рабочие разрешения изменяются отдельно.</p>
   {snapshot.departments.map(d=><div key={d.id} className="space-y-2 rounded-md border p-3">
    <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={membershipActive(snapshot,"department",d.id,employee.id)} disabled={disabled||(!d.active&&!membershipActive(snapshot,"department",d.id,employee.id))} onChange={e=>onMember("department",d.id,e.target.checked)}/>{d.name}</label>
    {snapshot.teams.filter(t=>t.department_id===d.id).map(t=><label className="ml-5 flex items-center gap-2 text-sm" key={t.id}><input type="checkbox" checked={membershipActive(snapshot,"team",t.id,employee.id)} disabled={disabled||((!d.active||!t.active)&&!membershipActive(snapshot,"team",t.id,employee.id))} onChange={e=>onMember("team",t.id,e.target.checked)}/>{t.name}</label>)}

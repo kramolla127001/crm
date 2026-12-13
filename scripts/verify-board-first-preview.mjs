@@ -63,6 +63,8 @@ if(!lifecycleClient.includes("employeeOnboardingEnabled:boolean=true")||
  !lifecycleGateway.includes('admin.rpc("local_crm_employee_create",')||
  !lifecycleGateway.includes('admin.rpc("local_crm_employee_active_set",')||
  !lifecycleGateway.includes('if (op === "register") return respond({ error: "Самостоятельная регистрация отключена" }, 403);')||
- lifecycleGateway.includes('code:"E5_NOT_AVAILABLE"'))
+ lifecycleGateway.includes('Создание и изменение активности сотрудников пока не подключены.')||
+ !migrationNames.has("board_first_employee_admin_completion")||
+ !lifecycleGateway.includes('admin.rpc("local_crm_employee_password_reset",'))
  throw Error("Employee lifecycle source integration mismatch");
 console.log("BOARD_FIRST_PREVIEW_PINS_OK count="+seen.size+"; historical release not approved");

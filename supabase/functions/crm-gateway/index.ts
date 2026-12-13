@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
     const op = body.op;
     // Retired production analytics and legacy administration. Reject before dispatch,
     // including the generic local_gateway fallback. Account recovery is separate.
-    if (["rejections_between","manage_employee","manage_role","role_category_manage","role_categories","role_grants","role_audit","permissions","category_save","category_delete","staff_create","staff_update","account_security_activate","crm_transition_access_set","crm_board_audience","crm_board_audience_set"].includes(op))
+    if (["rejections_between","manage_employee","manage_role","role_category_manage","role_categories","role_grants","role_audit","permissions","category_save","category_delete","staff_create","staff_update","reset_password","account_security_activate","crm_transition_access_set","crm_board_audience","crm_board_audience_set"].includes(op))
       return respond({error:"Этот раздел выведен из эксплуатации. Используйте актуальные настройки CRM.",code:"LEGACY_MODULE_RETIRED"},410);
     const data = typeof body.data === "object" && body.data && !Array.isArray(body.data) ? body.data : {};
     if (op === "register") return respond({ error: "Самостоятельная регистрация отключена" }, 403);
@@ -503,6 +503,25 @@ Deno.serve(async (req) => {
       return error?safeRpcResponse(error):respond({data:result});
     }
     // Security of existing accounts; no activation, no credential output.
+    // Dedicated owner-only reset: current security snapshot and revision are mandatory.
+    if(op==="crm_employee_password_reset"){
+      const revision=data.configuration_revision;
+      if(!isUuid(data.user_id)||typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
+        !data.expected||typeof data.expected!=="object"||Array.isArray(data.expected)||
+        typeof data.new_password!=="string"||data.new_password.length<12||data.new_password.length>256)
+        return respond({error:"Проверьте пароль и обновите состояние учётной записи."},422);
+      const {data:result,error}=await admin.rpc("local_crm_employee_password_reset",{p_token:token,p_expected_revision:revision,p_user:data.user_id,p_expected:data.expected,p_new_password:data.new_password});
+      if(error){
+        if(error.code==="40001")return respond({error:"Состояние безопасности изменилось. Обновите карточку.",code:"CONFIGURATION_CONFLICT"},409);
+        if(error.code==="42501")return respond({error:"Недостаточно прав для сброса пароля."},403);
+        if(error.code==="28000")return respond({error:"Сессия истекла."},401);
+        if(error.code==="22023")return respond({error:"Проверьте требования к паролю."},422);
+        if(error.code==="PGRST202"||error.code==="42883")return respond({error:"Серверный обработчик сброса пароля недоступен."},503);
+        return respond({error:"Не удалось подтвердить сброс пароля. Обновите карточку перед повтором."},500);
+      }
+      if(typeof result?.configuration_revision!=="string"||result?.changed!==true)return respond({error:"Сброс не подтверждён. Обновите карточку."},502);
+      return respond({data:{configuration_revision:result.configuration_revision,changed:true}});
+    }
     if(op==="crm_employee_security_get"||op==="crm_employee_security_set"){
       const read=op==="crm_employee_security_get",revision=data.configuration_revision;
       if(!isUuid(data.user_id)||(!read&&(typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
@@ -595,6 +614,7 @@ Deno.serve(async (req) => {
       const {data:result,error}=await admin.rpc(rpcName,params);
       if (error?.code==="40001") return respond({error:"Настройки изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
       if (error?.code==="23505") return respond({error:"Такое название уже существует.",code:"DUPLICATE_UNIT"},422);
+      if (op==="crm_employee_role_set"&&error?.code==="55000") return respond({error:"Сначала отключите сотрудника, затем снимите бизнес-роль.",code:"EMPLOYEE_ROLE_REMOVAL_BLOCKED"},409);
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Организационная структура ещё не подключена.",code:"E5_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
