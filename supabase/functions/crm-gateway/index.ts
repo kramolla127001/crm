@@ -483,6 +483,27 @@ Deno.serve(async (req) => {
       if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Список доступа сотрудника ещё не подключён.",code:"EMPLOYEE_BOARD_ACCESS_NOT_AVAILABLE"},503);
       return error?safeRpcResponse(error):respond({data:result});
     }
+    // Scoped administrative name edit. Never infer scope from client-supplied role.
+    if(["crm_admin_scope_get","crm_admin_scope_set","crm_admin_employee_names","crm_admin_employee_name_set"].includes(op)){
+      const revision=data.configuration_revision,write=op==="crm_admin_scope_set"||op==="crm_admin_employee_name_set";
+      if(write&&(typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n))
+        return respond({error:"Некорректная версия настроек."},400);
+      if((op==="crm_admin_scope_get"||op==="crm_admin_scope_set")&&!isUuid(data.delegate_id))
+        return respond({error:"Некорректный сотрудник."},400);
+      if(op==="crm_admin_scope_set"&&(!isUuid(data.target_id)||typeof data.allowed!=="boolean"))
+        return respond({error:"Некорректная область доступа."},400);
+      if(op==="crm_admin_employee_name_set"&&(!isUuid(data.target_id)||typeof data.expected_name!=="string"||
+        typeof data.name!=="string"||data.name.trim().length<2||data.name.trim().length>160))
+        return respond({error:"Проверьте ФИО сотрудника."},400);
+      const params=op==="crm_admin_scope_get"?{p_token:token,p_delegate:data.delegate_id}:
+        op==="crm_admin_scope_set"?{p_token:token,p_expected_revision:revision,p_delegate:data.delegate_id,p_target:data.target_id,p_allowed:data.allowed}:
+        op==="crm_admin_employee_names"?{p_token:token}:
+        {p_token:token,p_expected_revision:revision,p_target:data.target_id,p_expected_name:data.expected_name,p_name:data.name};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Настройки или ФИО изменились. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="PGRST202"||error?.code==="42883")return respond({error:"Делегирование пока недоступно.",code:"ADMIN_SCOPE_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Security of existing accounts; no activation, no credential output.
     if(op==="crm_employee_security_get"||op==="crm_employee_security_set"){
       const read=op==="crm_employee_security_get",revision=data.configuration_revision;

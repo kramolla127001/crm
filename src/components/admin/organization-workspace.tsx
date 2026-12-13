@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordGeneratorField } from "@/components/admin/password-generator-field";
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
+import {EmployeeAdminScope} from "@/components/admin/employee-admin-scope";
 import {EmployeeSecurityEditor} from "@/components/admin/employee-security-editor";
 import {EmployeeBoardAccess} from "@/components/admin/employee-board-access";
 import {EmployeeProfileEditor} from "@/components/admin/employee-profile-editor";
@@ -52,7 +53,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
  }
  async function refresh(){
   if(running.current)return;running.current=true;setBusy(true);setError("");setNotice("");
-  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());await client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});await client.invalidateQueries({queryKey:["crm-employee-security",ownerId]});setReload(false);}
+  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());await client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});await client.invalidateQueries({queryKey:["crm-employee-security",ownerId]});await client.invalidateQueries({queryKey:["crm-admin-scope",ownerId]});setReload(false);}
   catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить данные");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
@@ -109,6 +110,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
      onRole={role=>void run(()=>assignEmployeeRole(current.id,role,revision),"Роль сотрудника сохранена. Старые сессии отозваны.")}
      onMember={(k,id,active)=>void run(()=>setMembership({configuration_revision:revision,kind:k,unit_id:id,user_id:current.id,active}),"Членство сохранено.")}/>}
    {current&&!current.protected&&<EmployeeGlobalPermissions key={current.id+":"+revision} ownerId={ownerId} userId={current.id} disabled={disabled} onSaved={()=>void refresh()}/>}
+   {current&&!current.protected&&<EmployeeAdminScope key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
    {current&&!current.protected&&<EmployeeBoardAccess key={current.id} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onSaved={()=>void refresh()}/>}
    {snapshot.employees.every(p=>p.protected)&&<p className="text-sm text-muted-foreground">Пока нет других сотрудников.</p>}
   </section>}

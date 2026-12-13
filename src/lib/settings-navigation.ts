@@ -1,4 +1,5 @@
 import type { Profile } from "./types";
+import {EMPLOYEE_NAME_EDIT} from "./api/admin-delegation";
 
 type SettingsActor=Pick<Profile,"id"|"role"|"active"|"permissions">;
 export type SettingsSectionId="roles"|"employees"|"organization"|"boards"|"audit"|"system";
@@ -13,7 +14,10 @@ const canonical:readonly SettingsSection[]=[
 ];
 /** Navigation projection only. Never substitutes for server authorization. */
 export function settingsSections(me:SettingsActor|null|undefined):SettingsSection[]{
- return me?.active&&me.role==="superuser"?[...canonical]:[];
+ if(!me?.active)return [];
+ if(me.role==="superuser"&&me.permissions?.includes("*"))return [...canonical];
+ if(me.permissions?.includes(EMPLOYEE_NAME_EDIT))return [{id:"employees",to:"/employees",title:"Сотрудники",description:"Редактирование ФИО в назначенной области.",group:"canonical"}];
+ return [];
 }
 export function settingsNavigationActive(pathname:string):boolean{
  return ["/settings","/system-settings","/admin-audit","/processes","/roles","/employees","/organization","/canonical-boards"].some(path=>pathname===path||pathname.startsWith(path+"/"));
