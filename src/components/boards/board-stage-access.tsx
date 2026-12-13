@@ -10,19 +10,20 @@ function RuleChoice({label,value,inherited,disabled,onChange}:{label:string;valu
 }
 export function BoardStageAccess({boardId,userId,profile,operations,disabled,onSaved,onClose}:{boardId:string;userId:string;profile:AclProfile;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void;onClose:()=>void}){
  const [version,setVersion]=useState("");
+ const [editing,setEditing]=useState(false);
  const key=["crm-board-acl-detail",userId,boardId,profile.id,version];
  const query=useQuery({queryKey:key,queryFn:()=>getAclDetail(boardId,profile.id,version||null),retry:false,staleTime:0,refetchOnWindowFocus:false});
  return <section className="space-y-3 rounded-lg border p-4">
-  <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Этапы, поля и переходы</h4><Button size="sm" variant="outline" disabled={disabled} onClick={onClose}>Закрыть</Button></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Этапы, поля и переходы</h4><Button size="sm" variant="outline" disabled={disabled||editing} onClick={onClose}>Закрыть</Button></div>
   <p className="text-sm text-muted-foreground">Настройка опубликованной версии процесса. Общие правила и шаблон применяются только после подключения нового серверного расчёта. Изменения другой версии не затрагиваются.</p>
   {query.isPending?<LoadingState/>:query.isError?<ErrorState error={query.error} onRetry={()=>{setVersion("");void query.refetch();}}/>:<>
-   <label className="block text-sm">Версия процесса<select className={"mt-1 block w-full "+selectClass} value={version} disabled={disabled||query.isFetching} onChange={e=>setVersion(e.target.value)}><option value="">Выберите версию</option>{query.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · версия {v.version_no}</option>)}</select></label>
+   <label className="block text-sm">Версия процесса<select className={"mt-1 block w-full "+selectClass} value={version} disabled={disabled||query.isFetching||editing} onChange={e=>setVersion(e.target.value)}><option value="">Выберите версию</option>{query.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · версия {v.version_no}</option>)}</select></label>
    {!query.data.versions.length&&<p className="text-sm text-muted-foreground">Нет опубликованных этапов, связанных с доской.</p>}
-   {version&&<VersionEditor key={version+":"+query.data.configuration_revision} boardId={boardId} userId={userId} profileId={profile.id} version={version} data={query.data} operations={operations} disabled={disabled||query.isFetching} onSaved={onSaved}/>}
+   {version&&<VersionEditor key={version+":"+query.data.configuration_revision} boardId={boardId} userId={userId} profileId={profile.id} version={version} data={query.data} operations={operations} disabled={disabled||query.isFetching} onSaved={onSaved} onBusy={setEditing}/>}
   </>}
  </section>;
 }
-function VersionEditor({boardId,userId,profileId,version,data,operations,disabled,onSaved}:{boardId:string;userId:string;profileId:string;version:string;data:AclDetail;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void}){
+function VersionEditor({boardId,userId,profileId,version,data,operations,disabled,onSaved,onBusy}:{boardId:string;userId:string;profileId:string;version:string;data:AclDetail;operations:BoardAclSnapshot["operations"];disabled:boolean;onSaved:()=>void;onBusy:(v:boolean)=>void}){
  const client=useQueryClient();
  const mapped=new Set(data.stages.map(s=>s.id)),fieldKeys=new Set(data.field_definitions.map(f=>f.key)),edgeKeys=new Set(data.edges.map(e=>e.from_stage_id+":"+e.to_stage_id));
  const [rules,setRules]=useState<VersionRules>(()=>({stage_rules:data.rules.stage_rules.filter(r=>mapped.has(r.stage_id)),fields:data.rules.fields.filter(r=>mapped.has(r.stage_id)&&fieldKeys.has(r.field_key)),transitions:data.rules.transitions.filter(r=>edgeKeys.has(r.from_stage_id+":"+r.to_stage_id))}));
@@ -34,10 +35,10 @@ function VersionEditor({boardId,userId,profileId,version,data,operations,disable
  const changed=JSON.stringify(rules)!==JSON.stringify(data.rules);
  async function save(){
   if(locked||running.current||!changed)return;
-  running.current=true;setBusy(true);setError("");
+  running.current=true;setBusy(true);onBusy(true);setError("");
   try{await saveAclDetail(boardId,profileId,version,data.configuration_revision,rules);await client.invalidateQueries({queryKey:["crm-board-acl-detail",userId,boardId,profileId]});onSaved();}
   catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить правила. Обновите настройки.");}
-  finally{running.current=false;setBusy(false);}
+  finally{running.current=false;setBusy(false);onBusy(false);}
  }
  function stageRule(operation:string,scope:BoardScope,value:boolean|undefined){setRules(old=>({...old,stage_rules:[...old.stage_rules.filter(r=>r.stage_id!==stage||r.operation!==operation||r.scope!==scope),...(value===undefined?[]:[{stage_id:stage,operation,scope,allowed:value}])]}));}
  function fieldRule(field_key:string,value:string){setRules(old=>({...old,fields:[...old.fields.filter(f=>f.stage_id!==stage||f.field_key!==field_key),...(value==="inherit"?[]:[{stage_id:stage,field_key,access:value as FieldRule["access"]}])]}));}
@@ -50,7 +51,7 @@ function VersionEditor({boardId,userId,profileId,version,data,operations,disable
   </tbody></table></div>}
   {tab==="fields"&&<div className="space-y-2">{!data.field_definitions.length&&<p className="text-sm text-muted-foreground">В версии нет дополнительных полей.</p>}{data.field_definitions.map(f=><label key={f.key} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"><span>{f.label} <span className="text-xs text-muted-foreground">{f.key}</span></span><select className={selectClass} disabled={locked} value={rules.fields.find(r=>r.stage_id===stage&&r.field_key===f.key)?.access??"inherit"} onChange={e=>fieldRule(f.key,e.target.value)}><option value="inherit">Не задано{data.inherited.fields.find(r=>r.stage_id===stage&&r.field_key===f.key)? " (шаблон)":""}</option><option value="hidden">Скрыто</option><option value="read">Чтение</option><option value="edit">Редактирование</option></select></label>)}</div>}
   {tab==="edges"&&<div className="space-y-2">{!data.edges.length&&<p className="text-sm text-muted-foreground">Нет переходов между отображаемыми этапами.</p>}{data.edges.map(e=><div key={e.from_stage_id+":"+e.to_stage_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"><span className="font-medium">{e.from_name} → {e.to_name}</span><RuleChoice label={e.from_name+" → "+e.to_name} value={rules.transitions.find(t=>t.from_stage_id===e.from_stage_id&&t.to_stage_id===e.to_stage_id)?.allowed} inherited={data.inherited.transitions.find(t=>t.from_stage_id===e.from_stage_id&&t.to_stage_id===e.to_stage_id)?.allowed} disabled={locked} onChange={v=>edgeRule(e.from_stage_id,e.to_stage_id,v)}/></div>)}</div>}
-  {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+  {error&&<div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">{error}</p><Button variant="outline" disabled={locked} onClick={()=>void client.invalidateQueries({queryKey:["crm-board-acl-detail",userId,boardId,profileId]})}>Обновить правила</Button></div>}
   <Button disabled={locked||!changed} onClick={()=>void save()}>Сохранить права версии</Button>
  </div>;
 }

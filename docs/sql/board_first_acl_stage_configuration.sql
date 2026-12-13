@@ -1,6 +1,6 @@
 -- Preview: version-scoped ACL configuration. Does not activate the request evaluator.
 CREATE OR REPLACE FUNCTION private.crm_acl_mapped_stages(p_board uuid,p_version uuid)
-RETURNS TABLE(stage_id uuid,stage_name text,position integer)
+RETURNS TABLE(stage_id uuid,stage_name text,stage_position integer)
 LANGUAGE sql STABLE SET search_path TO '' AS $$
  SELECT s.id,s.name,s.position FROM private.crm_board_stage_map m
  JOIN private.crm_process_stages s ON s.id=m.stage_id
@@ -37,10 +37,10 @@ BEGIN
  'versions',coalesce((SELECT jsonb_agg(jsonb_build_object('id',v.id,'name',p.name,'version_no',v.version_no) ORDER BY p.name,v.version_no DESC,v.id)
  FROM private.crm_process_versions v JOIN private.e1_processes p ON p.id=v.process_id
  WHERE v.published_at IS NOT NULL AND EXISTS(SELECT 1 FROM private.crm_acl_mapped_stages(p_board,v.id))),'[]'::jsonb),
- 'stages',coalesce((SELECT jsonb_agg(jsonb_build_object('id',s.stage_id,'name',s.stage_name) ORDER BY s.position,s.stage_id) FROM private.crm_acl_mapped_stages(p_board,p_version) s),'[]'::jsonb),
+ 'stages',coalesce((SELECT jsonb_agg(jsonb_build_object('id',s.stage_id,'name',s.stage_name) ORDER BY s.stage_position,s.stage_id) FROM private.crm_acl_mapped_stages(p_board,p_version) s),'[]'::jsonb),
  'field_definitions',coalesce((SELECT jsonb_agg(jsonb_build_object('key',f.field_key,'label',f.label) ORDER BY f.position,f.field_key)
  FROM private.crm_field_definitions f WHERE f.version_id=p_version),'[]'::jsonb),
- 'edges',coalesce((SELECT jsonb_agg(jsonb_build_object('from_stage_id',t.from_stage_id,'to_stage_id',t.to_stage_id,'from_name',a.stage_name,'to_name',b.stage_name) ORDER BY a.position,b.position)
+ 'edges',coalesce((SELECT jsonb_agg(jsonb_build_object('from_stage_id',t.from_stage_id,'to_stage_id',t.to_stage_id,'from_name',a.stage_name,'to_name',b.stage_name) ORDER BY a.stage_position,b.stage_position)
  FROM private.crm_process_transitions t JOIN private.crm_acl_mapped_stages(p_board,p_version) a ON a.stage_id=t.from_stage_id
  JOIN private.crm_acl_mapped_stages(p_board,p_version) b ON b.stage_id=t.to_stage_id WHERE t.version_id=p_version),'[]'::jsonb),
  'rules',private.crm_acl_version_rules(p_board,p_profile,p_version),

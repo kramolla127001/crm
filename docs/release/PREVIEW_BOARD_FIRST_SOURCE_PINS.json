@@ -350,15 +350,15 @@
     },
     {
       "path": "src/components/boards/board-personal-access.tsx",
-      "blob": "a925068f77711b22b5b998e61404596fd5a5b75f"
+      "blob": "9bc7ab18834708c2d46ffe7baf9223e289a1611d"
     },
     {
       "path": "docs/sql/board_first_acl_stage_configuration.sql",
-      "blob": "ac4749a18204d5d475439adbdc52b2e25c57a16c"
+      "blob": "ac4dc4771860ed4385ca76e70a391df9c4abced1"
     },
     {
       "path": "src/components/boards/board-stage-access.tsx",
-      "blob": "e8e579822801da6cd7253e91f2e90fe1b19dfc63"
+      "blob": "71e3a6c3812380a752e41121468335450c806033"
     }
   ]
 }
