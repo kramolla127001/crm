@@ -860,12 +860,10 @@ Deno.serve(async (req) => {
       if(catalogError)return safeRpcResponse(catalogError);
       return respond({data:products??[]});
     }
-    if (op === "account_security_list" || op === "account_security_unlock" ||
-        op === "account_security_activate") {
+    if (op === "account_security_list" || op === "account_security_unlock") {
       const { data: result, error } = await admin.rpc("local_account_security", {
         p_token: token,
-        p_action: op === "account_security_list" ? "list" :
-          op === "account_security_activate" ? "activate" : "unlock",
+        p_action: op === "account_security_list" ? "list" : "unlock",
         p_user_id: op === "account_security_list" ? null : data.user_id,
       });
       if (error) return safeRpcResponse(error);
@@ -942,13 +940,7 @@ Deno.serve(async (req) => {
       if (error) return safeRpcResponse(error);
       return respond({ data: result });
     }
-    if (op === "staff_update") {
-      const { data: result, error } = await admin.rpc("local_employee_update", {
-        p_token: token, p_data: data,
-      });
-      if (error) return safeRpcResponse(error);
-      return respond({ data: result });
-    }
+
     if (op === "change_password") {
       const { data: profile, error: profileError } = await admin.rpc("local_gateway", {
         p_token: token, p_op: "me", p_data: {},
