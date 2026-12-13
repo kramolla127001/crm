@@ -13,7 +13,7 @@ interface AuthState {
   profile: Profile | null;
   profileLoading: boolean;
   profileError: Error | null;
-  refetchProfile: () => void;
+  refetchProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 const AuthContext = createContext<AuthState | null>(null);
@@ -92,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile: accessRefreshing?null:currentProfile,
     profileLoading: !!uid && (profilePending||accessRefreshing),
     profileError: (profileError as Error | null) ?? null,
-    refetchProfile: () => { void refetchProfile(); },
+    refetchProfile: async () => { await refetchProfile(); },
     signOut: async () => {
       try { await signOutLocal(); } finally {
         qc.clear();

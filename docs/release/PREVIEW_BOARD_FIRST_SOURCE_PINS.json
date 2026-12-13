@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "38db1aee692064c307bc2dacff3892a79c7ae841"
+      "blob": "c4443b396d68f593a81872ae17fd5ed1b09bea5f"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -214,7 +214,7 @@
     },
     {
       "path": "scripts/verify-board-first-preview.mjs",
-      "blob": "6332bbe796892f4aad5c16edb63cb365897cb661"
+      "blob": "c68f7d2272d7117d749cdb2609017641a8b1bbbe"
     },
     {
       "path": "scripts/preview-verify-build.mjs",
@@ -562,7 +562,7 @@
     },
     {
       "path": "src/hooks/use-auth.tsx",
-      "blob": "d108d2009e98f431a931ab5b6d3e1df1386ceb15"
+      "blob": "0f5d7b649220c1857a248cabb8180abc74f55e05"
     },
     {
       "path": "docs/release/BOARD_FIRST_CLIENT_ACCESS_REFRESH.md",
@@ -594,7 +594,7 @@
     },
     {
       "path": "src/hooks/use-workspace-navigation.ts",
-      "blob": "f2dd40781bd3a55f58333bb2b212d39fdd34a6a8"
+      "blob": "1cf3cd0930f4b75a6484123d5379e5566d405188"
     },
     {
       "path": "docs/release/BOARD_FIRST_GATEWAY_RPC_ALIGNMENT.md",
@@ -1366,7 +1366,7 @@
     },
     {
       "path": "src/routes/__root.tsx",
-      "blob": "246254dd42c0f36f343644413e44706b9b12b166"
+      "blob": "03c93b67f31e4104acf356c5482a09799063c431"
     },
     {
       "path": "src/routes/_app.admin-audit.tsx",
@@ -1479,6 +1479,10 @@
     {
       "path": "docs/release/BOARD_FIRST_REQUEST_PROJECTION_REVISION.md",
       "blob": "836eb98c6fd3af8f45cbb62f60c36b93981f0888"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_CANONICAL_ROUTE_CLOSURE.md",
+      "blob": "1806642485c9ee1d145575343c27aa0e5df06990"
     }
   ]
 }

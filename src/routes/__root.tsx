@@ -27,10 +27,10 @@ function NotFoundComponent() {
         </p>
         <div className="mt-6">
           <Link
-            to="/tasks"
+            to="/requests"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-accent-hover active:bg-accent-active"
           >
-            К задачам
+            В рабочее пространство
           </Link>
         </div>
       </div>
@@ -60,10 +60,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             Повторить
           </button>
           <a
-            href="/tasks"
+            href="/requests"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            К задачам
+            В рабочее пространство
           </a>
         </div>
       </div>

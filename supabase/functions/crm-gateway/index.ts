@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     }
     if (!contentType.includes("application/json")) return respond({ error: "Ожидался JSON" }, 415);
     const body = await req.json();
-    if (!body || typeof body !== "object" || typeof body.op !== "string" || !/^[a-z_]{2,40}$/.test(body.op)) return respond({ error: "Неверный запрос" }, 400);
+    if (!body || typeof body !== "object" || typeof body.op !== "string" || !/^[a-z_]{2,64}$/.test(body.op)) return respond({ error: "Неверный запрос" }, 400);
     const op = body.op;
     // Retired production analytics and legacy administration. Reject before dispatch,
     // including the generic local_gateway fallback. Account recovery is separate.
@@ -1242,6 +1242,9 @@ Deno.serve(async (req) => {
       if (!finalized?.ok) return respond({ error: "Не удалось завершить удаление" }, 500);
       return respond({ data: { mode: "hard" } });
     }
+    // Canonical operations must have explicit handlers above. Never send an
+    // unknown canonical name through the legacy SQL dispatcher.
+    if(op.startsWith("crm_"))return respond({error:"Операция CRM не поддерживается текущей версией сервера.",code:"CRM_OPERATION_UNSUPPORTED"},404);
     // Status transitions are normally sub-second DB operations. An upstream
     // PostgREST stall must not hold an Edge worker until its wall-clock limit.
     // Never retry a mutation automatically: the database may have committed.

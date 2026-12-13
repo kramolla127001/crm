@@ -1,6 +1,6 @@
 import {useQuery} from "@tanstack/react-query";
 import {BarChart3,FolderKanban,HardDrive,Package,Settings2} from "lucide-react";
-import {useMe} from "@/hooks/use-auth";
+import {useAuth,useMe} from "@/hooks/use-auth";
 import {useSystemSettings} from "@/hooks/use-system-settings";
 import {getModuleAvailability} from "@/lib/api/canonical-analytics";
 import {listActiveBoards} from "@/lib/api/canonical-boards";
@@ -11,8 +11,9 @@ import {hasPermission,canViewStylistStorage,canViewAnalytics,isSystemOwner} from
 /** Navigation is a presentation hint, not an authorization grant. */
 export function useWorkspaceNavigation(){
  const me=useMe(),settings=useSystemSettings(),owner=isSystemOwner(me);
+ const {refetchProfile}=useAuth();
  const analytics=canViewAnalytics(me);
- const boards=useQuery({queryKey:["canonical-active-board-list",me.id],queryFn:listActiveBoards,
+ const boards=useQuery({queryKey:["canonical-active-board-list",me.id],queryFn:()=>listActiveBoards(),
   ...requestAccessRefresh,enabled:me.active&&!owner});
  const availability=useQuery({queryKey:["crm-module-availability",me.id],queryFn:getModuleAvailability,
   ...requestAccessRefresh,enabled:analytics});
@@ -26,5 +27,5 @@ export function useWorkspaceNavigation(){
  const administration={to:"/settings",label:"Настройки",icon:Settings2,show:settingsSections(me).length>0} as const;
  const pending=(!owner&&boards.isPending)||(analytics&&availability.isPending);
  const failed=(!owner&&boards.isError)||(analytics&&availability.isError);
- return {items,administration,requestsAllowed,pending,failed,refresh:async()=>{await Promise.all([...(owner?[]:[boards.refetch()]),...(analytics?[availability.refetch()]:[])]);}};
+ return {items,administration,requestsAllowed,pending,failed,refresh:async()=>{await Promise.all([refetchProfile(),...(owner?[]:[boards.refetch()]),...(analytics?[availability.refetch()]:[])]);}};
 }

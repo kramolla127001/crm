@@ -67,4 +67,19 @@ if(!lifecycleClient.includes("employeeOnboardingEnabled:boolean=true")||
  !migrationNames.has("board_first_employee_admin_completion")||
  !lifecycleGateway.includes('admin.rpc("local_crm_employee_password_reset",'))
  throw Error("Employee lifecycle source integration mismatch");
+// Canonical route names are a source contract, including long board operations.
+// This is static source consistency, not a functional request or a test.
+const canonicalRouteSources=["index.ts","wip-routes.ts","analytics-routes.ts","stylist-library.ts"]
+ .map(p=>readFileSync(join(root,gateway,p),"utf8")).join("\n");
+const routeNames=s=>Array.from(s.matchAll(/["'](crm_[a-z_]+)["']/g),m=>m[1]);
+const serverNames=new Set(routeNames(canonicalRouteSources));
+const canonicalApis=["requests","canonical-boards","wip","organization","processes","personal-permissions","admin-delegation","analytics-reports","analytics-library","canonical-analytics","system-settings","admin-audit"];
+if(!lifecycleGateway.includes('!/^[a-z_]{2,64}$/.test(body.op)')||
+ !lifecycleGateway.includes('if(op.startsWith("crm_"))return respond('))throw Error("Canonical operation routing boundary mismatch");
+for(const name of canonicalApis){
+ const file="src/lib/api/"+name+".ts";
+ for(const op of routeNames(readFileSync(join(root,file),"utf8"))){
+  if(op.length>64||!serverNames.has(op))throw Error("Unmapped canonical operation "+op+" in "+file);
+ }
+}
 console.log("BOARD_FIRST_PREVIEW_PINS_OK count="+seen.size+"; historical release not approved");
