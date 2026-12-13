@@ -150,7 +150,7 @@
     },
     {
       "path": "docs/sql/board_first_initial_publication.sql",
-      "blob": "5d92e2119b7f0a89168b48c1dee5d1f314020419"
+      "blob": "d2c0bb71b2d23bcf97b3d7c1955135e612f9aa03"
     },
     {
       "path": "docs/sql/board_first_primary_identity.sql",
@@ -214,7 +214,7 @@
     },
     {
       "path": "scripts/verify-board-first-preview.mjs",
-      "blob": "6ba852629a8a5da9d82bd73b02b8c92c06bf9f60"
+      "blob": "c86bb23c9b3cfffc3a8956e1f738a174a59db5c4"
     },
     {
       "path": "scripts/preview-verify-build.mjs",
@@ -1431,6 +1431,18 @@
     {
       "path": "docs/release/BOARD_FIRST_RELEASE_SOURCE_COVERAGE.md",
       "blob": "6bb3ec25cabe845fff0c7406dc177565ccecf39d"
+    },
+    {
+      "path": "docs/sql/board_first_initial_publication_invoker_fix.sql",
+      "blob": "5d92e2119b7f0a89168b48c1dee5d1f314020419"
+    },
+    {
+      "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
+      "blob": "3aaf7bbe9302a9fc67ebc1ee83b8da8806514250"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
+      "blob": "bd61a89ee619760c75fa49fd9b8ef01bf459f341"
     }
   ]
 }

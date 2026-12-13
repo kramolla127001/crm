@@ -38,6 +38,20 @@ function requireTree(relative){
 }
 for(const p of [...coverageRoots,...coverageFiles])requireTree(p);
 for(const p of required)if(!seen.has(p))throw Error("Missing required pin "+p);
+// A recorded migration ledger must map one-to-one to pinned SQL sources.
+// This is an offline source check only; it never queries or mutates a database.
+const ledgerPath="docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json";
+if(!seen.has(ledgerPath))throw Error("Missing migration ledger pin");
+const ledger=JSON.parse(readFileSync(join(root,ledgerPath),"utf8"));
+if(ledger.version!==1||ledger.target?.branch!==manifest.target.branch||ledger.target?.project_ref!==manifest.target.project_ref||ledger.historical_replay_approved!==false||ledger.production_approved!==false||!Array.isArray(ledger.migrations)||!ledger.migrations.length)throw Error("Invalid migration ledger boundary");
+const pinByPath=new Map(manifest.pins.map(p=>[p.path,p.blob]));
+const migrationNames=new Set(),migrationPaths=new Set();let previousVersion="";
+for(const m of ledger.migrations){
+ if(!/^[0-9]{14}$/.test(m.version)||m.version<=previousVersion||!/^(board_first_[a-z0-9_]+|board_view_[a-z0-9_]+|board_cards_priority)$/.test(m.name)||migrationNames.has(m.name)||m.path!=="docs/sql/"+m.name+".sql"||pinByPath.get(m.path)!==m.blob||!m.blob)throw Error("Invalid recorded migration mapping");
+ previousVersion=m.version;migrationNames.add(m.name);migrationPaths.add(m.path);
+}
+for(const p of required.filter(p=>/^docs\\/sql\\/board_(first_|view_|cards_priority).*\\.sql$/.test(p)))if(!migrationPaths.has(p))throw Error("Migration source missing from ledger "+p);
+
 // The current source package must not accidentally include the excluded
 // employee lifecycle dispatch. The candidate is separate from the live release.
 for(const p of ["src/lib/api/organization.ts","docs/e1/employee-onboarding.candidate.sql","scripts/verify-board-first-preview.mjs"])

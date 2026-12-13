@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "purpose": "Read-only observation of recorded migration statements; never an apply or rollback plan",
+  "target": {
+    "branch": "preview",
+    "project_ref": "viyntuqohngjqdtdlnhg"
+  },
+  "observed_at": "2026-12-14",
+  "source_basis": "1b03ebf0852f055a7fcfa3e2d381a5eb4525e4c9",
+  "scope": "board_first_*, board_view_*, board_cards_priority",
+  "comparison": "Git SHA-1 blob of UTF-8 statements joined with LF, as recorded by Supabase; exact match to the repository file after restoring the two initial publication entries",
+  "migrations": [
+    {
+      "version": "20261210000639",
+      "name": "board_first_initial_publication",
+      "path": "docs/sql/board_first_initial_publication.sql",
+      "blob": "d2c0bb71b2d23bcf97b3d7c1955135e612f9aa03"
+    },
+    {
+      "version": "20261210000704",
+      "name": "board_first_initial_publication_invoker_fix",
+      "path": "docs/sql/board_first_initial_publication_invoker_fix.sql",
+      "blob": "5d92e2119b7f0a89168b48c1dee5d1f314020419"
+    },
+    {
+      "version": "20261210002425",
+      "name": "board_first_primary_identity",
+      "path": "docs/sql/board_first_primary_identity.sql",
+      "blob": "8549ee4a88807ec90efe69a98d4557fdb3b6882f"
+    },
+    {
+      "version": "20261210002556",
+      "name": "board_first_publish_identity",
+      "path": "docs/sql/board_first_publish_identity.sql",
+      "blob": "c1a7a756d6511115c8dcefb6d626dbb632e29396"
+    },
+    {
+      "version": "20261210002744",
+      "name": "board_first_version_update",
+      "path": "docs/sql/board_first_version_update.sql",
+      "blob": "76611857caf3f2dd1076ce0740daab836828f27a"
+    },
+    {
+      "version": "20261210002827",
+      "name": "board_first_version_context",
+      "path": "docs/sql/board_first_version_context.sql",
+      "blob": "e6b124c5a74d35be3f48a469a73c5a3f6a140b96"
+    },
+    {
+      "version": "20261210003228",
+      "name": "board_view_column_layout",
+      "path": "docs/sql/board_view_column_layout.sql",
+      "blob": "185ac8293977fb9b3d8686a880944bfd6c9c6765"
+    },
+    {
+      "version": "20261210003521",
+      "name": "board_view_atomic_save",
+      "path": "docs/sql/board_view_atomic_save.sql",
+      "blob": "c5120fe324def55be1b3ca64e8fe8d7094dc88bd"
+    },
+    {
+      "version": "20261210003653",
+      "name": "board_view_personal_default",
+      "path": "docs/sql/board_view_personal_default.sql",
+      "blob": "6ea8488745a74b282e8b7ffbc8ffc7cfb3e064b2"
+    },
+    {
+      "version": "20261210004140",
+      "name": "board_view_assignments",
+      "path": "docs/sql/board_view_assignments.sql",
+      "blob": "db07cddf12f3412f084a7f16a9ce1d8a9297d26f"
+    },
+    {
+      "version": "20261210004324",
+      "name": "board_view_assignment_directory",
+      "path": "docs/sql/board_view_assignment_directory.sql",
+      "blob": "0a6cd6c9f528963d9fb98cae88fd383ae36a668e"
+    },
+    {
+      "version": "20261210004907",
+      "name": "board_cards_priority",
+      "path": "docs/sql/board_cards_priority.sql",
+      "blob": "3447a407a1e1e631d3f27fa2299138167b1b0134"
+    },
+    {
+      "version": "20261210005137",
+      "name": "board_view_grouping",
+      "path": "docs/sql/board_view_grouping.sql",
+      "blob": "00660207a3921db741909b943be6562fea2ecab1"
+    },
+    {
+      "version": "20261210005611",
+      "name": "board_view_responsible_grouping",
+      "path": "docs/sql/board_view_responsible_grouping.sql",
+      "blob": "ec1ba9344fe488620c7a900b9bbb82917f6d8d55"
+    },
+    {
+      "version": "20261210022011",
+      "name": "board_first_creation_context",
+      "path": "docs/sql/board_first_creation_context.sql",
+      "blob": "31ef70210a0967b85e3143d6077bb3a0629ca954"
+    },
+    {
+      "version": "20261210022615",
+      "name": "board_first_atomic_creation",
+      "path": "docs/sql/board_first_atomic_creation.sql",
+      "blob": "d41bee498a76563514ea3d242b1f963af1bd192f"
+    },
+    {
+      "version": "20261210023507",
+      "name": "board_first_superuser_access",
+      "path": "docs/sql/board_first_superuser_access.sql",
+      "blob": "0f32043034bd2a3878e4efdc8e617290578bd52e"
+    },
+    {
+      "version": "20261213184011",
+      "name": "board_first_personal_acl_foundation",
+      "path": "docs/sql/board_first_personal_acl_foundation.sql",
+      "blob": "d81a6d52a9148859645fbe60613716b2560b6f34"
+    },
+    {
+      "version": "20261213184826",
+      "name": "board_first_preview_acl_reset",
+      "path": "docs/sql/board_first_preview_acl_reset.sql",
+      "blob": "d93f83f91f43a8e1d5b014504ee58744769e7e17"
+    },
+    {
+      "version": "20261213185021",
+      "name": "board_first_global_permissions",
+      "path": "docs/sql/board_first_global_permissions.sql",
+      "blob": "3678230f4f0800fedd34fc8c0a636b475a3b87db"
+    },
+    {
+      "version": "20261213185443",
+      "name": "board_first_acl_administration",
+      "path": "docs/sql/board_first_acl_administration.sql",
+      "blob": "b57b5c1ee6836f5069630d3ad2a6f309b729a0ed"
+    },
+    {
+      "version": "20261213190442",
+      "name": "board_first_acl_stage_configuration",
+      "path": "docs/sql/board_first_acl_stage_configuration.sql",
+      "blob": "ac4dc4771860ed4385ca76e70a391df9c4abced1"
+    },
+    {
+      "version": "20261213191115",
+      "name": "board_first_acl_evaluator",
+      "path": "docs/sql/board_first_acl_evaluator.sql",
+      "blob": "9595468123dee29a4a685127c7a6aa44e0534a5c"
+    },
+    {
+      "version": "20261213191629",
+      "name": "board_first_acl_request_activation",
+      "path": "docs/sql/board_first_acl_request_activation.sql",
+      "blob": "b17bfba833e58014d668d8f52fc4ab5ca498f369"
+    },
+    {
+      "version": "20261213191738",
+      "name": "board_first_acl_board_projection",
+      "path": "docs/sql/board_first_acl_board_projection.sql",
+      "blob": "9cd707642948b7ea1dfcaa69a1a6e768bfeb8a3c"
+    },
+    {
+      "version": "20261213192459",
+      "name": "board_first_acl_process_editor",
+      "path": "docs/sql/board_first_acl_process_editor.sql",
+      "blob": "f897693959a41f358cc519f43c854541ace1c39f"
+    },
+    {
+      "version": "20261213193306",
+      "name": "board_first_acl_card_context",
+      "path": "docs/sql/board_first_acl_card_context.sql",
+      "blob": "0a454b68aad7833a923ecce960aee37005f4be31"
+    },
+    {
+      "version": "20261213193836",
+      "name": "board_first_acl_template_copy",
+      "path": "docs/sql/board_first_acl_template_copy.sql",
+      "blob": "9c78cd46cd1c25d99cdcec3ab92ded4506975c19"
+    },
+    {
+      "version": "20261213194609",
+      "name": "board_first_acl_creation_context",
+      "path": "docs/sql/board_first_acl_creation_context.sql",
+      "blob": "9396d63a0b5fb67eb002896fa5c54a1af67ced83"
+    },
+    {
+      "version": "20261213195900",
+      "name": "board_first_acl_legacy_guard",
+      "path": "docs/sql/board_first_acl_legacy_guard.sql",
+      "blob": "e148fe70cba4eaed5c1993188b9fdba811406798"
+    },
+    {
+      "version": "20261213200903",
+      "name": "board_first_employee_profile_admin",
+      "path": "docs/sql/board_first_employee_profile_admin.sql",
+      "blob": "fc5086deeb4cfdda42fadda7f7cdc2c9bc1811ca"
+    },
+    {
+      "version": "20261213201423",
+      "name": "board_first_employee_board_access",
+      "path": "docs/sql/board_first_employee_board_access.sql",
+      "blob": "d0f993fb2f48a4c21ba7ba5547c3b61f7aa3a9c9"
+    },
+    {
+      "version": "20261213201923",
+      "name": "board_first_employee_security",
+      "path": "docs/sql/board_first_employee_security.sql",
+      "blob": "e43a8d42e79a02a2f6c80778030a1daf5af70d48"
+    },
+    {
+      "version": "20261213202526",
+      "name": "board_first_legacy_admin_guard",
+      "path": "docs/sql/board_first_legacy_admin_guard.sql",
+      "blob": "21cd2eda8874e15410e9e3ac5cd27d4e60c3d522"
+    },
+    {
+      "version": "20261213203615",
+      "name": "board_first_admin_delegation",
+      "path": "docs/sql/board_first_admin_delegation.sql",
+      "blob": "d1972d2ea4135a90c1204bcd71ae5bb60ea10fad"
+    },
+    {
+      "version": "20261213205334",
+      "name": "board_first_global_module_integration",
+      "path": "docs/sql/board_first_global_module_integration.sql",
+      "blob": "1108c86976fcad13be459d8121fa07773ac613c6"
+    },
+    {
+      "version": "20261213210139",
+      "name": "board_first_acl_assignment_context",
+      "path": "docs/sql/board_first_acl_assignment_context.sql",
+      "blob": "13415069b7f885e3d76800fbc896c29686d8e923"
+    },
+    {
+      "version": "20261213210524",
+      "name": "board_first_acl_kanban_move_context",
+      "path": "docs/sql/board_first_acl_kanban_move_context.sql",
+      "blob": "b9c870314c59e1179d90c806db5fb5808cb86726"
+    },
+    {
+      "version": "20261213210942",
+      "name": "board_first_acl_history_projection",
+      "path": "docs/sql/board_first_acl_history_projection.sql",
+      "blob": "7fb6489033753cd4c249d8563036c8999a34962a"
+    },
+    {
+      "version": "20261213211343",
+      "name": "board_first_acl_retire_legacy_configuration",
+      "path": "docs/sql/board_first_acl_retire_legacy_configuration.sql",
+      "blob": "31018ca409a13ddc60fba7b6821c64982602b5c5"
+    },
+    {
+      "version": "20261213211736",
+      "name": "board_first_global_storage_guard",
+      "path": "docs/sql/board_first_global_storage_guard.sql",
+      "blob": "c23079561d3cfdee869352d7ea3744ea6db8eaad"
+    },
+    {
+      "version": "20261213212052",
+      "name": "board_first_global_access_revision",
+      "path": "docs/sql/board_first_global_access_revision.sql",
+      "blob": "301d4f7266517e9477acedf49b4365f820130189"
+    },
+    {
+      "version": "20261213215947",
+      "name": "board_first_acl_transition_client_contract",
+      "path": "docs/sql/board_first_acl_transition_client_contract.sql",
+      "blob": "fb5c42a8671df69bd6421b185e3d0b782a7a1146"
+    },
+    {
+      "version": "20261213220332",
+      "name": "board_first_employee_profile_reconciliation",
+      "path": "docs/sql/board_first_employee_profile_reconciliation.sql",
+      "blob": "020f499a8260a47d6c773da3533ecb8e98e94d45"
+    }
+  ],
+  "excluded": [
+    "docs/e1/employee-onboarding.candidate.sql"
+  ],
+  "historical_replay_approved": false,
+  "production_approved": false
+}
