@@ -473,6 +473,27 @@ Deno.serve(async (req) => {
       if (error?.code==="PGRST202" || error?.code==="42883") return respond({error:"Новая модель заявок ещё не подключена.",code:"E1_NOT_AVAILABLE"},503);
       return error ? safeRpcResponse(error) : respond({data:result});
     }
+    // Owner-bound profile fields; separate from account creation/activation.
+    if (op === "crm_employee_profile_get" || op === "crm_employee_profile_set") {
+      const read=op==="crm_employee_profile_get", revision=data.configuration_revision;
+      if(!isUuid(data.user_id)) return respond({error:"Некорректный сотрудник."},400);
+      if(!read && (typeof revision!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(revision)||BigInt(revision)>9223372036854775807n||
+        typeof data.login!=="string"||!/^[a-z][a-z0-9_.-]{2,39}$/.test(data.login.trim().toLowerCase())||
+        typeof data.name!=="string"||data.name.trim().length<2||data.name.trim().length>160||
+        typeof data.telegram!=="string"||data.telegram.trim().length>100||
+        (data.telegram_id!==null&&(typeof data.telegram_id!=="string"||!/^[1-9][0-9]{0,19}$/.test(data.telegram_id)))||
+        (data.scroll_mode!=="columns"&&data.scroll_mode!=="page")||
+        !data.expected||typeof data.expected!=="object"||Array.isArray(data.expected)))
+        return respond({error:"Проверьте данные профиля и обновите карточку."},400);
+      const params=read?{p_token:token,p_user:data.user_id}:
+        {p_token:token,p_user:data.user_id,p_expected_revision:revision,p_expected:data.expected,p_login:data.login,p_name:data.name,
+        p_telegram:data.telegram,p_telegram_id:data.telegram_id,p_scroll_mode:data.scroll_mode};
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001") return respond({error:"Данные сотрудника изменились. Обновите карточку.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="23505") return respond({error:"Такой логин уже существует.",code:"EMPLOYEE_LOGIN_DUPLICATE"},422);
+      if(error?.code==="PGRST202"||error?.code==="42883") return respond({error:"Редактирование профиля ещё не подключено.",code:"EMPLOYEE_PROFILE_NOT_AVAILABLE"},503);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     // Owner-bound account lifecycle. Never log the input or return credentials.
     if (op === "crm_employee_create" || op === "crm_employee_active_set") {
       const revision=data.configuration_revision;

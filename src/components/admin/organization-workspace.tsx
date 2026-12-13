@@ -7,6 +7,7 @@ import { PasswordGeneratorField } from "@/components/admin/password-generator-fi
 import { PageHeader, LoadingState, ErrorState } from "@/components/common";
 import { useMe } from "@/hooks/use-auth";
 import {gateway} from "@/lib/local-client";
+import {EmployeeProfileEditor} from "@/components/admin/employee-profile-editor";
 import {EmployeeGlobalPermissions} from "@/components/admin/employee-global-permissions";
 import { getOrganization,saveUnit,setMembership,assignEmployeeRole,membershipActive,createEmployeeAccount,setEmployeeActive,employeeOnboardingEnabled,
  type OrgSnapshot,type UnitKind,type Employee } from "@/lib/api/organization";
@@ -39,6 +40,9 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
    await fn();await client.cancelQueries({queryKey:key});
    client.setQueryData(key,await getOrganization());
    setNotice(message);
+   void client.invalidateQueries({queryKey:["profile",ownerId]});
+   void client.invalidateQueries({queryKey:["profiles"]});
+   void client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});
    void client.invalidateQueries({queryKey:["crm-role-admin",ownerId]});
    void client.invalidateQueries({queryKey:["crm-process-editor",ownerId]});
   }catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить изменения");setReload(true);}
@@ -46,7 +50,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
  }
  async function refresh(){
   if(running.current)return;running.current=true;setBusy(true);setError("");setNotice("");
-  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());setReload(false);}
+  try{await client.cancelQueries({queryKey:key});client.setQueryData(key,await getOrganization());await client.invalidateQueries({queryKey:["crm-employee-profile",ownerId]});setReload(false);}
   catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить данные");setReload(true);}
   finally{running.current=false;setBusy(false);}
  }
@@ -95,6 +99,7 @@ function Workspace({ownerId,section}:{ownerId:string;section:"organization"|"emp
    <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Поиск по имени или роли<Input className="mt-1" value={employeeSearch} onChange={e=>{setEmployeeSearch(e.target.value);setEmployee("");}} disabled={disabled}/></label><label className="text-sm">Статус<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employeeStatus} onChange={e=>{const value=e.target.value;setEmployeeStatus(value==="active"||value==="inactive"||value==="locked"?value:"all");setEmployee("");}} disabled={disabled}><option value="all">Все</option><option value="active">Активные</option><option value="inactive">Отключённые</option><option value="locked">Заблокированные</option></select></label></div>
    <p className="text-sm text-muted-foreground">Найдено: {visibleEmployees.length} из {snapshot.employees.length}</p>
    <label className="block text-sm">Сотрудник<select className="mt-1 block w-full rounded-md border bg-background p-2" value={employee} disabled={disabled} onChange={e=>setEmployee(e.target.value)}><option value="">Выберите сотрудника</option>{(current&&!visibleEmployees.some(p=>p.id===current.id)?[current,...visibleEmployees]:visibleEmployees).map(p=><option key={p.id} value={p.id}>{p.name}{p.protected?" (владелец)":!p.active?" (неактивен)":p.locked?" (заблокирован)":""}</option>)}</select></label>
+   {current&&<EmployeeProfileEditor key={current.id+":"+revision} ownerId={ownerId} userId={current.id} revision={revision} disabled={disabled} onRefresh={()=>void refresh()} onSave={(fn,message)=>void run(fn,message)}/>}
    {current?.protected&&<p className="text-sm text-muted-foreground">Учётная запись владельца защищена от изменений роли и членства.</p>}
    {current&&!current.protected&&<AccountRecovery key={current.id+":"+revision} employee={current} disabled={disabled} onUnlock={()=>void run(()=>gateway("account_security_unlock",{user_id:current.id}),"Блокировка входа снята. Активность учётной записи не изменена.")} onReset={password=>void run(()=>gateway("reset_password",{user_id:current.id,new_password:password}),"Пароль сброшен.")}/>}
    {current&&!current.protected&&<EmployeeEditor key={current.id+":"+revision} employee={current} snapshot={snapshot} disabled={disabled}

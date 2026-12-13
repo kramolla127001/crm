@@ -31,3 +31,9 @@ export async function setEmployeeActive(user_id:string,active:boolean,configurat
  if(!employeeOnboardingEnabled)throw new Error("Активация сотрудников не включена в текущий релиз.");
  return gateway<{configuration_revision:string;changed:boolean}>("crm_employee_active_set",{user_id,active,configuration_revision});
 }
+
+export type EmployeeProfileValues={login:string;name:string;telegram:string;telegram_id:string|null;scroll_mode:"columns"|"page"};
+export type EmployeeProfileSnapshot={id:string;protected:boolean;configuration_revision:string;values:EmployeeProfileValues};
+export const getEmployeeProfile=(user_id:string)=>gateway<EmployeeProfileSnapshot>("crm_employee_profile_get",{user_id});
+export const saveEmployeeProfile=(user_id:string,configuration_revision:string,expected:EmployeeProfileValues,values:EmployeeProfileValues)=>
+ gateway<{configuration_revision:string;changed:boolean}>("crm_employee_profile_set",{user_id,configuration_revision,expected,...values});

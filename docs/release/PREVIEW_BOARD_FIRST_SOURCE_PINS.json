@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "1eb5180ab6c6f274dce61c5a6d63e797cd64c3c2"
+      "blob": "a5ba391654adc9603422b38e9fc9adf583a81802"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -434,7 +434,23 @@
     },
     {
       "path": "src/components/admin/organization-workspace.tsx",
-      "blob": "debfcb86a62b6faf875b3f9ab3d2ba06408cbbda"
+      "blob": "6e98787c76d9365b6f01b7c7b5978748427aa58c"
+    },
+    {
+      "path": "docs/sql/board_first_employee_profile_admin.sql",
+      "blob": "fc5086deeb4cfdda42fadda7f7cdc2c9bc1811ca"
+    },
+    {
+      "path": "src/lib/api/organization.ts",
+      "blob": "e54d9371b85c1d613a2a78d246851d0925325142"
+    },
+    {
+      "path": "src/lib/local-client.ts",
+      "blob": "67546f926641e7de8c4183500093046fbe0bb323"
+    },
+    {
+      "path": "src/components/admin/employee-profile-editor.tsx",
+      "blob": "bd993cc3bbf637cdede77a5f89cdc96fedc0a3cc"
     }
   ]
 }
