@@ -3,7 +3,7 @@ import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {BoardSavedViews} from "@/components/boards/board-saved-views";
-import {BoardAudienceSettings} from "@/components/boards/board-audience-settings";
+import {BoardViewAssignments} from "@/components/boards/board-view-assignments";
 import {gateway} from "@/lib/local-client";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const mock=vi.mocked(gateway);
@@ -22,7 +22,7 @@ describe("team board UI",()=>{
   expect(screen.queryByRole("button",{name:"Архивировать представление"})).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Сохранённое представление"),{target:{value:"v"}});
   fireEvent.click(screen.getByRole("button",{name:"Открыть представление"}));
-  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"process","Team template");
+  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"none","Team template");
   expect(mock).toHaveBeenCalledWith("crm_board_shared_views",{board_id:"b"});
  });
  it("owner can apply shared views in operational read-only mode without admin controls",async()=>{
@@ -34,7 +34,7 @@ describe("team board UI",()=>{
   expect(screen.queryByRole("button",{name:"Архивировать представление"})).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Сохранённое представление"),{target:{value:"v"}});
   fireEvent.click(screen.getByRole("button",{name:"Открыть представление"}));
-  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"process","Team template");
+  expect(apply).toHaveBeenCalledWith({search:"invoice",terminal:false},["number"],{column_order:[],hidden_columns:[]},"none","Team template");
  });
  it("owner saves a shared template atomically with shared scope",async()=>{
   let items=[shared];mock.mockImplementation(async(op,data)=>{
@@ -49,20 +49,20 @@ describe("team board UI",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Сохранить представление"}));await screen.findByText("Представление сохранено.");
   expect(mock).toHaveBeenCalledWith("crm_board_view_save_grouped",{board_id:"b",view_id:null,revision:null,name:"Ready",search:"ready",terminal:true,card_fields:null,shared:true,column_order:[],hidden_columns:[],group_by:"priority"});
  });
- it("owner restricts audience using active team and exact revision",async()=>{
-  mock.mockImplementation(async(op)=>{
-   if(op==="crm_board_audience")return {team_id:null,employee_id:null,configuration_revision:rev} as never;
-   if(op==="crm_org_get")return {configuration_revision:rev,teams:[{id:"t",name:"Team",department_id:"d",active:true},{id:"x",name:"Inactive",department_id:"d",active:false}],departments:[{id:"d",active:true}],employees:[],roles:[],memberships:[]} as never;
-   if(op==="crm_board_audience_set")return {team_id:"t",employee_id:null,configuration_revision:"9007199254740994"} as never;
+ it("assigns a shared view to a role without granting board access",async()=>{
+  mock.mockImplementation(async op=>{
+   if(op==="crm_board_view_assignments")return {configuration_revision:rev,items:[],employees:[],teams:[],roles:[{id:"operator",name:"Operator"}],views:[{id:"v",name:"Team template"}]} as never;
+   if(op==="crm_board_view_assignment_set")return {configuration_revision:"9007199254740994",assignment:null} as never;
    throw new Error("Unexpected "+op);
   });
-  const saved=vi.fn();mount(<BoardAudienceSettings userId="owner" boardId="b" disabled={false} onSaved={saved}/>);
-  fireEvent.click(screen.getByText("Аудитория доски"));await screen.findByLabelText("Тип аудитории");
-  fireEvent.change(screen.getByLabelText("Тип аудитории"),{target:{value:"team"}});
-  expect(screen.queryByRole("option",{name:"Inactive"})).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Получатель доступа"),{target:{value:"t"}});
-  fireEvent.click(screen.getByRole("button",{name:"Сохранить аудиторию"}));
-  await waitFor(()=>expect(saved).toHaveBeenCalled());
-  expect(mock).toHaveBeenCalledWith("crm_board_audience_set",{board_id:"b",team_id:"t",employee_id:null,configuration_revision:rev});
+  mount(<BoardViewAssignments userId="owner" boardId="b" disabled={false}/>);
+  await screen.findByRole("option",{name:"Team template"});
+  fireEvent.change(screen.getByLabelText("Получатель"),{target:{value:"role"}});
+  fireEvent.change(screen.getByLabelText("Кому"),{target:{value:"operator"}});
+  fireEvent.change(screen.getByLabelText("Представление"),{target:{value:"v"}});
+  fireEvent.click(screen.getByRole("button",{name:"Сохранить назначение"}));
+  await screen.findByText("Назначение сохранено.");
+  expect(mock).toHaveBeenCalledWith("crm_board_view_assignment_set",{board_id:"b",configuration_revision:rev,employee_id:null,team_id:null,role_slug:"operator",view_id:"v",priority:100});
+  expect(mock.mock.calls.every(([op])=>["crm_board_view_assignments","crm_board_view_assignment_set"].includes(op))).toBe(true);
  });
 });

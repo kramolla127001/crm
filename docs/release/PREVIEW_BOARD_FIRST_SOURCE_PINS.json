@@ -82,7 +82,7 @@
     },
     {
       "path": "src/components/boards/primary-board-designer.tsx",
-      "blob": "286274bb09aa53830ea04b2389f18fda840dda6f"
+      "blob": "c020ac59457dda85f172bf5dad4a028808ceaccb"
     },
     {
       "path": "src/components/boards/board-graph-canvas.tsx",
@@ -202,7 +202,7 @@
     },
     {
       "path": "src/test/board-team-ui.test.tsx",
-      "blob": "14b664463950057ba01c7ee554908a4815fef35d"
+      "blob": "80f1cef1a947259654c65633f6af0a8105b05680"
     },
     {
       "path": "src/components/processes/process-graph-editor.tsx",
@@ -238,7 +238,7 @@
     },
     {
       "path": ".github/workflows/verify.yml",
-      "blob": "facb4c11adefd3c9c81861fa15a776471f748968"
+      "blob": "909a5a5a929a1ef61a51665490cf9ed563f03f2f"
     },
     {
       "path": "src/test/request-workspace.test.ts",
@@ -266,7 +266,7 @@
     },
     {
       "path": "src/test/settings-navigation.test.ts",
-      "blob": "16b48fc6db4fa77153d0af733670033509ab56b8"
+      "blob": "667e96e6524c90fa56efcb3c0705545ad52c13ff"
     },
     {
       "path": "src/routes/_app.settings.tsx",
@@ -306,7 +306,7 @@
     },
     {
       "path": "src/test/settings-page.test.tsx",
-      "blob": "7a492a90178af4de0df354bc21c90920b802c938"
+      "blob": "a6064f6316857b89a102fb64471a91438e1d34af"
     },
     {
       "path": "src/routes/_app.roles.tsx",
@@ -314,11 +314,11 @@
     },
     {
       "path": "src/test/roles-page.test.tsx",
-      "blob": "5cfb1a8702db297047452363eb2b4cf6b43592a9"
+      "blob": "c2a41f567c11e7a74ca958a3b689c63ef030d845"
     },
     {
       "path": "docs/quality/TEST_INVENTORY.json",
-      "blob": "9af77a43b8847a801ac260222440e8f4cbdeaafd"
+      "blob": "9d57a48f749b52ccc0719f6d1255f7cc1f5faad6"
     },
     {
       "path": "docs/sql/board_first_personal_acl_foundation.sql",
@@ -1499,6 +1499,30 @@
     {
       "path": "docs/sql/board_first_authoritative_request_context.sql",
       "blob": "392c77e7ac5057e0965846b83f2e70d0f940fd8d"
+    },
+    {
+      "path": "src/test/account-lock-status.test.tsx",
+      "blob": "e7aa4318125d98fd292f650dead756b30172e5c8"
+    },
+    {
+      "path": "src/test/login-lockout.test.ts",
+      "blob": "e9224b2d5917d9a1517d5418dd5c6c69ef5a205b"
+    },
+    {
+      "path": "src/test/organization-admin.test.ts",
+      "blob": "1af29d74a8374b053bba38ade4aa9100a70056d9"
+    },
+    {
+      "path": "src/test/admin-audit.test.tsx",
+      "blob": "698a52e811b841830cc1c5d19f19f600ab72ca21"
+    },
+    {
+      "path": "src/test/unified-board-designer.test.tsx",
+      "blob": "0e041c5aba9e10e1d631964618a8fb026e8f5241"
+    },
+    {
+      "path": "scripts/audit-test-reachability.mjs",
+      "blob": "afaade710d367c497e4453af5bb36baf3a7bbf7b"
     }
   ]
 }

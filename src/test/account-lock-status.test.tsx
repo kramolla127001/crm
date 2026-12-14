@@ -25,16 +25,16 @@ describe("Employee access status in administration",()=>{
    status={{...base,failed_logins:4,is_locked:true,locked_until:"2026-11-24T18:00:00Z"}}
    canUnlock={false} onUnlock={vi.fn()}/>);
   expect(screen.getByRole("status")).toHaveTextContent("Вход заблокирован до");
-  expect(screen.getByText(/через суперпользователя или технического специалиста/)).toBeInTheDocument();
+  expect(screen.getByText(/обратитесь к системному владельцу/)).toBeInTheDocument();
  });
- it("instructs the superuser to enable Active instead of showing a separate unlock button",()=>{
+ it("does not conflate account activation and login unlock",()=>{
   render(<AccountLockStatus
    status={{...base,failed_logins:4,is_locked:true,locked_until:"2026-11-25T12:00:00Z"}}
    canUnlock={false} canActivate onUnlock={vi.fn()}/>);
-  expect(screen.getByText(/включите флажок «Активен»/)).toBeInTheDocument();
+  expect(screen.getByText(/Активация аккаунта не снимает блокировку входа/)).toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"Разблокировать учётную запись"})).not.toBeInTheDocument();
  });
- it("offers a working unlock control only to technical specialists",()=>{
+ it("offers the explicit unlock control when authorized",()=>{
   const unlock=vi.fn();
   render(<AccountLockStatus
    status={{...base,failed_logins:6,is_locked:true,permanently_locked:true}}

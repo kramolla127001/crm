@@ -19,6 +19,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Verify test inventory (no exclusions)
         run: node scripts/check-test-inventory.mjs
+      - name: Audit full test inventory and runtime reachability (no exclusions)
+        run: node scripts/audit-test-reachability.mjs
       - name: Verify current Board-first Preview source pins
         if: ${{ github.ref == 'refs/heads/preview' }}
         run: node scripts/verify-board-first-preview.mjs

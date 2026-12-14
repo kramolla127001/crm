@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "policy": "Inventory classification only; no test exclusions. Legacy tests protect still-exposed legacy routes until a reviewed removal/replacement. Shared/mixed suites may contain historical assertions. Classification by feature and sampled source review, not exhaustive assertion certification. Source review additionally sampled legacy file and storage permission, protected-role, task assignment, UI and version contracts. Other suites (Deno and Node) are tracked separately.",
+  "policy": "All remaining test suites run without exclusions. Explicit retired ledger records reviewed deletions and replacements. Runtime reachability audit is evidence for review, not automatic exclusion. SQL/Gateway security contracts and shared functionality remain in scope.",
   "frontend": [
     {
       "path": "src/test/account-access.test.ts",
@@ -20,11 +20,6 @@
     {
       "path": "src/test/admin-audit.test.tsx",
       "group": "canonical",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/admin-categories-table.test.tsx",
-      "group": "legacy-transition",
       "status": "retain"
     },
     {
@@ -114,16 +109,6 @@
     },
     {
       "path": "src/test/canonical-analytics.test.tsx",
-      "group": "canonical",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/canonical-board-editor-ui.test.tsx",
-      "group": "canonical",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/canonical-board-editor.test.ts",
       "group": "canonical",
       "status": "retain"
     },
@@ -733,6 +718,11 @@
       "status": "retain"
     },
     {
+      "path": "src/test/unified-board-designer.test.tsx",
+      "group": "canonical",
+      "status": "retain"
+    },
+    {
       "path": "src/test/unified-review.test.ts",
       "group": "legacy-transition",
       "status": "retain"
@@ -990,6 +980,29 @@
       "path": "scripts/analytics-export-contract.test.mjs",
       "group": "canonical-gateway",
       "status": "retain"
+    }
+  ],
+  "retired": [
+    {
+      "path": "src/test/canonical-board-editor-ui.test.tsx",
+      "reason": "Retired manual mapping UI; replaced by unified-board-designer.test.tsx: atomic creation, identity, conflicts, authorization and exact idempotent retry.",
+      "prior_blob": "15b20b78793dfab06c5f4433c421919def4fb6c2",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "86653c96f0ef20fc4ef9d5d380e28ff7ef01d1a7"
+    },
+    {
+      "path": "src/test/canonical-board-editor.test.ts",
+      "reason": "Manual cross-process mapping and role grants no longer supported in unified board editor. Graph/SQL checks retained; new designer tests cover identities and exact revisions.",
+      "prior_blob": "905ea16c8afca8f9439e006147bede5af2bacda5",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "86653c96f0ef20fc4ef9d5d380e28ff7ef01d1a7"
+    },
+    {
+      "path": "src/test/admin-categories-table.test.tsx",
+      "reason": "Old category administration page redirects to settings; category_save/category_delete explicitly return 410. Product catalog and backend authorization checks retained.",
+      "prior_blob": "cbc12d8bb88b1e5df329212ebd242f54da9026ae",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "86653c96f0ef20fc4ef9d5d380e28ff7ef01d1a7"
     }
   ]
 }

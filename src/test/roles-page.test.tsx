@@ -21,7 +21,7 @@ function setup(){
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><RolesPage/></QueryClientProvider>);
 }
-beforeEach(()=>{mock.mockReset();me.mockReturnValue({id:"owner",role:"superuser",active:true});});
+beforeEach(()=>{mock.mockReset();me.mockReturnValue({id:"owner",role:"superuser",active:true,permissions:["*"]});});
 afterEach(cleanup);
 describe("canonical role cards and dialog",()=>{
  it("filters cards, hides protected roles, and updates a global permission",async()=>{

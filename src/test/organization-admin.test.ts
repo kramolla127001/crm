@@ -7,12 +7,15 @@ const snapshot:OrgSnapshot={configuration_revision:"0",departments:[],teams:[],e
  {kind:"department",unit_id:"d",user_id:"u",active:false}
 ]};
 describe("organization administration",()=>{
- it("does not expose unapproved account lifecycle RPC calls",async()=>{
+ it("uses the approved employee lifecycle RPCs with an exact configuration revision",async()=>{
   vi.mocked(gateway).mockClear();
-  expect(employeeOnboardingEnabled).toBe(false);
-  await expect(createEmployeeAccount("fixture","Synthetic fixture","not-a-live-secret","0")).rejects.toThrow("не включено");
-  await expect(setEmployeeActive("fixture",true,"0")).rejects.toThrow("Активация сотрудников не включена в текущий релиз.");
-  expect(gateway).not.toHaveBeenCalled();
+  vi.mocked(gateway).mockResolvedValue({configuration_revision:"9007199254740994",id:"fixture",changed:true} as never);
+  const revision="9007199254740993";
+  expect(employeeOnboardingEnabled).toBe(true);
+  await createEmployeeAccount("fixture","Synthetic fixture","not-a-live-secret",revision);
+  expect(gateway).toHaveBeenLastCalledWith("crm_employee_create",{login:"fixture",name:"Synthetic fixture",password:"not-a-live-secret",configuration_revision:revision});
+  await setEmployeeActive("fixture",true,revision);
+  expect(gateway).toHaveBeenLastCalledWith("crm_employee_active_set",{user_id:"fixture",active:true,configuration_revision:revision});
  });
  it("keeps team and department membership independent",()=>{
   expect(membershipActive(snapshot,"team","t","u")).toBe(true);

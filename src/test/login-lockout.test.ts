@@ -24,7 +24,7 @@ describe("Progressive account lockout notices",()=>{
   expect(notice.title).toBe("Вход временно заблокирован");
   expect(notice.message).toContain("4 неудачных попыток");
   expect(notice.message).toContain("Повторите вход после");
-  expect(notice.message).toContain("суперпользователю или техническому специалисту");
+  expect(notice.message).toContain("системному владельцу");
   expect(notice.locked).toBe(true);
  });
  it("identifies the longer fifth-attempt lock",()=>{
@@ -33,11 +33,11 @@ describe("Progressive account lockout notices",()=>{
   expect(notice.message).toContain("5 неудачных попыток");
   expect(notice.locked).toBe(true);
  });
- it("explains the permanent lock and required technician assistance",()=>{
+ it("explains the permanent lock and owner-only recovery",()=>{
   const notice=loginNotice({message:"",code:"ACCOUNT_LOCKED_PERMANENT",
    details:{failed_logins:6,permanent:true}});
   expect(notice.title).toContain("бессрочно");
-  expect(notice.message).toContain("суперпользователю или техническому специалисту");
+  expect(notice.message).toContain("системному владельцу");
   expect(notice.locked).toBe(true);
  });
  it("preserves an ordinary server error",()=>{

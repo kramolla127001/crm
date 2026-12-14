@@ -16,7 +16,7 @@ afterEach(cleanup);
 beforeEach(()=>{me.mockReset();vi.mocked(gateway).mockReset();});
 describe("administrative audit",()=>{
  it("uses fixed metadata RPC and opaque decimal-string cursor, not a row offset",async()=>{
-  me.mockReturnValue({id:"synthetic",role:"superuser",active:true});
+  me.mockReturnValue({id:"synthetic",role:"superuser",active:true,permissions:["*"]});
   vi.mocked(gateway).mockResolvedValueOnce({configuration_revision:"9007199254740994",items:[{revision:"9007199254740993",created_at:"2026-01-01T00:00:00Z",action:"role.rename",subject:"custom_fixture"}],next_before_revision:"9007199254740993"}).mockResolvedValueOnce({configuration_revision:"9007199254740994",items:[],next_before_revision:null});
   mount();
   expect(await screen.findByText("Переименование роли")).toBeInTheDocument();
