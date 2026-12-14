@@ -4,13 +4,13 @@
   "target": {
     "branch": "preview",
     "project_ref": "viyntuqohngjqdtdlnhg",
-    "observed_gateway_version": 35
+    "observed_gateway_version": 36
   },
   "historical_release_approved": false,
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "c4443b396d68f593a81872ae17fd5ed1b09bea5f"
+      "blob": "128237ab85ffc42670291b397bd25543e496edbe"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/lib/api/processes.ts",
-      "blob": "22c52f50f52586fdd588decc68df54dd8ba388ce"
+      "blob": "860b0b411a6fb9a5aef92627070a84a282464255"
     },
     {
       "path": "src/test/board-views-ui.test.tsx",
@@ -1438,7 +1438,7 @@
     },
     {
       "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "044326fb10c8bb9c94f0b874bcb6085cad0a3a4d"
+      "blob": "5a48d5d9d65d8812e89d3ccdc339e5e0a14bcaeb"
     },
     {
       "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
@@ -1483,6 +1483,14 @@
     {
       "path": "docs/release/BOARD_FIRST_CANONICAL_ROUTE_CLOSURE.md",
       "blob": "1806642485c9ee1d145575343c27aa0e5df06990"
+    },
+    {
+      "path": "docs/sql/board_first_unified_create.sql",
+      "blob": "bac7ae471e69708b3df17c821ac50d1f45f3de6d"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_UNIFIED_DESIGN.md",
+      "blob": "ef471da9841cdeab2c7cbd4a73dfac58e9792cf3"
     }
   ]
 }

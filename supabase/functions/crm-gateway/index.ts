@@ -205,6 +205,28 @@ Deno.serve(async (req) => {
       return respond({data:result});
     }
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
+    // Unified board-first commands. The database owns identity, revision and authorization.
+    if (op === "crm_board_create" || op === "crm_board_configuration_get") {
+      let params:Record<string,unknown>;
+      if(op==="crm_board_configuration_get"){
+        if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
+        params={p_token:token,p_board:data.board_id};
+      }else{
+        const rev=data.configuration_revision,graph=data.graph;
+        if(typeof rev!=="string"||!/^(0|[1-9][0-9]{0,18})$/.test(rev)||BigInt(rev)>9223372036854775807n||
+          !isUuid(data.operation_id)||typeof data.name!=="string"||data.name.trim().length<1||data.name.trim().length>120||
+          !graph||typeof graph!=="object"||Array.isArray(graph)||
+          !Array.isArray(graph.stages)||graph.stages.length<2||graph.stages.length>24||
+          !Array.isArray(graph.transitions)||graph.transitions.length>992)
+          return respond({error:"Проверьте название и колонки доски (от 2 до 24)."},400);
+        params={p_token:token,p_expected_revision:rev,p_operation_id:data.operation_id,p_name:data.name,p_graph:graph};
+      }
+      const {data:result,error}=await admin.rpc("local_"+op,params);
+      if(error?.code==="40001")return respond({error:"Настройки изменились или операция уже использована. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
+      if(error?.code==="55000")return respond({error:"Настройки доски недоступны.",code:"BOARD_CONFIGURATION_UNAVAILABLE"},409);
+      if(error?.code==="22023"||error?.code==="22P02"||error?.code==="23505"||error?.code==="23514")return respond({error:"Проверьте названия колонок, переходы и настройки заявки.",code:"INVALID_BOARD_GRAPH"},422);
+      return error?safeRpcResponse(error):respond({data:result});
+    }
     if (op === "crm_primary_board_context" || op === "crm_primary_board_update") {
       if(!isUuid(data.version_id))return respond({error:"Некорректная версия доски"},400);
       const params:Record<string,unknown>={p_token:token,p_version:data.version_id};

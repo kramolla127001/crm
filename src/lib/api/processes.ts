@@ -312,3 +312,14 @@ export const publishPrimaryBoard = (version_id:string, configuration_revision:st
 export type PrimaryBoardContext={board:Omit<import("./canonical-boards").BoardConfig,"configuration_revision">;latest_version_id:string;configuration_revision:string};
 export const getPrimaryBoardContext=(version_id:string)=>gateway<PrimaryBoardContext>("crm_primary_board_context",{version_id});
 export const updatePrimaryBoard=(version_id:string,configuration_revision:string,column_mapping:Record<string,string>)=>gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true}>("crm_primary_board_update",{version_id,configuration_revision,column_mapping});
+
+/** Board-first configuration. Technical graph IDs are not independent user objects. */
+export type UnifiedBoardConfiguration={
+  board:Omit<import("./canonical-boards").BoardConfig,"configuration_revision">;
+  graph:ProcessSnapshot;
+  configuration_revision:string;
+};
+export const getUnifiedBoardConfiguration=(board_id:string)=>
+  gateway<UnifiedBoardConfiguration>("crm_board_configuration_get",{board_id});
+export const createUnifiedBoard=(input:{configuration_revision:string;operation_id:string;name:string;graph:ProcessGraph})=>
+  gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true;operation_id:string}>("crm_board_create",input);
