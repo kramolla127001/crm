@@ -1409,6 +1409,10 @@
       "blob": "b0665731fc35626ee077858aeba65f812b29484f"
     },
     {
+      "path": "src/test/analytics-reports.test.tsx",
+      "blob": "ff093155708f5e26e13682e4c315a7cb12a9da65"
+    },
+    {
       "path": "src/test/board-move-ui.test.tsx",
       "blob": "d50a54846552c211f5552e974098c88faef7f6ce"
     },
@@ -1418,7 +1422,7 @@
     },
     {
       "path": "src/test/board-views-ui.test.tsx",
-      "blob": "b6f210b73496c4420159dbb23105e055164e118e"
+      "blob": "ba242021e410cb3f682a6bd9ef40606216ad845a"
     },
     {
       "path": "src/test/board-views.test.ts",
@@ -1433,6 +1437,10 @@
       "blob": "5791aec120119edec18cee71baee39e2ec7dbe73"
     },
     {
+      "path": "src/test/form-layout-editor.test.tsx",
+      "blob": "91123e7d2b797ac782a002f0090bfd4c08559844"
+    },
+    {
       "path": "src/test/kanban-transitions.test.ts",
       "blob": "9fd368e0660d47eff58cd62fe38c31c882b77b65"
     },
@@ -1443,6 +1451,14 @@
     {
       "path": "src/test/organization-admin.test.ts",
       "blob": "1af29d74a8374b053bba38ade4aa9100a70056d9"
+    },
+    {
+      "path": "src/test/process-field-access-ui.test.tsx",
+      "blob": "3fb558fe72bbf3119789f4bebdc1d7646b61bdf7"
+    },
+    {
+      "path": "src/test/process-graph.test.ts",
+      "blob": "16402a4109cf3e0cc91049eb89e2ab24c45daeaa"
     },
     {
       "path": "src/test/request-workspace.test.ts",
@@ -1466,7 +1482,7 @@
     },
     {
       "path": "src/test/storage-write.test.tsx",
-      "blob": "100e64631c92eea0a1517022cbce4376e4c406dd"
+      "blob": "1230c4c94d0b211ddffe8a938531692fb8baf278"
     },
     {
       "path": "src/test/system-settings.test.tsx",
@@ -1514,7 +1530,7 @@
     },
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "79cc2da108e58725987b813bf80c899e4b94298b"
+      "blob": "b6b92f819b5db4daab13c716cdee429da6523d57"
     },
     {
       "path": "supabase/functions/crm-gateway/login-security.ts",

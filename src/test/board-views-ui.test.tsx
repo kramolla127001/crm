@@ -154,7 +154,7 @@ describe("silent board drag and drop",()=>{
   await waitFor(()=>expect(mock).toHaveBeenCalledWith("crm_board_move",{...source,target_column_id:"to",to_stage_id:"s1",confirmed:false}));
   await waitFor(()=>expect(within(screen.getByRole("region",{name:"To"})).getByRole("button",{name:"Drag me"})).toBeInTheDocument());
   expect(mock.mock.calls.filter(([op])=>op==="crm_board_move")).toHaveLength(1);
-  expect(screen.queryByText("Этап заявки изменён.")).not.toBeInTheDocument();
+  expect(screen.getByText("Этап заявки изменён.")).toBeInTheDocument();
   expect(screen.queryByRole("region",{name:"Перемещение карточки"})).not.toBeInTheDocument();
  });
 });

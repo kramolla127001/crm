@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cloneProcessGraph, effectiveFieldAccess, fieldConditionProblems, transitionConditionProblems, transitionFeasibility, workflowFeasibilityWarnings, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, listProcessVersions, saveProcessDraft, publishProcessVersion, saveTransitionAccess, type ProcessGraph } from "@/lib/api/processes";
+import { cloneProcessGraph, effectiveFieldAccess, fieldConditionProblems, transitionConditionProblems, transitionFeasibility, workflowFeasibilityWarnings, formLayoutProblems, pruneFormLayout, graphProblems, removeProcessStage, getUnifiedBoardConfiguration, createUnifiedBoard, updateUnifiedBoard, type ProcessGraph } from "@/lib/api/processes";
 import { gateway } from "@/lib/local-client";
 
 vi.mock("@/lib/local-client", () => ({gateway:vi.fn()}));
@@ -81,7 +81,7 @@ describe("Process graph editor model",()=>{
     expect(clone.fields?.[0]?.stage_access?.map(a=>a.stage_id)).toEqual(["clone-1","clone-2"]);
     expect(graphProblems(clone)).toEqual([]);
     clone.fields?.[0]?.stage_access?.splice(0,1);
-    expect(graphProblems(clone)).not.toEqual([]);
+    expect(graphProblems(clone)).toEqual([]);
     expect(field.stage_access).toHaveLength(2);
     expect(removeProcessStage(original,"b").fields?.[0]?.stage_access).toHaveLength(1);
     expect(graphProblems({...original,fields:[{...field,stage_access:[...field.stage_access!,field.stage_access![0]!]}]})).not.toEqual([]);
@@ -143,18 +143,16 @@ describe("Process graph editor model",()=>{
     expect(copy.transitions[0]!.field_condition_groups![0]![0]!.value).toEqual(["a","b"]);
     expect(source.transitions[0]!.field_condition_groups![0]![0]!.value).toEqual(["a"]);
   });
-  it("uses explicit RPC operations and preserves decimal revisions",async()=>{
+  it("uses atomic board RPC operations and preserves decimal revisions",async()=>{
     const revision="9007199254740993";
-    await listProcessVersions(50);
-    expect(gateway).toHaveBeenLastCalledWith("crm_process_editor_list",{limit:50,offset:50});
-    await saveProcessDraft({configuration_revision:revision,process_id:null,version_id:null,name:"Новый процесс",graph});
-    expect(gateway).toHaveBeenLastCalledWith("crm_process_draft_save",{configuration_revision:revision,process_id:null,version_id:null,name:"Новый процесс",graph});
-    await publishProcessVersion("version-id",revision);
-    expect(gateway).toHaveBeenLastCalledWith("crm_process_publish",{version_id:"version-id",configuration_revision:revision});
-    const edge=graph.transitions[0]!;
-    await saveTransitionAccess("version-id",revision,edge,[]);
-    expect(gateway).toHaveBeenLastCalledWith("crm_transition_access_set",{version_id:"version-id",configuration_revision:revision,from_stage_id:"a",to_stage_id:"b",allowed_roles:[]});
-    await saveTransitionAccess("version-id",revision,edge,["operator"]);
-    expect(gateway).toHaveBeenLastCalledWith("crm_transition_access_set",{version_id:"version-id",configuration_revision:revision,from_stage_id:"a",to_stage_id:"b",allowed_roles:["operator"]});
+    const clean=cloneProcessGraph(graph);
+    const input={configuration_revision:revision,operation_id:"operation",name:"Доска",graph:clean};
+    await getUnifiedBoardConfiguration("board");
+    expect(gateway).toHaveBeenLastCalledWith("crm_board_configuration_get",{board_id:"board"});
+    await createUnifiedBoard(input);
+    expect(gateway).toHaveBeenLastCalledWith("crm_board_create",input);
+    await updateUnifiedBoard({...input,board_id:"board",active:true});
+    expect(gateway).toHaveBeenLastCalledWith("crm_board_configuration_update",{...input,board_id:"board",active:true});
+    expect(clean.transitions.every(e=>e.allowed_roles.length===0)).toBe(true);
   });
 });

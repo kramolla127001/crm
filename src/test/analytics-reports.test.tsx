@@ -103,7 +103,7 @@ describe("personal analytics reports",()=>{
  });
  it("shows measured SLA separately and preserves missing durations",()=>{
   const config:ReportConfig={...cfg,mode:"flow",metrics:["process_sla","stage_visits"]};
-  const data:ReportResult={from:cfg.from,until:cfg.until,timezone:"UTC",as_of:"2026-02-01T00:00:00Z",excluded_incomplete_requests:"2",metrics:{process_sla:[{time_mode:"working",measured:"3",breached:"1"}],stage_visits:[{process_name:"P",version_no:1,stage_name:"Work",time_mode:"working",visits:"3",measured_visits:"0",total_seconds:null,mean_seconds:null,median_seconds:null}]}};
+  const data:ReportResult={from:cfg.from,until:cfg.until,timezone:"UTC",as_of:"2026-02-01T00:00:00Z",excluded_incomplete_requests:"2",metrics:{process_sla:[{time_mode:"working",measured:"3",breached:"1"}],stage_visits:[{process_name:"P",version_no:1,configuration_from:"2026-01-01T00:00:00Z",stage_name:"Work",time_mode:"working",visits:"3",measured_visits:"0",total_seconds:null,mean_seconds:null,median_seconds:null}]}};
   render(<ReportResults config={config} data={data}/>);
   expect(screen.getByText("Исключено заявок с неполной историей: 2.")).toBeInTheDocument();
   expect(screen.getAllByText("Рабочее время")).toHaveLength(2);

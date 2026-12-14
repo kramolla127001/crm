@@ -17,11 +17,11 @@ function Editor({changed}:{changed:(value:FormLayout)=>void}){
  return <FormLayoutEditor layout={layout} fields={fields} roles={roles} stages={stages} readOnly={false} onChange={next=>{setLayout(next);changed(next);}}/>;
 }
 describe("explicit form layout editor",()=>{
- it("previews field access by selected role without exposing hidden tab headings",()=>{
+ it("previews the complete layout as the owner without granting employee access",()=>{
   render(<Editor changed={vi.fn()}/>);
   expect(screen.getByRole("heading",{name:"Финансы"})).toBeInTheDocument();
-  expect(screen.queryByRole("heading",{name:"Закрытая вкладка"})).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Роль для просмотра"),{target:{value:"lead"}});
+  expect(screen.queryByLabelText("Роль для просмотра")).not.toBeInTheDocument();
+  expect(screen.getByText(/Персональные права сотрудника задаются в настройках доски/)).toBeInTheDocument();
   expect(screen.getByRole("heading",{name:"Закрытая вкладка"})).toBeInTheDocument();
   expect(screen.getByLabelText("Закрытое поле")).toBeDisabled();
  });

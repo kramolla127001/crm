@@ -74,7 +74,7 @@ describe("Standalone Storage creation and uploads",()=>{
   fireEvent.click(await within(sidebar).findByRole("button",{name:"Платье"}));
   const first=new File(["png-bytes"],"A.png",{type:"image/png"});
   const second=new File(["jpeg-bytes"],"B.jpg",{type:"image/jpeg"});
-  fireEvent.change(screen.getByLabelText("Выбрать фотографии для загрузки"),
+  fireEvent.change(await screen.findByLabelText("Выбрать фотографии для загрузки"),
    {target:{files:[first,second]}});
   await waitFor(()=>expect(mocks.upload).toHaveBeenCalledTimes(2));
   expect(mocks.upload).toHaveBeenCalledWith("Dress",first);
