@@ -9,612 +9,12 @@
   "historical_release_approved": false,
   "pins": [
     {
-      "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "79cc2da108e58725987b813bf80c899e4b94298b"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/image-processing.ts",
-      "blob": "bf1c5a83a5025575833462f2510f0af93d5dd159"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/image-validation.ts",
-      "blob": "0d6b635819721232f31b65e326410999885d8b39"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/login-security.ts",
-      "blob": "70575d25b8cfc1d577646d10c7f83a25224b5724"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/uuid-validation.ts",
-      "blob": "f7b834683ade5e21972c86b617883a183bc5e669"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/stylist-library.ts",
-      "blob": "f25042b92261f45b1cab602adc12b59688157304"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/stylist-library-category.ts",
-      "blob": "32011a582fbec0522b096d98caa4a4afd2c21710"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/stylist-library-paths.ts",
-      "blob": "a2ec3c3d58167e8bbe275d4229db0feac0fe8adc"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/asset-storage-location.ts",
-      "blob": "8e96e92a45f75b1e9a38f894ea27f75a74e22791"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/http.ts",
-      "blob": "ec2f53ddfb51e9782949f7cc7bb3de4034092136"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/rpc-errors.ts",
-      "blob": "0567c27803eaaada19e3cb971c2e884920af3268"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/wip-routes.ts",
-      "blob": "b70c05d428856aeaa71e1895c19ba5883a8ab4a5"
-    },
-    {
-      "path": "supabase/functions/crm-gateway/analytics-routes.ts",
-      "blob": "defacc8e98df718101530fce2b71f42738498811"
-    },
-    {
-      "path": "supabase/config.toml",
-      "blob": "7203b28dcd9925af0a084355ec23b6cbe988d2b9"
-    },
-    {
-      "path": "src/lib/api/requests.ts",
-      "blob": "a340fddf6d3d231343a7493aeec997e900ba6ff9"
-    },
-    {
-      "path": "src/lib/api/canonical-boards.ts",
-      "blob": "f393335946f62f851ec76685e51af5f9b2d701d1"
-    },
-    {
-      "path": "src/components/boards/board-saved-views.tsx",
-      "blob": "b79fe6266b8f7f81cbff87480fbb87b23563d4c3"
-    },
-    {
-      "path": "src/routes/_app.canonical-boards.tsx",
-      "blob": "e77f06e3b7518d565405fd457d823d8451a02c2a"
-    },
-    {
-      "path": "src/components/boards/primary-board-designer.tsx",
-      "blob": "c020ac59457dda85f172bf5dad4a028808ceaccb"
-    },
-    {
-      "path": "src/components/boards/board-graph-canvas.tsx",
-      "blob": "d076a09e9917adfdaf7a579f22c2c710dd6617fe"
-    },
-    {
-      "path": "src/components/boards/board-view-assignments.tsx",
-      "blob": "caef3717e200a2a64303944b17a81a31f26871b5"
-    },
-    {
-      "path": "src/lib/api/processes.ts",
-      "blob": "3483df0c15e1ff8099aaa2c36bf0dd182827a297"
-    },
-    {
-      "path": "src/test/board-views-ui.test.tsx",
-      "blob": "d9cc3b22c782f4a4e3fd0a20e89809beb4e9ee41"
-    },
-    {
-      "path": "src/test/board-views.test.ts",
-      "blob": "0e7221f088e60ce6f6cd19ec3b3c7f3bba2f7853"
-    },
-    {
-      "path": "docs/release/PREVIEW_E3_E6_RELEASE_CANDIDATE.json",
-      "blob": "604284de61c03c0b3c2085f6ac6792c8293280d5"
-    },
-    {
-      "path": "docs/release/PREVIEW_E3_E6_REHEARSAL.json",
-      "blob": "a19414091d8c8baa7e72588901582dc66da6d4c3"
-    },
-    {
-      "path": "docs/release/PREVIEW_E3_E4_MANIFEST.json",
-      "blob": "045f81058af3185a6737532de2851c9180ea92c8"
-    },
-    {
-      "path": "docs/release/PREVIEW_E3_E6_BACKEND_CANDIDATE.json",
-      "blob": "5b7f36409e253547add1efe1d0f152eb0d9a28b1"
-    },
-    {
-      "path": "src/lib/api/analytics-reports.ts",
-      "blob": "5194b60c3a89e2b7138be74bd0a3d1ccb7d6a4e6"
-    },
-    {
-      "path": "src/lib/analytics-export.ts",
-      "blob": "48bdb775e01c19a3baa5d3deec50dc4aa18d99ca"
-    },
-    {
-      "path": "src/components/analytics/report-builder.tsx",
-      "blob": "b69198492218abc7595df9ea3258c38bb24507ae"
-    },
-    {
-      "path": "src/lib/api/system-settings.ts",
-      "blob": "cb667030e0006a8eaf6520d88bc42ac0b23da926"
-    },
-    {
-      "path": "vercel.json",
-      "blob": "da849972fc6676e96a37c2e85a52ff7b1447bec8"
-    },
-    {
-      "path": "package.json",
-      "blob": "8a9803ab66be3fbba0b72b10418a2032fdaf9d0a"
-    },
-    {
-      "path": "bun.lock",
-      "blob": "fbe24fac692947e595e7cb7c1968be37e3c61e8a"
-    },
-    {
-      "path": "docs/sql/board_first_initial_publication.sql",
-      "blob": "d2c0bb71b2d23bcf97b3d7c1955135e612f9aa03"
-    },
-    {
-      "path": "docs/sql/board_first_primary_identity.sql",
-      "blob": "8549ee4a88807ec90efe69a98d4557fdb3b6882f"
-    },
-    {
-      "path": "docs/sql/board_first_publish_identity.sql",
-      "blob": "c1a7a756d6511115c8dcefb6d626dbb632e29396"
-    },
-    {
-      "path": "docs/sql/board_first_version_update.sql",
-      "blob": "76611857caf3f2dd1076ce0740daab836828f27a"
-    },
-    {
-      "path": "docs/sql/board_first_version_context.sql",
-      "blob": "e6b124c5a74d35be3f48a469a73c5a3f6a140b96"
-    },
-    {
-      "path": "docs/sql/board_view_column_layout.sql",
-      "blob": "185ac8293977fb9b3d8686a880944bfd6c9c6765"
-    },
-    {
-      "path": "docs/sql/board_view_atomic_save.sql",
-      "blob": "c5120fe324def55be1b3ca64e8fe8d7094dc88bd"
-    },
-    {
-      "path": "docs/sql/board_view_personal_default.sql",
-      "blob": "6ea8488745a74b282e8b7ffbc8ffc7cfb3e064b2"
-    },
-    {
-      "path": "docs/sql/board_view_assignments.sql",
-      "blob": "db07cddf12f3412f084a7f16a9ce1d8a9297d26f"
-    },
-    {
-      "path": "docs/sql/board_view_assignment_directory.sql",
-      "blob": "0a6cd6c9f528963d9fb98cae88fd383ae36a668e"
-    },
-    {
-      "path": "docs/sql/board_cards_priority.sql",
-      "blob": "3447a407a1e1e631d3f27fa2299138167b1b0134"
-    },
-    {
-      "path": "docs/sql/board_view_grouping.sql",
-      "blob": "00660207a3921db741909b943be6562fea2ecab1"
-    },
-    {
-      "path": "docs/sql/board_view_responsible_grouping.sql",
-      "blob": "ec1ba9344fe488620c7a900b9bbb82917f6d8d55"
-    },
-    {
-      "path": "src/test/board-team-ui.test.tsx",
-      "blob": "80f1cef1a947259654c65633f6af0a8105b05680"
-    },
-    {
-      "path": "src/components/processes/process-graph-editor.tsx",
-      "blob": "c449fe4a14e29efb12990aecc64ff8e7610df4a3"
-    },
-    {
-      "path": "src/routes/_app.processes.tsx",
-      "blob": "2f34b8d078344454fe56c0135fe3510cf6e8ba12"
-    },
-    {
-      "path": "scripts/verify-board-first-preview.mjs",
-      "blob": "c68f7d2272d7117d749cdb2609017641a8b1bbbe"
-    },
-    {
-      "path": "scripts/preview-verify-build.mjs",
-      "blob": "f5bb0879de707de08b766c12ed1ff5df824b63c7"
-    },
-    {
-      "path": "scripts/verify-preview-vercel-config.mjs",
-      "blob": "8deac4004fe1944edf92f3a2139f819bc62e2911"
-    },
-    {
-      "path": "src/routes/_app.requests.tsx",
-      "blob": "6d6e4f2a2d779b63c568e06b57188a0dd906fb97"
-    },
-    {
-      "path": "src/components/layout/app-sidebar.tsx",
-      "blob": "3e76aaf1d1c674c2f57f596e6459a3fd153db522"
-    },
-    {
-      "path": "src/components/boards/request-board-workspace.tsx",
-      "blob": "52785a13c31bd95821e548b6f6dd642b967ddf3a"
-    },
-    {
       "path": ".github/workflows/verify.yml",
       "blob": "909a5a5a929a1ef61a51665490cf9ed563f03f2f"
     },
     {
-      "path": "src/test/request-workspace.test.ts",
-      "blob": "3d29499a5651cdf1e38a612c2f1db4c33e285a4c"
-    },
-    {
-      "path": "docs/sql/board_first_creation_context.sql",
-      "blob": "31ef70210a0967b85e3143d6077bb3a0629ca954"
-    },
-    {
-      "path": "docs/e3/wip-gateway.deno.test.ts",
-      "blob": "63496917f0a03752a437bb35a1043cbcdd0223c5"
-    },
-    {
-      "path": "docs/sql/board_first_atomic_creation.sql",
-      "blob": "d41bee498a76563514ea3d242b1f963af1bd192f"
-    },
-    {
-      "path": "docs/sql/board_first_superuser_access.sql",
-      "blob": "0f32043034bd2a3878e4efdc8e617290578bd52e"
-    },
-    {
-      "path": "src/lib/settings-navigation.ts",
-      "blob": "9175be1d49cc15427937b4c335dd64ca45d22404"
-    },
-    {
-      "path": "src/test/settings-navigation.test.ts",
-      "blob": "667e96e6524c90fa56efcb3c0705545ad52c13ff"
-    },
-    {
-      "path": "src/routes/_app.settings.tsx",
-      "blob": "e51f8f8f47911dee1157d896641b55eae6dfb54c"
-    },
-    {
-      "path": "src/routes/_app.analytics.tsx",
-      "blob": "c839d98bb5516e7ea8f3c2d5b5ebf79033a1f21f"
-    },
-    {
-      "path": "src/routes/_app.employees.tsx",
-      "blob": "7c06d30cab10f3f1262c59ebb0efeff8ea46ea05"
-    },
-    {
-      "path": "src/routes/_app.categories.tsx",
-      "blob": "e9c5be0e5e9f7cec45ffedfb30f28d982d09683d"
-    },
-    {
-      "path": "src/routes/_app.system-settings.tsx",
-      "blob": "03fb1ca40de6dc533681346b7fe3a0cc1bcb3698"
-    },
-    {
-      "path": "src/routes/_app.tsx",
-      "blob": "750e1ca8a5c018e64afb3c893c83b39c63e9952c"
-    },
-    {
-      "path": "src/routes/_app.canonical-analytics.tsx",
-      "blob": "0ec5c473246723b0948037508ad27a6e3a1c0bc9"
-    },
-    {
-      "path": "src/test/system-settings.test.tsx",
-      "blob": "63b2d457e6f82f5a4407b26ce7c18f7c03a2fc9b"
-    },
-    {
-      "path": "src/routes/_app.organization.tsx",
-      "blob": "dfaa110d0d231c7d8103725a5af16ca923d05c68"
-    },
-    {
-      "path": "src/test/settings-page.test.tsx",
-      "blob": "a6064f6316857b89a102fb64471a91438e1d34af"
-    },
-    {
-      "path": "src/routes/_app.roles.tsx",
-      "blob": "46c6c9a1427a31c0f0ba9cf8d57d03129b69ebd3"
-    },
-    {
-      "path": "src/test/roles-page.test.tsx",
-      "blob": "c2a41f567c11e7a74ca958a3b689c63ef030d845"
-    },
-    {
-      "path": "docs/quality/TEST_INVENTORY.json",
-      "blob": "9d57a48f749b52ccc0719f6d1255f7cc1f5faad6"
-    },
-    {
-      "path": "docs/sql/board_first_personal_acl_foundation.sql",
-      "blob": "d81a6d52a9148859645fbe60613716b2560b6f34"
-    },
-    {
-      "path": "src/lib/api/role-admin.ts",
-      "blob": "1ba236e934f6b5312f425693f5d6f915893c676c"
-    },
-    {
-      "path": "docs/sql/board_first_preview_acl_reset.sql",
-      "blob": "d93f83f91f43a8e1d5b014504ee58744769e7e17"
-    },
-    {
-      "path": "docs/sql/board_first_global_permissions.sql",
-      "blob": "3678230f4f0800fedd34fc8c0a636b475a3b87db"
-    },
-    {
-      "path": "docs/sql/board_first_acl_administration.sql",
-      "blob": "b57b5c1ee6836f5069630d3ad2a6f309b729a0ed"
-    },
-    {
-      "path": "src/lib/api/personal-permissions.ts",
-      "blob": "35ff2b060f3ecb03244c6487d3eab4d22edb191d"
-    },
-    {
-      "path": "src/components/admin/employee-global-permissions.tsx",
-      "blob": "779a7e2fa60afc8b838af1e424e464c8b9eca36a"
-    },
-    {
-      "path": "src/components/boards/board-personal-access.tsx",
-      "blob": "cc9fec0788d972fea419a8f3b85c1a48c01ee175"
-    },
-    {
-      "path": "docs/sql/board_first_acl_stage_configuration.sql",
-      "blob": "ac4dc4771860ed4385ca76e70a391df9c4abced1"
-    },
-    {
-      "path": "src/components/boards/board-stage-access.tsx",
-      "blob": "ed522e1eca94e62a8e8f675e2a33aaa6de858532"
-    },
-    {
-      "path": "docs/sql/board_first_acl_evaluator.sql",
-      "blob": "9595468123dee29a4a685127c7a6aa44e0534a5c"
-    },
-    {
-      "path": "docs/sql/board_first_acl_request_activation.sql",
-      "blob": "b17bfba833e58014d668d8f52fc4ab5ca498f369"
-    },
-    {
-      "path": "docs/sql/board_first_acl_board_projection.sql",
-      "blob": "9cd707642948b7ea1dfcaa69a1a6e768bfeb8a3c"
-    },
-    {
-      "path": "src/components/boards/canonical-board-editor.tsx",
-      "blob": "028728941dc31c3bfcfd6cfb7982dca3977d7440"
-    },
-    {
-      "path": "src/components/processes/process-fields-editor.tsx",
-      "blob": "61c84a417af7dba011831557e9dd254382f5f2c1"
-    },
-    {
-      "path": "src/components/processes/form-layout-editor.tsx",
-      "blob": "3d2852c4f8957f17533e97723e428270e9d29b57"
-    },
-    {
-      "path": "docs/sql/board_first_acl_process_editor.sql",
-      "blob": "f897693959a41f358cc519f43c854541ace1c39f"
-    },
-    {
-      "path": "docs/sql/board_first_acl_card_context.sql",
-      "blob": "0a454b68aad7833a923ecce960aee37005f4be31"
-    },
-    {
-      "path": "src/lib/api/wip.ts",
-      "blob": "c5f23de97b22606e7e060e0b3814012c3b5d51d7"
-    },
-    {
-      "path": "src/components/requests/request-fields.tsx",
-      "blob": "3394a2ac3258a9376626dd6165ca97473839fe5f"
-    },
-    {
-      "path": "src/components/requests/request-activity.tsx",
-      "blob": "b112a63f3d58fd34f74d24623ed8b96e5e968dfa"
-    },
-    {
-      "path": "src/components/requests/stage-responsibility.tsx",
-      "blob": "ea64274646b1ad0dfbb45f3739564a7c03c806f9"
-    },
-    {
-      "path": "src/components/requests/request-handoff.tsx",
-      "blob": "e82f55d8c70939344a6a0f869ec7559caf93d3cd"
-    },
-    {
-      "path": "src/components/requests/request-wip-audit.tsx",
-      "blob": "b299e4b861625e4e887c03bdf13a8be6fdd745c9"
-    },
-    {
-      "path": "docs/sql/board_first_acl_template_copy.sql",
-      "blob": "9c78cd46cd1c25d99cdcec3ab92ded4506975c19"
-    },
-    {
-      "path": "src/components/boards/transition-access-graph.tsx",
-      "blob": "4cf5a0fc1cd82e64eaaffb88c6d0d1f20cb4805b"
-    },
-    {
-      "path": "docs/sql/board_first_acl_creation_context.sql",
-      "blob": "9396d63a0b5fb67eb002896fa5c54a1af67ced83"
-    },
-    {
-      "path": "docs/sql/board_first_acl_legacy_guard.sql",
-      "blob": "e148fe70cba4eaed5c1993188b9fdba811406798"
-    },
-    {
-      "path": "src/components/admin/organization-workspace.tsx",
-      "blob": "aa89d7a58e2e27bb99af44edfa27acb34ece2930"
-    },
-    {
-      "path": "docs/sql/board_first_employee_profile_admin.sql",
-      "blob": "fc5086deeb4cfdda42fadda7f7cdc2c9bc1811ca"
-    },
-    {
-      "path": "src/lib/api/organization.ts",
-      "blob": "5496ae3904ef53c88132e3c0d89beea3eefc3d50"
-    },
-    {
-      "path": "src/lib/local-client.ts",
-      "blob": "94bf56731070ff9508f9d6155957ee613ce47749"
-    },
-    {
-      "path": "src/components/admin/employee-profile-editor.tsx",
-      "blob": "71b8534f55cef98d3d28e06369756c71ad9f5c47"
-    },
-    {
-      "path": "docs/sql/board_first_employee_board_access.sql",
-      "blob": "d0f993fb2f48a4c21ba7ba5547c3b61f7aa3a9c9"
-    },
-    {
-      "path": "src/components/admin/employee-board-access.tsx",
-      "blob": "9b33363bc506fbd25a34a2fc16d8aba388e8601f"
-    },
-    {
-      "path": "docs/sql/board_first_employee_security.sql",
-      "blob": "e43a8d42e79a02a2f6c80778030a1daf5af70d48"
-    },
-    {
-      "path": "src/lib/login-lockout.ts",
-      "blob": "5843cda6d4db7c53a87e18ab2162db26458a38f5"
-    },
-    {
-      "path": "src/components/admin/employee-security-editor.tsx",
-      "blob": "9b0dcca8e8721c9f2f28287a73c6046847931e6e"
-    },
-    {
-      "path": "docs/sql/board_first_legacy_admin_guard.sql",
-      "blob": "21cd2eda8874e15410e9e3ac5cd27d4e60c3d522"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_ADMIN_DELEGATION_BOUNDARY.md",
-      "blob": "5dacecb704fbbec723c4645f1dbe65a8b5d88c51"
-    },
-    {
-      "path": "docs/sql/board_first_admin_delegation.sql",
-      "blob": "d1972d2ea4135a90c1204bcd71ae5bb60ea10fad"
-    },
-    {
-      "path": "src/lib/api/admin-delegation.ts",
-      "blob": "0e292322436df5fba31146b40aea9bc0d5a51049"
-    },
-    {
-      "path": "src/components/admin/employee-admin-scope.tsx",
-      "blob": "2bb1e7ed2b38df7120ab309a9da59bf680e9c197"
-    },
-    {
-      "path": "src/components/admin/delegated-employees.tsx",
-      "blob": "78e6f90dd3a0ad3fbfd56ea20b8c1d73ae323f40"
-    },
-    {
-      "path": "docs/sql/board_first_global_module_integration.sql",
-      "blob": "1108c86976fcad13be459d8121fa07773ac613c6"
-    },
-    {
-      "path": "src/lib/permissions.ts",
-      "blob": "3e9fc1ce1b84f898848e892ece494e15baecc85c"
-    },
-    {
-      "path": "src/routes/_app.products.tsx",
-      "blob": "3445bcc9137fa9e8cfe5a2ab7cfab1c290db8c0e"
-    },
-    {
-      "path": "docs/sql/board_first_acl_assignment_context.sql",
-      "blob": "13415069b7f885e3d76800fbc896c29686d8e923"
-    },
-    {
-      "path": "docs/sql/board_first_acl_kanban_move_context.sql",
-      "blob": "b9c870314c59e1179d90c806db5fb5808cb86726"
-    },
-    {
-      "path": "src/components/boards/board-card-move.tsx",
-      "blob": "e11dab6136f47371cc939c82cb29b81f541e6820"
-    },
-    {
-      "path": "docs/sql/board_first_acl_history_projection.sql",
-      "blob": "7fb6489033753cd4c249d8563036c8999a34962a"
-    },
-    {
-      "path": "docs/sql/board_first_acl_retire_legacy_configuration.sql",
-      "blob": "31018ca409a13ddc60fba7b6821c64982602b5c5"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_RETIRED_ACCESS_CONFIGURATION.md",
-      "blob": "1e6392941ce445847d3256c9da02005a2a0583cc"
-    },
-    {
-      "path": "docs/sql/board_first_global_storage_guard.sql",
-      "blob": "c23079561d3cfdee869352d7ea3744ea6db8eaad"
-    },
-    {
-      "path": "src/lib/api/stylist-library.ts",
-      "blob": "6a5a6520bef26de90d88bf061e1164005fb60d78"
-    },
-    {
-      "path": "src/components/storage/storage-browser.tsx",
-      "blob": "b84914d67ec7304406ba53a676ec10841955b4e7"
-    },
-    {
-      "path": "src/routes/_app.storage.tsx",
-      "blob": "58670c0201b486d9d17b76e7f1c4221fdc318ecd"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_STORAGE_BOUNDARY.md",
-      "blob": "b440da2b94069e0c241753970109ea8b61c4b415"
-    },
-    {
-      "path": "docs/sql/board_first_global_access_revision.sql",
-      "blob": "301d4f7266517e9477acedf49b4365f820130189"
-    },
-    {
-      "path": "src/lib/types.ts",
-      "blob": "442ca51c64970f54665a9ae464746110183c53fd"
-    },
-    {
-      "path": "src/hooks/use-auth.tsx",
-      "blob": "0f5d7b649220c1857a248cabb8180abc74f55e05"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_CLIENT_ACCESS_REFRESH.md",
-      "blob": "d1ba36d6efa2e47112bdffb72cc5cdd94d5eb3ea"
-    },
-    {
-      "path": "src/lib/request-access-refresh.ts",
-      "blob": "cee2b147464a3bda00f9bef978dcde8383fa43f6"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_REQUEST_CONTEXT_REFRESH.md",
-      "blob": "73a8f13cb5afce3c80149fd22d904551d3a714b5"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_EMPLOYEE_WORKSPACE.md",
-      "blob": "3238fc0e3d1cea13962c1e8612e799d879b4751c"
-    },
-    {
-      "path": "src/components/admin/account-lock-status.tsx",
-      "blob": "dbc4cf4c37179fac75b18c1a7dc1466cb06ff21c"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_EMPLOYEE_LIFECYCLE_BOUNDARY.md",
-      "blob": "56b17f4ddbc73ed0a17ea346f15095b17b1313e1"
-    },
-    {
-      "path": "docs/e1/employee-onboarding.candidate.sql",
-      "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
-    },
-    {
-      "path": "src/hooks/use-workspace-navigation.ts",
-      "blob": "1cf3cd0930f4b75a6484123d5379e5566d405188"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_GATEWAY_RPC_ALIGNMENT.md",
-      "blob": "ee7687774b2c9c75a2cee1fddaf3eb5d905f7111"
-    },
-    {
-      "path": "docs/sql/board_first_acl_transition_client_contract.sql",
-      "blob": "fb5c42a8671df69bd6421b185e3d0b782a7a1146"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_TRANSITION_CLIENT_CONTRACT.md",
-      "blob": "cbe55f9bc6b8c967cc169b24b8fd6f884e45703b"
-    },
-    {
-      "path": "docs/sql/board_first_employee_profile_reconciliation.sql",
-      "blob": "020f499a8260a47d6c773da3533ecb8e98e94d45"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_EMPLOYEE_PROFILE_RECONCILIATION.md",
-      "blob": "ba9d99a3f162a02e7a8ce176f57f4c07735fc71d"
+      "path": "bun.lock",
+      "blob": "fbe24fac692947e595e7cb7c1968be37e3c61e8a"
     },
     {
       "path": "bunfig.toml",
@@ -625,8 +25,328 @@
       "blob": "f0817a84e832a693e7a79a911efe0b081bd97e06"
     },
     {
+      "path": "docs/e1/employee-onboarding.candidate.sql",
+      "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
+    },
+    {
+      "path": "docs/e3/wip-gateway.deno.test.ts",
+      "blob": "63496917f0a03752a437bb35a1043cbcdd0223c5"
+    },
+    {
+      "path": "docs/quality/TEST_INVENTORY.json",
+      "blob": "9d57a48f749b52ccc0719f6d1255f7cc1f5faad6"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_ADMIN_DELEGATION_BOUNDARY.md",
+      "blob": "5dacecb704fbbec723c4645f1dbe65a8b5d88c51"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_CANONICAL_ROUTE_CLOSURE.md",
+      "blob": "1806642485c9ee1d145575343c27aa0e5df06990"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_CLIENT_ACCESS_REFRESH.md",
+      "blob": "d1ba36d6efa2e47112bdffb72cc5cdd94d5eb3ea"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
+      "blob": "0492ef7464fe294409f6591832201ce097505828"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_CREATE_CONTEXT_REFRESH.md",
+      "blob": "2a741925b6cd6c3424123b3324027dbec5453af2"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_ADMIN_COMPLETION.md",
+      "blob": "39840c96a17846ae13c15332fd54499b7eb91a2a"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_LIFECYCLE_BOUNDARY.md",
+      "blob": "56b17f4ddbc73ed0a17ea346f15095b17b1313e1"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_PROFILE_RECONCILIATION.md",
+      "blob": "ba9d99a3f162a02e7a8ce176f57f4c07735fc71d"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_EMPLOYEE_WORKSPACE.md",
+      "blob": "3238fc0e3d1cea13962c1e8612e799d879b4751c"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_GATEWAY_RPC_ALIGNMENT.md",
+      "blob": "ee7687774b2c9c75a2cee1fddaf3eb5d905f7111"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_GLOBAL_MODULE_CONTEXT.md",
+      "blob": "91f5fb312cb41077c542c5ed84902f47c70c9016"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_RELEASE_SOURCE_COVERAGE.md",
+      "blob": "6bb3ec25cabe845fff0c7406dc177565ccecf39d"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_REQUEST_CONTEXT_REFRESH.md",
+      "blob": "73a8f13cb5afce3c80149fd22d904551d3a714b5"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_REQUEST_PROJECTION_REVISION.md",
+      "blob": "836eb98c6fd3af8f45cbb62f60c36b93981f0888"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_RETIRED_ACCESS_CONFIGURATION.md",
+      "blob": "1e6392941ce445847d3256c9da02005a2a0583cc"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_STORAGE_BOUNDARY.md",
+      "blob": "b440da2b94069e0c241753970109ea8b61c4b415"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_TRANSITION_CLIENT_CONTRACT.md",
+      "blob": "cbe55f9bc6b8c967cc169b24b8fd6f884e45703b"
+    },
+    {
+      "path": "docs/release/BOARD_FIRST_UNIFIED_DESIGN.md",
+      "blob": "ef471da9841cdeab2c7cbd4a73dfac58e9792cf3"
+    },
+    {
+      "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
+      "blob": "e14fd232b372c0c8a3c7f0ab650e8e8046572392"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E4_MANIFEST.json",
+      "blob": "045f81058af3185a6737532de2851c9180ea92c8"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E6_BACKEND_CANDIDATE.json",
+      "blob": "5b7f36409e253547add1efe1d0f152eb0d9a28b1"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E6_REHEARSAL.json",
+      "blob": "a19414091d8c8baa7e72588901582dc66da6d4c3"
+    },
+    {
+      "path": "docs/release/PREVIEW_E3_E6_RELEASE_CANDIDATE.json",
+      "blob": "604284de61c03c0b3c2085f6ac6792c8293280d5"
+    },
+    {
+      "path": "docs/sql/board_cards_priority.sql",
+      "blob": "3447a407a1e1e631d3f27fa2299138167b1b0134"
+    },
+    {
+      "path": "docs/sql/board_first_acl_administration.sql",
+      "blob": "b57b5c1ee6836f5069630d3ad2a6f309b729a0ed"
+    },
+    {
+      "path": "docs/sql/board_first_acl_assignment_context.sql",
+      "blob": "13415069b7f885e3d76800fbc896c29686d8e923"
+    },
+    {
+      "path": "docs/sql/board_first_acl_board_projection.sql",
+      "blob": "9cd707642948b7ea1dfcaa69a1a6e768bfeb8a3c"
+    },
+    {
+      "path": "docs/sql/board_first_acl_card_context.sql",
+      "blob": "0a454b68aad7833a923ecce960aee37005f4be31"
+    },
+    {
+      "path": "docs/sql/board_first_acl_creation_context.sql",
+      "blob": "9396d63a0b5fb67eb002896fa5c54a1af67ced83"
+    },
+    {
+      "path": "docs/sql/board_first_acl_evaluator.sql",
+      "blob": "9595468123dee29a4a685127c7a6aa44e0534a5c"
+    },
+    {
+      "path": "docs/sql/board_first_acl_history_projection.sql",
+      "blob": "7fb6489033753cd4c249d8563036c8999a34962a"
+    },
+    {
+      "path": "docs/sql/board_first_acl_kanban_move_context.sql",
+      "blob": "b9c870314c59e1179d90c806db5fb5808cb86726"
+    },
+    {
+      "path": "docs/sql/board_first_acl_legacy_guard.sql",
+      "blob": "e148fe70cba4eaed5c1993188b9fdba811406798"
+    },
+    {
+      "path": "docs/sql/board_first_acl_process_editor.sql",
+      "blob": "f897693959a41f358cc519f43c854541ace1c39f"
+    },
+    {
+      "path": "docs/sql/board_first_acl_request_activation.sql",
+      "blob": "b17bfba833e58014d668d8f52fc4ab5ca498f369"
+    },
+    {
+      "path": "docs/sql/board_first_acl_retire_legacy_configuration.sql",
+      "blob": "31018ca409a13ddc60fba7b6821c64982602b5c5"
+    },
+    {
+      "path": "docs/sql/board_first_acl_stage_configuration.sql",
+      "blob": "ac4dc4771860ed4385ca76e70a391df9c4abced1"
+    },
+    {
+      "path": "docs/sql/board_first_acl_template_copy.sql",
+      "blob": "9c78cd46cd1c25d99cdcec3ab92ded4506975c19"
+    },
+    {
+      "path": "docs/sql/board_first_acl_transition_client_contract.sql",
+      "blob": "fb5c42a8671df69bd6421b185e3d0b782a7a1146"
+    },
+    {
+      "path": "docs/sql/board_first_admin_delegation.sql",
+      "blob": "d1972d2ea4135a90c1204bcd71ae5bb60ea10fad"
+    },
+    {
+      "path": "docs/sql/board_first_analytics_projection.sql",
+      "blob": "db106cc12f2fa99a5c827d38ed4a6da238e8e33b"
+    },
+    {
+      "path": "docs/sql/board_first_atomic_creation.sql",
+      "blob": "d41bee498a76563514ea3d242b1f963af1bd192f"
+    },
+    {
+      "path": "docs/sql/board_first_authoritative_request_context.sql",
+      "blob": "392c77e7ac5057e0965846b83f2e70d0f940fd8d"
+    },
+    {
+      "path": "docs/sql/board_first_create_context_revision.sql",
+      "blob": "a41f3c24d5e204a618d4afdf41cf5d660b4d0183"
+    },
+    {
+      "path": "docs/sql/board_first_creation_context.sql",
+      "blob": "31ef70210a0967b85e3143d6077bb3a0629ca954"
+    },
+    {
+      "path": "docs/sql/board_first_employee_admin_completion.sql",
+      "blob": "c771bdb0d459baa5ad0fa9a331858a54ddf9181a"
+    },
+    {
+      "path": "docs/sql/board_first_employee_board_access.sql",
+      "blob": "d0f993fb2f48a4c21ba7ba5547c3b61f7aa3a9c9"
+    },
+    {
+      "path": "docs/sql/board_first_employee_lifecycle.sql",
+      "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
+    },
+    {
+      "path": "docs/sql/board_first_employee_profile_admin.sql",
+      "blob": "fc5086deeb4cfdda42fadda7f7cdc2c9bc1811ca"
+    },
+    {
+      "path": "docs/sql/board_first_employee_profile_reconciliation.sql",
+      "blob": "020f499a8260a47d6c773da3533ecb8e98e94d45"
+    },
+    {
+      "path": "docs/sql/board_first_employee_security.sql",
+      "blob": "e43a8d42e79a02a2f6c80778030a1daf5af70d48"
+    },
+    {
+      "path": "docs/sql/board_first_global_access_revision.sql",
+      "blob": "301d4f7266517e9477acedf49b4365f820130189"
+    },
+    {
+      "path": "docs/sql/board_first_global_module_integration.sql",
+      "blob": "1108c86976fcad13be459d8121fa07773ac613c6"
+    },
+    {
+      "path": "docs/sql/board_first_global_permissions.sql",
+      "blob": "3678230f4f0800fedd34fc8c0a636b475a3b87db"
+    },
+    {
+      "path": "docs/sql/board_first_global_storage_guard.sql",
+      "blob": "c23079561d3cfdee869352d7ea3744ea6db8eaad"
+    },
+    {
+      "path": "docs/sql/board_first_initial_publication_invoker_fix.sql",
+      "blob": "5d92e2119b7f0a89168b48c1dee5d1f314020419"
+    },
+    {
+      "path": "docs/sql/board_first_initial_publication.sql",
+      "blob": "d2c0bb71b2d23bcf97b3d7c1955135e612f9aa03"
+    },
+    {
+      "path": "docs/sql/board_first_legacy_admin_guard.sql",
+      "blob": "21cd2eda8874e15410e9e3ac5cd27d4e60c3d522"
+    },
+    {
+      "path": "docs/sql/board_first_personal_acl_foundation.sql",
+      "blob": "d81a6d52a9148859645fbe60613716b2560b6f34"
+    },
+    {
+      "path": "docs/sql/board_first_preview_acl_reset.sql",
+      "blob": "d93f83f91f43a8e1d5b014504ee58744769e7e17"
+    },
+    {
+      "path": "docs/sql/board_first_primary_identity.sql",
+      "blob": "8549ee4a88807ec90efe69a98d4557fdb3b6882f"
+    },
+    {
+      "path": "docs/sql/board_first_publish_identity.sql",
+      "blob": "c1a7a756d6511115c8dcefb6d626dbb632e29396"
+    },
+    {
+      "path": "docs/sql/board_first_request_projection_revision.sql",
+      "blob": "1c187a4c2d39d8068344ae5b436ac96190c87a0f"
+    },
+    {
+      "path": "docs/sql/board_first_self_profile_global_guard.sql",
+      "blob": "96be2886863f646f06eb5521e1cb372bd47dc727"
+    },
+    {
+      "path": "docs/sql/board_first_superuser_access.sql",
+      "blob": "0f32043034bd2a3878e4efdc8e617290578bd52e"
+    },
+    {
+      "path": "docs/sql/board_first_unified_create.sql",
+      "blob": "bac7ae471e69708b3df17c821ac50d1f45f3de6d"
+    },
+    {
+      "path": "docs/sql/board_first_unified_update.sql",
+      "blob": "bc42c1cdc862035bc0348d8b7719c9b9c2112a16"
+    },
+    {
+      "path": "docs/sql/board_first_version_context.sql",
+      "blob": "e6b124c5a74d35be3f48a469a73c5a3f6a140b96"
+    },
+    {
+      "path": "docs/sql/board_first_version_update.sql",
+      "blob": "76611857caf3f2dd1076ce0740daab836828f27a"
+    },
+    {
+      "path": "docs/sql/board_view_assignment_directory.sql",
+      "blob": "0a6cd6c9f528963d9fb98cae88fd383ae36a668e"
+    },
+    {
+      "path": "docs/sql/board_view_assignments.sql",
+      "blob": "db07cddf12f3412f084a7f16a9ce1d8a9297d26f"
+    },
+    {
+      "path": "docs/sql/board_view_atomic_save.sql",
+      "blob": "c5120fe324def55be1b3ca64e8fe8d7094dc88bd"
+    },
+    {
+      "path": "docs/sql/board_view_column_layout.sql",
+      "blob": "185ac8293977fb9b3d8686a880944bfd6c9c6765"
+    },
+    {
+      "path": "docs/sql/board_view_grouping.sql",
+      "blob": "00660207a3921db741909b943be6562fea2ecab1"
+    },
+    {
+      "path": "docs/sql/board_view_personal_default.sql",
+      "blob": "6ea8488745a74b282e8b7ffbc8ffc7cfb3e064b2"
+    },
+    {
+      "path": "docs/sql/board_view_responsible_grouping.sql",
+      "blob": "ec1ba9344fe488620c7a900b9bbb82917f6d8d55"
+    },
+    {
       "path": "eslint.config.js",
       "blob": "be4075bd5e14ae3e6420613f789c3fc8bbeda819"
+    },
+    {
+      "path": "package.json",
+      "blob": "8a9803ab66be3fbba0b72b10418a2032fdaf9d0a"
     },
     {
       "path": "public/favicon.ico",
@@ -647,6 +367,10 @@
     {
       "path": "scripts/analytics-export-contract.test.mjs",
       "blob": "da90db20e9c1bfe244e912e954cf418a3e8489c4"
+    },
+    {
+      "path": "scripts/audit-test-reachability.mjs",
+      "blob": "afaade710d367c497e4453af5bb36baf3a7bbf7b"
     },
     {
       "path": "scripts/check-test-inventory.mjs",
@@ -685,6 +409,10 @@
       "blob": "16989c59659546ef501b1b4917065b7d63288bc8"
     },
     {
+      "path": "scripts/preview-verify-build.mjs",
+      "blob": "f5bb0879de707de08b766c12ed1ff5df824b63c7"
+    },
+    {
       "path": "scripts/run-analytics-gateway-contracts.mjs",
       "blob": "f7e16a750e0b219a0ce3cf9cd4428b2f97dd7804"
     },
@@ -693,8 +421,48 @@
       "blob": "9289a7ba356b66560a9e33615f0aff4964f84711"
     },
     {
+      "path": "scripts/verify-board-first-preview.mjs",
+      "blob": "c68f7d2272d7117d749cdb2609017641a8b1bbbe"
+    },
+    {
+      "path": "scripts/verify-preview-vercel-config.mjs",
+      "blob": "8deac4004fe1944edf92f3a2139f819bc62e2911"
+    },
+    {
+      "path": "src/components/admin/account-lock-status.tsx",
+      "blob": "dbc4cf4c37179fac75b18c1a7dc1466cb06ff21c"
+    },
+    {
       "path": "src/components/admin/categories-panel.tsx",
       "blob": "c78cc8df64a4f123e424ad4d6c0d52cc59c462bc"
+    },
+    {
+      "path": "src/components/admin/delegated-employees.tsx",
+      "blob": "78e6f90dd3a0ad3fbfd56ea20b8c1d73ae323f40"
+    },
+    {
+      "path": "src/components/admin/employee-admin-scope.tsx",
+      "blob": "2bb1e7ed2b38df7120ab309a9da59bf680e9c197"
+    },
+    {
+      "path": "src/components/admin/employee-board-access.tsx",
+      "blob": "9b33363bc506fbd25a34a2fc16d8aba388e8601f"
+    },
+    {
+      "path": "src/components/admin/employee-global-permissions.tsx",
+      "blob": "779a7e2fa60afc8b838af1e424e464c8b9eca36a"
+    },
+    {
+      "path": "src/components/admin/employee-profile-editor.tsx",
+      "blob": "71b8534f55cef98d3d28e06369756c71ad9f5c47"
+    },
+    {
+      "path": "src/components/admin/employee-security-editor.tsx",
+      "blob": "9b0dcca8e8721c9f2f28287a73c6046847931e6e"
+    },
+    {
+      "path": "src/components/admin/organization-workspace.tsx",
+      "blob": "aa89d7a58e2e27bb99af44edfa27acb34ece2930"
     },
     {
       "path": "src/components/admin/password-generator-field.tsx",
@@ -709,8 +477,16 @@
       "blob": "58b051fea02c66ee048d9ebd927c58d6b3e5afce"
     },
     {
+      "path": "src/components/analytics/report-builder.tsx",
+      "blob": "b69198492218abc7595df9ea3258c38bb24507ae"
+    },
+    {
       "path": "src/components/boards/board-audience-settings.tsx",
       "blob": "777793b3432e55b5239123fa636c781a1f38fd52"
+    },
+    {
+      "path": "src/components/boards/board-card-move.tsx",
+      "blob": "e11dab6136f47371cc939c82cb29b81f541e6820"
     },
     {
       "path": "src/components/boards/board-display-settings.tsx",
@@ -721,8 +497,44 @@
       "blob": "88e6889a51227f579d2770fc1b334918f1f993ef"
     },
     {
+      "path": "src/components/boards/board-graph-canvas.tsx",
+      "blob": "d076a09e9917adfdaf7a579f22c2c710dd6617fe"
+    },
+    {
+      "path": "src/components/boards/board-personal-access.tsx",
+      "blob": "cc9fec0788d972fea419a8f3b85c1a48c01ee175"
+    },
+    {
+      "path": "src/components/boards/board-saved-views.tsx",
+      "blob": "b79fe6266b8f7f81cbff87480fbb87b23563d4c3"
+    },
+    {
+      "path": "src/components/boards/board-stage-access.tsx",
+      "blob": "ed522e1eca94e62a8e8f675e2a33aaa6de858532"
+    },
+    {
+      "path": "src/components/boards/board-view-assignments.tsx",
+      "blob": "caef3717e200a2a64303944b17a81a31f26871b5"
+    },
+    {
       "path": "src/components/boards/board-wip-settings.tsx",
       "blob": "0fc5073410c6d2fc86568b56b0d91452bc953c4a"
+    },
+    {
+      "path": "src/components/boards/canonical-board-editor.tsx",
+      "blob": "028728941dc31c3bfcfd6cfb7982dca3977d7440"
+    },
+    {
+      "path": "src/components/boards/primary-board-designer.tsx",
+      "blob": "c020ac59457dda85f172bf5dad4a028808ceaccb"
+    },
+    {
+      "path": "src/components/boards/request-board-workspace.tsx",
+      "blob": "52785a13c31bd95821e548b6f6dd642b967ddf3a"
+    },
+    {
+      "path": "src/components/boards/transition-access-graph.tsx",
+      "blob": "4cf5a0fc1cd82e64eaaffb88c6d0d1f20cb4805b"
     },
     {
       "path": "src/components/catalog-picker.tsx",
@@ -741,6 +553,10 @@
       "blob": "89d954e604f8230dbf2eb1a4383091721c2db069"
     },
     {
+      "path": "src/components/layout/app-sidebar.tsx",
+      "blob": "3e76aaf1d1c674c2f57f596e6459a3fd153db522"
+    },
+    {
       "path": "src/components/layout/kanban-scroll-settings.tsx",
       "blob": "2c8d043ff7bc3ead9a8817fca54008d5880c8317"
     },
@@ -751,6 +567,18 @@
     {
       "path": "src/components/processes/field-conditions-editor.tsx",
       "blob": "17f7de4e40e131d77e95cbb861ec7ba7fe14e2db"
+    },
+    {
+      "path": "src/components/processes/form-layout-editor.tsx",
+      "blob": "3d2852c4f8957f17533e97723e428270e9d29b57"
+    },
+    {
+      "path": "src/components/processes/process-fields-editor.tsx",
+      "blob": "61c84a417af7dba011831557e9dd254382f5f2c1"
+    },
+    {
+      "path": "src/components/processes/process-graph-editor.tsx",
+      "blob": "c449fe4a14e29efb12990aecc64ff8e7610df4a3"
     },
     {
       "path": "src/components/processes/published-transition-access.tsx",
@@ -765,12 +593,36 @@
       "blob": "d7c60292c356c7783fedeb590ca8d78ff8cf2f7f"
     },
     {
+      "path": "src/components/requests/request-activity.tsx",
+      "blob": "b112a63f3d58fd34f74d24623ed8b96e5e968dfa"
+    },
+    {
+      "path": "src/components/requests/request-fields.tsx",
+      "blob": "3394a2ac3258a9376626dd6165ca97473839fe5f"
+    },
+    {
+      "path": "src/components/requests/request-handoff.tsx",
+      "blob": "e82f55d8c70939344a6a0f869ec7559caf93d3cd"
+    },
+    {
+      "path": "src/components/requests/request-wip-audit.tsx",
+      "blob": "b299e4b861625e4e887c03bdf13a8be6fdd745c9"
+    },
+    {
       "path": "src/components/requests/responsible-picker.tsx",
       "blob": "815d63e49662afb37492139f75fedcf1cbffd5cf"
     },
     {
+      "path": "src/components/requests/stage-responsibility.tsx",
+      "blob": "ea64274646b1ad0dfbb45f3739564a7c03c806f9"
+    },
+    {
       "path": "src/components/requests/transition-completion.tsx",
       "blob": "2c87dbd7316710548a5107f7df42cfcdba492549"
+    },
+    {
+      "path": "src/components/storage/storage-browser.tsx",
+      "blob": "b84914d67ec7304406ba53a676ec10841955b4e7"
     },
     {
       "path": "src/components/tasks/archive-photo-card.tsx",
@@ -1033,6 +885,10 @@
       "blob": "07e55fafdcf32ee9a57164a07c89422e61c6ac2e"
     },
     {
+      "path": "src/hooks/use-auth.tsx",
+      "blob": "0f5d7b649220c1857a248cabb8180abc74f55e05"
+    },
+    {
       "path": "src/hooks/use-data.ts",
       "blob": "57620c722393b31e698f31bc1ff05747e2fee21d"
     },
@@ -1057,6 +913,10 @@
       "blob": "2cd4b27e8cb65fc6962a4885773bcc10fae691d9"
     },
     {
+      "path": "src/hooks/use-workspace-navigation.ts",
+      "blob": "1cf3cd0930f4b75a6484123d5379e5566d405188"
+    },
+    {
       "path": "src/lib/account-access.ts",
       "blob": "a97fa25042286e52fa6ee92eedbbde7f58989a10"
     },
@@ -1067,6 +927,10 @@
     {
       "path": "src/lib/analytics-export-session.ts",
       "blob": "1e4da027fadbb9bfc3cd5e38a52d16f7712e1f68"
+    },
+    {
+      "path": "src/lib/analytics-export.ts",
+      "blob": "48bdb775e01c19a3baa5d3deec50dc4aa18d99ca"
     },
     {
       "path": "src/lib/analytics-policy.ts",
@@ -1085,8 +949,16 @@
       "blob": "2d214d6585424e21c5e12d787e07ae3d8928d261"
     },
     {
+      "path": "src/lib/api/admin-delegation.ts",
+      "blob": "0e292322436df5fba31146b40aea9bc0d5a51049"
+    },
+    {
       "path": "src/lib/api/analytics-library.ts",
       "blob": "990c86f58f896d0291e925573bb91a8ae05968da"
+    },
+    {
+      "path": "src/lib/api/analytics-reports.ts",
+      "blob": "5194b60c3a89e2b7138be74bd0a3d1ccb7d6a4e6"
     },
     {
       "path": "src/lib/api/analytics.ts",
@@ -1109,6 +981,10 @@
       "blob": "d3326163128835706c6b17b67f2f5d6190a34aa5"
     },
     {
+      "path": "src/lib/api/canonical-boards.ts",
+      "blob": "f393335946f62f851ec76685e51af5f9b2d701d1"
+    },
+    {
       "path": "src/lib/api/catalog.ts",
       "blob": "7e8ad36f52f246c6f542802ce424c891068fcc94"
     },
@@ -1125,6 +1001,26 @@
       "blob": "9ec26708dad257bbe4ed4b4c5585d170395fc3bb"
     },
     {
+      "path": "src/lib/api/organization.ts",
+      "blob": "5496ae3904ef53c88132e3c0d89beea3eefc3d50"
+    },
+    {
+      "path": "src/lib/api/personal-permissions.ts",
+      "blob": "35ff2b060f3ecb03244c6487d3eab4d22edb191d"
+    },
+    {
+      "path": "src/lib/api/processes.ts",
+      "blob": "3483df0c15e1ff8099aaa2c36bf0dd182827a297"
+    },
+    {
+      "path": "src/lib/api/requests.ts",
+      "blob": "a340fddf6d3d231343a7493aeec997e900ba6ff9"
+    },
+    {
+      "path": "src/lib/api/role-admin.ts",
+      "blob": "1ba236e934f6b5312f425693f5d6f915893c676c"
+    },
+    {
       "path": "src/lib/api/roles.ts",
       "blob": "668775a68729fc9757d897ac095a52caf0afd4eb"
     },
@@ -1133,8 +1029,20 @@
       "blob": "84d48ddaf0ab0891c142e14dfb677ef897f08deb"
     },
     {
+      "path": "src/lib/api/stylist-library.ts",
+      "blob": "6a5a6520bef26de90d88bf061e1164005fb60d78"
+    },
+    {
+      "path": "src/lib/api/system-settings.ts",
+      "blob": "cb667030e0006a8eaf6520d88bc42ac0b23da926"
+    },
+    {
       "path": "src/lib/api/tasks.ts",
       "blob": "6aa64be7a65da3d875f067190932f46430da48bb"
+    },
+    {
+      "path": "src/lib/api/wip.ts",
+      "blob": "c5f23de97b22606e7e060e0b3814012c3b5d51d7"
     },
     {
       "path": "src/lib/error-capture.ts",
@@ -1181,6 +1089,14 @@
       "blob": "63ed6a5dd3df0354bafe7191f18cd4d165fff03e"
     },
     {
+      "path": "src/lib/local-client.ts",
+      "blob": "94bf56731070ff9508f9d6155957ee613ce47749"
+    },
+    {
+      "path": "src/lib/login-lockout.ts",
+      "blob": "5843cda6d4db7c53a87e18ab2162db26458a38f5"
+    },
+    {
       "path": "src/lib/manual-status-options.ts",
       "blob": "6b129e9ea547a8a519351f988888fd2478e37680"
     },
@@ -1201,6 +1117,10 @@
       "blob": "903166511c051874317d5c85147e9c3e82e08591"
     },
     {
+      "path": "src/lib/permissions.ts",
+      "blob": "3e9fc1ce1b84f898848e892ece494e15baecc85c"
+    },
+    {
       "path": "src/lib/phase-archive-history.ts",
       "blob": "eb8ad18074c34656c92f83f47e00764370f048bf"
     },
@@ -1213,6 +1133,10 @@
       "blob": "c334c241fe89075cca2690dddc96ed336dd3806a"
     },
     {
+      "path": "src/lib/request-access-refresh.ts",
+      "blob": "cee2b147464a3bda00f9bef978dcde8383fa43f6"
+    },
+    {
       "path": "src/lib/request-create-attempt.ts",
       "blob": "36a4c34855184ea2ce797ef91ba0d223c2a843fe"
     },
@@ -1223,6 +1147,10 @@
     {
       "path": "src/lib/role-groups.ts",
       "blob": "5e3891dde457ca8bf1c8443e0a403ffc27a3341f"
+    },
+    {
+      "path": "src/lib/settings-navigation.ts",
+      "blob": "9175be1d49cc15427937b4c335dd64ca45d22404"
     },
     {
       "path": "src/lib/staff-account.ts",
@@ -1325,6 +1253,10 @@
       "blob": "7c1d34fdc936cceee379077ddf8a5855795bb0ee"
     },
     {
+      "path": "src/lib/types.ts",
+      "blob": "442ca51c64970f54665a9ae464746110183c53fd"
+    },
+    {
       "path": "src/lib/unified-review.ts",
       "blob": "85424cc2f4619eee9cd997ba5fbcc14f3f8e7ec3"
     },
@@ -1353,16 +1285,8 @@
       "blob": "499aa93b3f781e094c4dbc178e86f02e3b5a9c59"
     },
     {
-      "path": "src/routeTree.gen.ts",
-      "blob": "0f852d19731898b0dbd05294064fdb895d8c1573"
-    },
-    {
       "path": "src/router.tsx",
       "blob": "de90041b88cc7bf4d307b978a930114f63e3bf52"
-    },
-    {
-      "path": "src/routes/README.md",
-      "blob": "441a4e8235d1432e015c8f7a0bf045b031c565ad"
     },
     {
       "path": "src/routes/__root.tsx",
@@ -1373,8 +1297,60 @@
       "blob": "8df45f95fc605757f42ba6ec6f070f0dad700bd3"
     },
     {
+      "path": "src/routes/_app.analytics.tsx",
+      "blob": "c839d98bb5516e7ea8f3c2d5b5ebf79033a1f21f"
+    },
+    {
       "path": "src/routes/_app.boards.tsx",
       "blob": "07c88cdb9eaa8952ec30d3b4ed0f26c6c772b07e"
+    },
+    {
+      "path": "src/routes/_app.canonical-analytics.tsx",
+      "blob": "0ec5c473246723b0948037508ad27a6e3a1c0bc9"
+    },
+    {
+      "path": "src/routes/_app.canonical-boards.tsx",
+      "blob": "e77f06e3b7518d565405fd457d823d8451a02c2a"
+    },
+    {
+      "path": "src/routes/_app.categories.tsx",
+      "blob": "e9c5be0e5e9f7cec45ffedfb30f28d982d09683d"
+    },
+    {
+      "path": "src/routes/_app.employees.tsx",
+      "blob": "7c06d30cab10f3f1262c59ebb0efeff8ea46ea05"
+    },
+    {
+      "path": "src/routes/_app.organization.tsx",
+      "blob": "dfaa110d0d231c7d8103725a5af16ca923d05c68"
+    },
+    {
+      "path": "src/routes/_app.processes.tsx",
+      "blob": "2f34b8d078344454fe56c0135fe3510cf6e8ba12"
+    },
+    {
+      "path": "src/routes/_app.products.tsx",
+      "blob": "3445bcc9137fa9e8cfe5a2ab7cfab1c290db8c0e"
+    },
+    {
+      "path": "src/routes/_app.requests.tsx",
+      "blob": "6d6e4f2a2d779b63c568e06b57188a0dd906fb97"
+    },
+    {
+      "path": "src/routes/_app.roles.tsx",
+      "blob": "46c6c9a1427a31c0f0ba9cf8d57d03129b69ebd3"
+    },
+    {
+      "path": "src/routes/_app.settings.tsx",
+      "blob": "e51f8f8f47911dee1157d896641b55eae6dfb54c"
+    },
+    {
+      "path": "src/routes/_app.storage.tsx",
+      "blob": "58670c0201b486d9d17b76e7f1c4221fdc318ecd"
+    },
+    {
+      "path": "src/routes/_app.system-settings.tsx",
+      "blob": "03fb1ca40de6dc533681346b7fe3a0cc1bcb3698"
     },
     {
       "path": "src/routes/_app.tasks.$taskId.tsx",
@@ -1389,12 +1365,24 @@
       "blob": "7cc674b71aa753deb1fede5c544042dfc2764e10"
     },
     {
+      "path": "src/routes/_app.tsx",
+      "blob": "750e1ca8a5c018e64afb3c893c83b39c63e9952c"
+    },
+    {
       "path": "src/routes/index.tsx",
       "blob": "8c3da6e336f97db5028f9d6c967f45b698e84f3e"
     },
     {
       "path": "src/routes/login.tsx",
       "blob": "6b291414d448bfd575b17e57999f86d729bf0a08"
+    },
+    {
+      "path": "src/routes/README.md",
+      "blob": "441a4e8235d1432e015c8f7a0bf045b031c565ad"
+    },
+    {
+      "path": "src/routeTree.gen.ts",
+      "blob": "0f852d19731898b0dbd05294064fdb895d8c1573"
     },
     {
       "path": "src/server.ts",
@@ -1409,6 +1397,114 @@
       "blob": "c50e0d1b6e3b30f48700a3299436447afb85993c"
     },
     {
+      "path": "src/test/account-lock-status.test.tsx",
+      "blob": "e7aa4318125d98fd292f650dead756b30172e5c8"
+    },
+    {
+      "path": "src/test/admin-audit.test.tsx",
+      "blob": "698a52e811b841830cc1c5d19f19f600ab72ca21"
+    },
+    {
+      "path": "src/test/board-team-ui.test.tsx",
+      "blob": "80f1cef1a947259654c65633f6af0a8105b05680"
+    },
+    {
+      "path": "src/test/board-views-ui.test.tsx",
+      "blob": "d9cc3b22c782f4a4e3fd0a20e89809beb4e9ee41"
+    },
+    {
+      "path": "src/test/board-views.test.ts",
+      "blob": "0e7221f088e60ce6f6cd19ec3b3c7f3bba2f7853"
+    },
+    {
+      "path": "src/test/login-lockout.test.ts",
+      "blob": "e9224b2d5917d9a1517d5418dd5c6c69ef5a205b"
+    },
+    {
+      "path": "src/test/organization-admin.test.ts",
+      "blob": "1af29d74a8374b053bba38ade4aa9100a70056d9"
+    },
+    {
+      "path": "src/test/request-workspace.test.ts",
+      "blob": "3d29499a5651cdf1e38a612c2f1db4c33e285a4c"
+    },
+    {
+      "path": "src/test/roles-page.test.tsx",
+      "blob": "c2a41f567c11e7a74ca958a3b689c63ef030d845"
+    },
+    {
+      "path": "src/test/settings-navigation.test.ts",
+      "blob": "667e96e6524c90fa56efcb3c0705545ad52c13ff"
+    },
+    {
+      "path": "src/test/settings-page.test.tsx",
+      "blob": "a6064f6316857b89a102fb64471a91438e1d34af"
+    },
+    {
+      "path": "src/test/system-settings.test.tsx",
+      "blob": "63b2d457e6f82f5a4407b26ce7c18f7c03a2fc9b"
+    },
+    {
+      "path": "src/test/unified-board-designer.test.tsx",
+      "blob": "0e041c5aba9e10e1d631964618a8fb026e8f5241"
+    },
+    {
+      "path": "supabase/config.toml",
+      "blob": "7203b28dcd9925af0a084355ec23b6cbe988d2b9"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/analytics-routes.ts",
+      "blob": "defacc8e98df718101530fce2b71f42738498811"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/asset-storage-location.ts",
+      "blob": "8e96e92a45f75b1e9a38f894ea27f75a74e22791"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/http.ts",
+      "blob": "ec2f53ddfb51e9782949f7cc7bb3de4034092136"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/image-processing.ts",
+      "blob": "bf1c5a83a5025575833462f2510f0af93d5dd159"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/image-validation.ts",
+      "blob": "0d6b635819721232f31b65e326410999885d8b39"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/index.ts",
+      "blob": "79cc2da108e58725987b813bf80c899e4b94298b"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/login-security.ts",
+      "blob": "70575d25b8cfc1d577646d10c7f83a25224b5724"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/rpc-errors.ts",
+      "blob": "0567c27803eaaada19e3cb971c2e884920af3268"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/stylist-library-category.ts",
+      "blob": "32011a582fbec0522b096d98caa4a4afd2c21710"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/stylist-library-paths.ts",
+      "blob": "a2ec3c3d58167e8bbe275d4229db0feac0fe8adc"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/stylist-library.ts",
+      "blob": "f25042b92261f45b1cab602adc12b59688157304"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/uuid-validation.ts",
+      "blob": "f7b834683ade5e21972c86b617883a183bc5e669"
+    },
+    {
+      "path": "supabase/functions/crm-gateway/wip-routes.ts",
+      "blob": "b70c05d428856aeaa71e1895c19ba5883a8ab4a5"
+    },
+    {
       "path": "supabase/functions/crm-photo-retention/index.ts",
       "blob": "621badb428c44d911c85ddc9368c1bf1a466333d"
     },
@@ -1421,108 +1517,16 @@
       "blob": "6b10c714ac8c07db8f7dc4b08af64df500c12ed5"
     },
     {
+      "path": "vercel.json",
+      "blob": "da849972fc6676e96a37c2e85a52ff7b1447bec8"
+    },
+    {
       "path": "vite.config.ts",
       "blob": "db62d782060add42cec759a5353b439805508ffd"
     },
     {
       "path": "vitest.config.ts",
       "blob": "96cf4af50bff1db7a0dbcba715bc996165cdf843"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_RELEASE_SOURCE_COVERAGE.md",
-      "blob": "6bb3ec25cabe845fff0c7406dc177565ccecf39d"
-    },
-    {
-      "path": "docs/sql/board_first_initial_publication_invoker_fix.sql",
-      "blob": "5d92e2119b7f0a89168b48c1dee5d1f314020419"
-    },
-    {
-      "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "4fac7ef2d33334a080969796607b05570f143444"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
-      "blob": "0492ef7464fe294409f6591832201ce097505828"
-    },
-    {
-      "path": "docs/sql/board_first_employee_lifecycle.sql",
-      "blob": "88fd3c87bfebbbdf7928b7f78e871203ed6bb1ff"
-    },
-    {
-      "path": "docs/sql/board_first_employee_admin_completion.sql",
-      "blob": "c771bdb0d459baa5ad0fa9a331858a54ddf9181a"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_EMPLOYEE_ADMIN_COMPLETION.md",
-      "blob": "39840c96a17846ae13c15332fd54499b7eb91a2a"
-    },
-    {
-      "path": "docs/sql/board_first_create_context_revision.sql",
-      "blob": "a41f3c24d5e204a618d4afdf41cf5d660b4d0183"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_CREATE_CONTEXT_REFRESH.md",
-      "blob": "2a741925b6cd6c3424123b3324027dbec5453af2"
-    },
-    {
-      "path": "docs/sql/board_first_self_profile_global_guard.sql",
-      "blob": "96be2886863f646f06eb5521e1cb372bd47dc727"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_GLOBAL_MODULE_CONTEXT.md",
-      "blob": "91f5fb312cb41077c542c5ed84902f47c70c9016"
-    },
-    {
-      "path": "docs/sql/board_first_request_projection_revision.sql",
-      "blob": "1c187a4c2d39d8068344ae5b436ac96190c87a0f"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_REQUEST_PROJECTION_REVISION.md",
-      "blob": "836eb98c6fd3af8f45cbb62f60c36b93981f0888"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_CANONICAL_ROUTE_CLOSURE.md",
-      "blob": "1806642485c9ee1d145575343c27aa0e5df06990"
-    },
-    {
-      "path": "docs/sql/board_first_unified_create.sql",
-      "blob": "bac7ae471e69708b3df17c821ac50d1f45f3de6d"
-    },
-    {
-      "path": "docs/release/BOARD_FIRST_UNIFIED_DESIGN.md",
-      "blob": "ef471da9841cdeab2c7cbd4a73dfac58e9792cf3"
-    },
-    {
-      "path": "docs/sql/board_first_unified_update.sql",
-      "blob": "bc42c1cdc862035bc0348d8b7719c9b9c2112a16"
-    },
-    {
-      "path": "docs/sql/board_first_authoritative_request_context.sql",
-      "blob": "392c77e7ac5057e0965846b83f2e70d0f940fd8d"
-    },
-    {
-      "path": "src/test/account-lock-status.test.tsx",
-      "blob": "e7aa4318125d98fd292f650dead756b30172e5c8"
-    },
-    {
-      "path": "src/test/login-lockout.test.ts",
-      "blob": "e9224b2d5917d9a1517d5418dd5c6c69ef5a205b"
-    },
-    {
-      "path": "src/test/organization-admin.test.ts",
-      "blob": "1af29d74a8374b053bba38ade4aa9100a70056d9"
-    },
-    {
-      "path": "src/test/admin-audit.test.tsx",
-      "blob": "698a52e811b841830cc1c5d19f19f600ab72ca21"
-    },
-    {
-      "path": "src/test/unified-board-designer.test.tsx",
-      "blob": "0e041c5aba9e10e1d631964618a8fb026e8f5241"
-    },
-    {
-      "path": "scripts/audit-test-reachability.mjs",
-      "blob": "afaade710d367c497e4453af5bb36baf3a7bbf7b"
     }
   ]
 }

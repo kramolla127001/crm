@@ -6,7 +6,7 @@
     "project_ref": "viyntuqohngjqdtdlnhg"
   },
   "observed_at": "2026-12-14",
-  "source_basis": "b8e12b4387afc70a623011bfcfe4895bf7f261b7",
+  "source_basis": "552bdd0a7b14109a8a62bc0f6be23025873502e8",
   "scope": "board_first_*, board_view_*, board_cards_priority",
   "comparison": "Git SHA-1 blob of UTF-8 statements joined with LF, as recorded by Supabase; exact match to the repository file after restoring the two initial publication entries. Includes the separately approved employee lifecycle migration.",
   "migrations": [
@@ -321,6 +321,12 @@
       "name": "board_first_authoritative_request_context",
       "path": "docs/sql/board_first_authoritative_request_context.sql",
       "blob": "392c77e7ac5057e0965846b83f2e70d0f940fd8d"
+    },
+    {
+      "version": "20261214012600",
+      "name": "board_first_analytics_projection",
+      "path": "docs/sql/board_first_analytics_projection.sql",
+      "blob": "db106cc12f2fa99a5c827d38ed4a6da238e8e33b"
     }
   ],
   "excluded": [],
