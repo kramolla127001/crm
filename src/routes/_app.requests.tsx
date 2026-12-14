@@ -133,19 +133,21 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
    }}>Сбросить незавершённую отправку</Button>
    {options.isError?<ErrorState error={options.error} onRetry={()=>options.refetch()}/>:options.isPending?<LoadingState/>:options.data&&<>
     <CreateEditor key={(creationBoard?.id??"all")+":"+offset} userId={userId} boardId={creationBoard?.id??null} options={options.data.items} accessRevision={options.data.access_revision} disabled={disabled||options.isFetching||!options.isFetchedAfterMount} onCreate={(option,title,description,employees,reason,version,values)=>void mutate(async()=>{
-     if(creationBoard){
-      const current=await getBoard(creationBoard.id);
+     const selectedBoard=creationBoard?.id??option.board_id;
+     if(!selectedBoard)throw new Error("Сервер не подтвердил доску заявки.");
+     {
+      const current=await getBoard(selectedBoard);
       if(!current.active||!boardCreationMatches(current.creation_contexts,option.process_id,version))throw new Error("Доска или начальный этап изменились. Закройте форму и выберите доску заново.");
      }
      const operationId=await prepareConfiguredCreateAttempt(window.sessionStorage,userId,option,title,description,employees,reason,version,values);
-     const created=await createConfiguredRequest(option,title,description,operationId,employees,reason,version,values,creationBoard?.id).catch(e=>{
+     const created=await createConfiguredRequest(option,title,description,operationId,employees,reason,version,values,selectedBoard).catch(e=>{
        // Exact server capacity rejection guarantees transaction rollback;
        // only then may a new payload use a different key without manual discard.
        if(e instanceof LocalApiError&&e.status===409&&(e.code==="CRM_WIP_LIMIT"||e.code==="CRM_REQUIRED_FIELDS"))completeCreateAttempt(window.sessionStorage,userId,operationId);
        throw e;
      });
      completeCreateAttempt(window.sessionStorage,userId,operationId);
-     setCreating(false);setCursors([null]);setNotice((created.replayed?"Найдена ранее созданная заявка № ":"Создана заявка № ")+created.number+".");setSelected(created.id,creationBoard?.id??null);
+     setCreating(false);setCursors([null]);setNotice((created.replayed?"Найдена ранее созданная заявка № ":"Создана заявка № ")+created.number+".");setSelected(created.id,selectedBoard);
     })}/>
     <div className="flex gap-2"><Button variant="outline" disabled={disabled||offset===0||options.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Назад</Button>
      <Button variant="outline" disabled={disabled||options.data.next_offset===null||options.isFetching} onClick={()=>{if(options.data?.next_offset!=null)setOffset(options.data.next_offset);}}>Далее</Button></div>
@@ -165,7 +167,7 @@ function Workspace({userId,selected,boardId,view}:{userId:string;selected:string
   <RequestBoardWorkspace userId={userId} view={view} toolbar={<><div role="group" aria-label="Вид заявок" className="inline-flex items-center gap-1"><Button type="button" size="icon" className="h-8 w-8" variant={view==="kanban"?"default":"outline"} title="Canvas" aria-label="Canvas" aria-pressed={view==="kanban"} disabled={disabled||creating||!!selected} onClick={()=>changeView("kanban")}><Columns3 className="size-4"/></Button><Button type="button" size="icon" className="h-8 w-8" variant={view==="table"?"default":"outline"} title="Таблица" aria-label="Таблица" aria-pressed={view==="table"} disabled={disabled||creating||!!selected} onClick={()=>changeView("table")}><Table2 className="size-4"/></Button></div><Button size="icon" className="h-8 w-8" variant="outline" title="Обновить список" aria-label="Обновить список" disabled={busy} onClick={()=>void refresh()}><RefreshCw className="size-4"/></Button></>} onCreateRequest={startCreate} disabled={disabled||creating||!!selected} onOpenRequest={(id,context)=>{if(!busy){setSelected(id,context??null);setCreating(false);}}} allRequests={list.isError?<ErrorState error={list.error} onRetry={()=>list.refetch()}/>:list.isPending||list.isFetching?<LoadingState/>:list.data&&<section className="space-y-3 rounded-lg border bg-card p-4">
    <h2 className="font-semibold">Доступные заявки</h2>
    {!list.data.items.length?<p className="text-sm text-muted-foreground">Нет доступных заявок. Проверьте назначенные разрешения и области доступа.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm">
-    <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Процесс</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
+    <thead className="border-b"><tr><th className="p-2">Номер</th><th className="p-2">Название</th><th className="p-2">Доска</th><th className="p-2">Этап</th><th className="p-2">Действие</th></tr></thead>
     <tbody>{list.data.items.map(row=><tr key={row.id} className="border-b last:border-0"><td className="p-2">{row.number}</td><td className="p-2">{row.title}</td><td className="p-2">{row.process_name}</td><td className="p-2">{row.stage_name}</td><td className="p-2"><Button size="sm" variant="outline" disabled={busy} onClick={()=>{setSelected(row.id);setCreating(false);}}>Открыть</Button></td></tr>)}</tbody>
    </table></div>}
    <div className="flex gap-2"><Button variant="outline" disabled={busy||cursors.length===1||list.isFetching} onClick={()=>setCursors(c=>c.slice(0,-1))}>Назад</Button>
@@ -202,10 +204,10 @@ function CreateEditor({options,accessRevision,userId,boardId,disabled,onCreate}:
  const staleOverride=override&&(!useOverride)&&!!page;
  const ready=consistent&&fieldsReady&&!!option&&!!page&&!initial.isFetching&&!changedSelection&&!selectionDenied&&!staleOverride&&(!page.responsible_required||employees.length>0)&&(!employees.length||page.can_assign)&&(!useOverride||!!reason.trim());
  return <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&option&&title.trim()&&ready&&schema)onCreate(option,title.trim(),description,employees.map(p=>p.id),useOverride?reason.trim():null,schema.version_id,values);}}>
-  <label className="block text-sm">Процесс и организационная область<select className="mt-1 block w-full rounded-md border bg-background p-2" value={option?chosen:""} disabled={disabled} onChange={e=>{setChosen(e.target.value);setSelection(null);setEmployeeOffset(0);setOverride(false);setOverrideContext(null);setReason("");setFieldDraft(null);}}><option value="">Выберите процесс</option>{options.map(o=><option key={optionKey(o)} value={optionKey(o)}>{optionLabel(o)}</option>)}</select></label>
-  {!options.length&&<p role="status" className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужен опубликованный процесс и разрешение на создание заявки.</p>}
-  {chosen&&!option&&<p role="alert" className="text-sm">Выбранный процесс или область больше не доступны на этой странице. Выберите актуальный вариант.</p>}
-  {option&&!context&&<p role="alert" className="text-sm">Сервер не подтвердил версию и ревизию создания. Обновите список.</p>}
+  <label className="block text-sm">Доска и организационная область<select className="mt-1 block w-full rounded-md border bg-background p-2" value={option?chosen:""} disabled={disabled} onChange={e=>{setChosen(e.target.value);setSelection(null);setEmployeeOffset(0);setOverride(false);setOverrideContext(null);setReason("");setFieldDraft(null);}}><option value="">Выберите доску</option>{options.map(o=><option key={optionKey(o)} value={optionKey(o)}>{optionLabel(o)}</option>)}</select></label>
+  {!options.length&&<p role="status" className="text-sm text-muted-foreground">Нет доступных вариантов создания. Нужна активная доска и разрешение на создание заявки.</p>}
+  {chosen&&!option&&<p role="alert" className="text-sm">Выбранная доска или область больше не доступны на этой странице. Выберите актуальный вариант.</p>}
+  {option&&!context&&<p role="alert" className="text-sm">Сервер не подтвердил конфигурацию создания. Обновите список.</p>}
   {context&&!initial.isFetching&&!form.isFetching&&!initial.isError&&!form.isError&&!consistent&&<p role="alert" className="text-sm">Снимки разрешений не совпадают. Обновите список и параметры создания.</p>}
   {(changedSelection||selectionDenied||staleOverride)&&<div className="space-y-2 rounded-md border p-3 text-sm"><p role="alert">Условия назначения или превышения WIP изменились. Подтвердите новый выбор.</p><Button type="button" variant="outline" disabled={disabled} onClick={()=>{setSelection(null);setEmployeeOffset(0);setOverride(false);setOverrideContext(null);setReason("");}}>Сбросить назначения и WIP</Button></div>}
   <label className="block text-sm">Название<Input className="mt-1" value={title} onChange={e=>setTitle(e.target.value)} maxLength={200} disabled={disabled}/></label>

@@ -3,9 +3,9 @@ import { gateway } from "../local-client";
 export function requestGateway<T>(action:string,op:string,request_id:string,boardId:string|null|undefined,args:Record<string,unknown>={}):Promise<T>{
  return boardId?gateway<T>("crm_request_in_board",{board_id:boardId,request_id,action,args}):gateway<T>(op,{request_id,...args});
 }
-export type RequestRow={id:string;number:string;title:string;process_id:string;process_name:string;stage_id:string;stage_name:string;revision:string;terminal:boolean;priority?:string;responsible_group?:{id:string;name:string}};
+export type RequestRow={board_id?:string|null;id:string;number:string;title:string;process_id:string;process_name:string;stage_id:string;stage_name:string;revision:string;terminal:boolean;priority?:string;responsible_group?:{id:string;name:string}};
 export type RequestPage={items:RequestRow[];next_before:string|null};
-export type CreateOption={process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null;version_id?:string};
+export type CreateOption={board_id?:string;process_id:string;process_name:string;department_id:string|null;department_name:string|null;team_id:string|null;team_name:string|null;version_id?:string};
 export type CreatePage={items:CreateOption[];next_offset:number|null;access_revision?:string};
 export type CompletionStatus={mode:"none"|"one"|"all"|"count";required:number;confirmed:number;responsible_count:number;ready:boolean;my_approved:boolean;can_approve:boolean};
 export type CompletionOption={to_stage_id:string;name:string;completion:CompletionStatus};

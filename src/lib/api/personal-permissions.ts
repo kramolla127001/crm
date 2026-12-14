@@ -16,7 +16,7 @@ export type StageRule=BoardRule&{stage_id:string};
 export type FieldRule={stage_id:string;field_key:string;access:"hidden"|"read"|"edit"};
 export type TransitionRule={from_stage_id:string;to_stage_id:string;allowed:boolean};
 export type VersionRules={stage_rules:StageRule[];fields:FieldRule[];transitions:TransitionRule[]};
-export type AclDetail={configuration_revision:string;configured:boolean;inherited_configured:boolean;versions:{id:string;name:string;version_no:number}[];stages:{id:string;name:string}[];field_definitions:{key:string;label:string}[];edges:{from_stage_id:string;to_stage_id:string;from_name:string;to_name:string}[];rules:VersionRules;inherited:VersionRules};
+export type AclDetail={configuration_revision:string;configured:boolean;inherited_configured:boolean;versions:{id:string;name:string;version_no:number;current?:boolean;effective_from?:string}[];stages:{id:string;name:string}[];field_definitions:{key:string;label:string}[];edges:{from_stage_id:string;to_stage_id:string;from_name:string;to_name:string}[];rules:VersionRules;inherited:VersionRules};
 export const getAclDetail=(board_id:string,profile_id:string,version_id:string|null)=>gateway<AclDetail>("crm_board_acl_detail_get",{board_id,profile_id,version_id});
 export const saveAclDetail=(board_id:string,profile_id:string,version_id:string,configuration_revision:string,rules:VersionRules)=>gateway<{configuration_revision:string}>("crm_board_acl_detail_save",{board_id,profile_id,version_id,configuration_revision,...rules});
 

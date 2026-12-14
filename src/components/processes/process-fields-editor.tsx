@@ -8,7 +8,7 @@ export function ProcessFieldsEditor({fields,stages,readOnly,onChange}:{fields:Fi
  function move(i:number,step:number){const next=[...fields],a=next[i],b=next[i+step];if(a&&b){next[i]=b;next[i+step]=a;onChange(next);}}
  return <section className="space-y-3 rounded-lg border bg-card p-4">
   <div className="flex items-center justify-between"><h2 className="font-semibold">Пользовательские поля ({fields.length}/100)</h2>{!readOnly&&<Button type="button" variant="outline" disabled={fields.length>=100} onClick={()=>onChange([...fields,{key:newKey("field"),label:"Новое поле",kind:"text",options:[],view_roles:[],edit_roles:[]}])}>Добавить поле</Button>}</div>
-  <p className="text-sm text-muted-foreground">Поля принадлежат версии процесса. Доступ к ним задаётся персонально в настройках доски. На завершающем этапе редактирование недоступно.</p>
+  <p className="text-sm text-muted-foreground">Поля настраиваются для заявок этой доски. Для ранее созданных заявок сохранена их исходная форма. Доступ к ним задаётся персонально в настройках доски. На завершающем этапе редактирование недоступно.</p>
   {fields.map((f,i)=>{
    return <fieldset key={f.key} disabled={readOnly} className="space-y-3 rounded-md border p-3">
     <legend className="text-sm font-medium">Поле {i+1}</legend>

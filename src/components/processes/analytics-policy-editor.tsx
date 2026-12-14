@@ -35,7 +35,7 @@ export function AnalyticsPolicyEditor({policy,stages,readOnly,onChange}:{policy:
  const validException=exceptionDate>="2000-01-01"&&exceptionDate<="2100-12-31"&&!!cal&&!Object.hasOwn(cal.exceptions,exceptionDate)&&Object.keys(cal.exceptions).length<366;
  return <section className="space-y-4 rounded-lg border bg-card p-4">
   <h2 className="font-semibold">Историческая аналитика и SLA</h2>
-  <p className="text-sm text-muted-foreground">Настройки закрепляются за версией процесса. Опубликованные версии не изменяются.</p>
+  <p className="text-sm text-muted-foreground">Настройки действуют для новых заявок; правила расчёта ранее созданных заявок сохраняются.</p>
   <fieldset disabled={readOnly} className="space-y-3">
    <label className="block text-sm">Учёт времени<select className="mt-1 block w-full rounded-md border bg-background p-2" value={policy.time_mode??"calendar"} onChange={e=>{const time_mode=e.target.value==="working"?"working":"calendar";onChange({...policy,time_mode,...(time_mode==="working"&&!cal?{calendar:defaultWorkCalendar()}:{})});}}><option value="calendar">Календарное время</option><option value="working">Рабочий календарь</option></select></label>
    {policy.time_mode==="working"&&cal&&<div className="space-y-3">
@@ -51,8 +51,8 @@ export function AnalyticsPolicyEditor({policy,stages,readOnly,onChange}:{policy:
    <h3 className="font-medium">Классификация конечных этапов</h3>
    {stages.filter(s=>s.is_terminal).map(s=><label key={s.id} className="block text-sm">{s.name}<select className="mt-1 block w-full rounded-md border bg-background p-2" value={policy.outcomes?.[s.id]??""} onChange={e=>setOutcome(s.id,e.target.value)}><option value="">Не классифицирован</option>{Object.entries(outcomeLabels).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>)}
    <h3 className="font-medium">Нормативы SLA</h3>
-   <p className="text-sm text-muted-foreground">Минуты в выбранной модели времени. Пустое значение — норматив отсутствует. SLA процесса относится ко времени от создания до конечного этапа; SLA этапа — к отдельному закрытому посещению.</p>
-   <label className="block text-sm">SLA процесса, мин<Input type="number" min={1} max={5256000} value={policy.process_sla_minutes??""} onChange={e=>onChange({...policy,process_sla_minutes:e.target.value===""?null:Number(e.target.value)})}/></label>
+   <p className="text-sm text-muted-foreground">Минуты в выбранной модели времени. Пустое значение — норматив отсутствует. SLA доски относится ко времени от создания до конечного этапа; SLA этапа — к отдельному закрытому посещению.</p>
+   <label className="block text-sm">SLA доски, мин<Input type="number" min={1} max={5256000} value={policy.process_sla_minutes??""} onChange={e=>onChange({...policy,process_sla_minutes:e.target.value===""?null:Number(e.target.value)})}/></label>
    {stages.filter(s=>!s.is_terminal).map(s=><label key={s.id} className="block text-sm">SLA: {s.name}, мин<Input type="number" min={1} max={5256000} value={policy.stage_sla_minutes?.[s.id]??""} onChange={e=>setStageSla(s.id,e.target.value)}/></label>)}
   </fieldset>
   {problems.map(p=><p key={p} role="alert" className="text-sm text-destructive">{p}</p>)}
