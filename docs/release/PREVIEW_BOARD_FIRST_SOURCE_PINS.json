@@ -10,7 +10,7 @@
   "pins": [
     {
       "path": "supabase/functions/crm-gateway/index.ts",
-      "blob": "128237ab85ffc42670291b397bd25543e496edbe"
+      "blob": "79cc2da108e58725987b813bf80c899e4b94298b"
     },
     {
       "path": "supabase/functions/crm-gateway/image-processing.ts",
@@ -70,19 +70,19 @@
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
-      "blob": "f7df4f79a5ad83dc518b53b139cc110b81f443a0"
+      "blob": "f393335946f62f851ec76685e51af5f9b2d701d1"
     },
     {
       "path": "src/components/boards/board-saved-views.tsx",
-      "blob": "247383fc41633d305193dbcf8e9349b7834ba128"
+      "blob": "b79fe6266b8f7f81cbff87480fbb87b23563d4c3"
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
-      "blob": "1c96e8768a96733ac3c9d8d6baaf11a811b396a0"
+      "blob": "c11b6cbef551b11c61ef9314d3dba8ba82bdb2cb"
     },
     {
       "path": "src/components/boards/primary-board-designer.tsx",
-      "blob": "5fe8fcf0f5c626d623eab304fc998b53495ba6a5"
+      "blob": "286274bb09aa53830ea04b2389f18fda840dda6f"
     },
     {
       "path": "src/components/boards/board-graph-canvas.tsx",
@@ -94,7 +94,7 @@
     },
     {
       "path": "src/lib/api/processes.ts",
-      "blob": "860b0b411a6fb9a5aef92627070a84a282464255"
+      "blob": "3483df0c15e1ff8099aaa2c36bf0dd182827a297"
     },
     {
       "path": "src/test/board-views-ui.test.tsx",
@@ -206,7 +206,7 @@
     },
     {
       "path": "src/components/processes/process-graph-editor.tsx",
-      "blob": "4f3fc0a6c5a4c4f4e58c3700fc3f4076989f2c1c"
+      "blob": "c449fe4a14e29efb12990aecc64ff8e7610df4a3"
     },
     {
       "path": "src/routes/_app.processes.tsx",
@@ -714,7 +714,7 @@
     },
     {
       "path": "src/components/boards/board-display-settings.tsx",
-      "blob": "b3dab65296e3e51cabd0cee9c7d164313f03a1e2"
+      "blob": "d182259052160fc353267bbb03bb2e4ef1ab3f1f"
     },
     {
       "path": "src/components/boards/board-editor.tsx",

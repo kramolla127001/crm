@@ -1,166 +1,97 @@
-import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PageHeader, LoadingState, ErrorState } from "@/components/common";
+import {useRef,useState} from "react";
+import {useQuery} from "@tanstack/react-query";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {PageHeader,LoadingState,ErrorState} from "@/components/common";
 import {AnalyticsPolicyEditor} from "@/components/processes/analytics-policy-editor";
-import {policyProblems,pruneAnalyticsPolicy} from "@/lib/analytics-policy";
-import { FormLayoutEditor } from "@/components/processes/form-layout-editor";
-import { ProcessFieldsEditor } from "@/components/processes/process-fields-editor";
-import { ProcessGraphEditor } from "@/components/processes/process-graph-editor";
-import { WorkflowWipSettings } from "@/components/processes/workflow-wip-settings";
-import { saveWipRule } from "@/lib/api/wip";
-import { useMe } from "@/hooks/use-auth";
-import { LocalApiError } from "@/lib/local-client";
-import {
-  cloneProcessGraph, getPrimaryBoardContext, updatePrimaryBoard, type PrimaryBoardContext, getProcessVersion, graphProblems, listProcessVersions, publishPrimaryBoard, saveProcessDraft,
-  fieldProblems,transitionConditionProblems,transitionFieldConditions,formLayoutProblems,pruneFormLayout,type ProcessGraph, type ProcessSnapshot,
-} from "@/lib/api/processes";
+import {pruneAnalyticsPolicy} from "@/lib/analytics-policy";
+import {FormLayoutEditor} from "@/components/processes/form-layout-editor";
+import {ProcessFieldsEditor} from "@/components/processes/process-fields-editor";
+import {ProcessGraphEditor} from "@/components/processes/process-graph-editor";
+import {LocalApiError} from "@/lib/local-client";
+import {createUnifiedBoard,updateUnifiedBoard,getUnifiedBoardConfiguration,graphProblems,removeProcessStage,transitionFieldConditions,pruneFormLayout,type ProcessGraph,type ProcessStage,type UnifiedBoardConfiguration} from "@/lib/api/processes";
 
-
-
-type EditorState = {
-  processId: string | null; versionId: string | null; name: string;
-  revision: string; versionNo: number | null; published: boolean;
-  graph: ProcessGraph; savedGraph: string | null;
-};
-function graphOf(s: ProcessSnapshot): ProcessGraph {
-  return { stages: s.stages, transitions: s.transitions, ...(s.fields!==undefined?{fields:s.fields}:{}),...(s.form_layout!==undefined?{form_layout:s.form_layout}:{}),...(s.analytics_policy!==undefined?{analytics_policy:s.analytics_policy}:{}) };
+type Props={userId:string;boardId:string|null;revision:string;onClose:()=>void;onSaved:(id:string,review:boolean)=>void};
+function column(name:string):ProcessStage{return {id:crypto.randomUUID(),name,is_initial:false,is_terminal:false,responsible_required:false};}
+function linear(graph:ProcessGraph,stages:ProcessStage[]):ProcessGraph{
+ const next=stages.map((s,i)=>({...s,is_initial:i===0,is_terminal:i===stages.length-1,responsible_required:i===stages.length-1?false:s.responsible_required??false}));
+ return {...graph,stages:next,transitions:next.slice(0,-1).map((s,i)=>({from_stage_id:s.id,to_stage_id:next[i+1]!.id,require_description:false,require_participant:false,require_confirmation:false,allowed_roles:[],completion_mode:"none",completion_count:null,required_field_keys:[],field_conditions:[],field_condition_groups:[]})),analytics_policy:pruneAnalyticsPolicy(graph.analytics_policy??{},next)};
 }
-function fromSnapshot(s: ProcessSnapshot): EditorState {
-  const graph = graphOf(s);
-  return { processId: s.process_id, versionId: s.version_id, name: s.name, revision: s.configuration_revision,
-    versionNo: s.version_no, published: s.published, graph, savedGraph: JSON.stringify(graph) };
+function initialGraph():ProcessGraph{return linear({stages:[],transitions:[],fields:[],form_layout:{},analytics_policy:{}},[column("Новая"),column("Завершена")]);}
+function snapshot(s:UnifiedBoardConfiguration):ProcessGraph{return {stages:s.graph.stages,transitions:s.graph.transitions,fields:s.graph.fields??[],form_layout:s.graph.form_layout??{},analytics_policy:s.graph.analytics_policy??{}};}
+export function PrimaryBoardDesigner(props:Props){
+ const query=useQuery({queryKey:["unified-board-configuration",props.userId,props.boardId],queryFn:()=>getUnifiedBoardConfiguration(props.boardId!),enabled:props.boardId!==null,retry:false,staleTime:0,gcTime:0});
+ if(props.boardId&&query.isPending)return <LoadingState/>;
+ if(props.boardId&&query.isError)return <div className="space-y-3"><Button variant="outline" onClick={props.onClose}>К доскам</Button><ErrorState error={query.error} onRetry={()=>query.refetch()}/></div>;
+ return <Editor key={props.boardId??"new"} {...props} configuration={query.data}/>;
 }
-
-export function PrimaryBoardDesigner({onClose,onPublished}:{onClose:()=>void;onPublished:(id:string)=>void}) {
-  const me = useMe();
-  // Transitional navigation guard only. The server verifies the bound owner.
-  return me.role === "superuser" ? <Workspace key={me.id} ownerId={me.id} onClose={onClose} onPublished={onPublished}/> :
-    <p>Конструктор досок доступен системному владельцу.</p>;
-}
-function Workspace({ ownerId,onClose,onPublished }: { ownerId: string;onClose:()=>void;onPublished:(id:string)=>void }) {
-  const [context,setContext]=useState<PrimaryBoardContext|null>(null);
-  const [mapping,setMapping]=useState<Record<string,string>>({});
-  const [offset, setOffset] = useState(0);
-  const versions = useQuery({queryKey:["crm-process-editor", ownerId, offset], queryFn:()=>listProcessVersions(offset), retry:false, staleTime:0});
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [mustReload, setMustReload] = useState(false);
-  const running = useRef(false);
-  const dirty = editor !== null && !editor.published &&
-    (editor.versionId === null || editor.savedGraph !== JSON.stringify(editor.graph));
-  async function run(work: () => Promise<void>, mutation = false) {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true); setError(""); setNotice("");
-    try { await work(); }
-    catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось выполнить операцию");
-      // A stale revision must not be silently rebased. A network failure
-      // after a mutation may mean the server committed; reload before retry.
-      if ((e instanceof LocalApiError && e.status === 409) ||
-        (mutation && (!(e instanceof LocalApiError) || e.status === 0 || e.status >= 500))) setMustReload(true);
-    } finally { running.current = false; setBusy(false); }
-  }
-  async function open(versionId: string) {
-    await run(async()=> { const s=await getProcessVersion(versionId); setEditor(fromSnapshot(s));  setMapping({}); setContext(null); if(s.published||s.version_no>1){setContext(await getPrimaryBoardContext(versionId));} setMustReload(false); });
-  }
-  function close() {
-    if (dirty && !window.confirm("Закрыть редактор без сохранения изменений?")) return;
-    setEditor(null); setMustReload(false); setError(""); setNotice("");
-    void versions.refetch();
-  }
-  if (!editor && versions.isPending) return <LoadingState/>;
-  if (!editor && versions.error) return <div className="space-y-4">
-    <div className="flex items-center justify-between gap-2"><PageHeader title="Схемы досок"/><Button variant="outline" type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm("Выйти без сохранения изменений?"))onClose();}}>К доскам</Button></div>
-    <p className="text-sm text-muted-foreground">Для работы редактора требуется новая серверная модель CRM. Старый API не используется.</p>
-    <ErrorState error={versions.error} onRetry={()=>versions.refetch()}/>
-  </div>;
-  const page = versions.data;
-  return <div className="space-y-5">
-    <div className="flex items-center justify-between gap-2"><PageHeader title="Схемы досок"/><Button variant="outline" type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm("Выйти без сохранения изменений?"))onClose();}}>К доскам</Button></div>
-    {error && <p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
-    {notice && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{notice}</p>}
-    {mustReload && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">
-      <span>Настройки могли измениться. Загрузите актуальную версию перед повтором.</span>
-      <Button type="button" variant="outline" disabled={busy} onClick={()=>{
-        if (!window.confirm("Обновить данные? Несохранённые изменения будут потеряны.")) return;
-        const id=editor?.versionId;
-        if(id) void open(id);
-        else {setEditor(null);setMustReload(false);void versions.refetch();}
-      }}>Обновить данные</Button>
-    </div>}
-    {!editor && page && <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Создавайте основную доску: её колонки и связи определяют жизненный цикл заявки.</p>
-        <Button type="button" disabled={busy || versions.isFetching} onClick={()=>{
-          setError("");setNotice("");setMustReload(false);setContext(null);setMapping({});
-          setEditor({processId:null,versionId:null,name:"",revision:page.configuration_revision,versionNo:null,published:false,
-            graph:{stages:[],transitions:[],fields:[],form_layout:{},analytics_policy:{}},savedGraph:null});
-        }}>Новая схема доски</Button>
-      </div>
-      <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted/50"><tr><th className="p-3">Доска</th><th className="p-3">Версия</th><th className="p-3">Состояние</th><th className="p-3">Действия</th></tr></thead>
-          <tbody>{page.items.map(v=><tr key={v.version_id} className="border-b last:border-0">
-            <td className="p-3 font-medium">{v.name}</td><td className="p-3">{v.version_no}</td>
-            <td className="p-3">{v.published?"Опубликована":"Черновик"}{v.active?"":" · Отключён"}</td>
-            <td className="p-3"><Button size="sm" variant="outline" type="button" disabled={busy} onClick={()=>void open(v.version_id)}>{v.published?"Открыть":"Редактировать"}</Button></td>
-          </tr>)}</tbody>
-        </table>
-        {!page.items.length && <p className="p-6 text-center text-sm text-muted-foreground">Схемы досок пока не созданы.</p>}
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="outline" disabled={offset===0||busy} onClick={()=>setOffset(Math.max(0,offset-50))}>Назад</Button>
-        <span className="text-sm text-muted-foreground">Страница {Math.floor(offset/50)+1}</span>
-        <Button variant="outline" disabled={page.next_offset===null||busy} onClick={()=>{if(page.next_offset!==null)setOffset(page.next_offset);}}>Далее</Button>
-      </div>
-    </>}
-    {editor && <>
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border bg-card p-4">
-        <div className="min-w-52 flex-1">
-          {editor.processId===null ? <label className="block text-sm font-medium">Название доски
-            <Input className="mt-1" value={editor.name} maxLength={120} disabled={busy||mustReload}
-              onChange={e=>setEditor({...editor,name:e.target.value})}/>
-          </label> : <h2 className="font-semibold">{editor.name}</h2>}
-          <p className="mt-1 text-sm text-muted-foreground">{editor.published?"Опубликована":editor.versionId?"Черновик":"Новый черновик"}{editor.versionNo!==null?" · Версия "+editor.versionNo:""}{dirty?" · Есть несохранённые изменения":""}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={busy} onClick={close}>К списку</Button>
-          {editor.published ? <Button type="button" disabled={busy||mustReload||!context||context.latest_version_id!==editor.versionId||context.configuration_revision!==editor.revision} onClick={()=>{if(!context)return;const graph=cloneProcessGraph(editor.graph);const next:Record<string,string>={};editor.graph.stages.forEach((s,i)=>{const column=context.board.columns.find(c=>c.stage_ids.includes(s.id));const cloned=graph.stages[i];if(column&&cloned)next[cloned.id]=column.id;});setMapping(next);setEditor({...editor,versionId:null,versionNo:null,published:false,graph,savedGraph:null});}}>Создать новую версию</Button> : <>
-            <Button type="button" variant="outline" disabled={busy||mustReload||!editor.name.trim()||editor.graph.stages.some(s=>!s.name.trim())||fieldProblems(editor.graph.fields??[],editor.graph.stages).length>0||policyProblems(editor.graph.analytics_policy,editor.graph.stages).length>0||formLayoutProblems(editor.graph.form_layout,editor.graph.fields??[]).length>0||editor.graph.transitions.some(e=>transitionConditionProblems(e,editor.graph.fields??[]).length>0)} onClick={()=>void run(async()=>{
-              const s=await saveProcessDraft({configuration_revision:editor.revision,process_id:editor.processId,version_id:editor.versionId,
-                name:editor.processId===null?editor.name.trim():null,graph:editor.graph});
-              setEditor(fromSnapshot(s));setNotice("Черновик сохранён.");
-              void versions.refetch();
-            },true)}>Сохранить черновик</Button>
-            <Button type="button" disabled={busy||mustReload||dirty||!editor.versionId||graphProblems(editor.graph).length>0||editor.graph.stages.length>24||editor.versionNo===null||(editor.versionNo>1&&(!context||editor.graph.stages.some(s=>!mapping[s.id])||new Set(editor.graph.stages.map(s=>mapping[s.id])).size!==editor.graph.stages.length))} onClick={()=>{
-              const id=editor.versionId;
-              if(!id||!window.confirm("Опубликовать схему доски? Старые заявки останутся на своих версиях."))return;
-              void run(async()=>{
-                const board=editor.versionNo===1?await publishPrimaryBoard(id,editor.revision,[]):await updatePrimaryBoard(id,editor.revision,Object.fromEntries(editor.graph.stages.map(s=>{const column=mapping[s.id];if(!column)throw new Error("Укажите соответствие для всех колонок.");return [s.id,column];})));
-                onPublished(board.id);
-              },true);
-            }}>Опубликовать доску</Button>
-          </>}
-        </div>
-      </div>
-      {!editor.published&&context&&<section className="space-y-2 rounded-lg border bg-card p-4"><h2 className="font-semibold">Соответствие колонок</h2><p className="text-sm text-muted-foreground">Сохраните существующую колонку или явно создайте новую. Старые этапы остаются доступны. После повторного открытия черновика сопоставление нужно указать заново.</p>{editor.graph.stages.map(s=><label key={s.id} className="block text-sm">{s.name}<select className="ml-2 rounded border bg-background p-1" disabled={busy||mustReload} value={mapping[s.id]??""} onChange={e=>setMapping(old=>({...old,[s.id]:e.target.value}))}><option value="">Выберите колонку</option><option value={s.id}>Создать новую колонку</option>{context.board.columns.filter(c=>c.id!==s.id).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>)}</section>}
-      <p className="rounded-md border p-3 text-sm text-muted-foreground">Доступ сотрудников, права полей и переходов настраиваются после публикации в разделе «Пользователи и доступ» выбранной доски. Новые версии требуют отдельной настройки полномочий.</p>
-      {editor.published&&editor.versionId&&editor.processId&&<WorkflowWipSettings key={editor.versionId+":"+editor.revision} userId={ownerId} processId={editor.processId} revision={editor.revision} stages={editor.graph.stages} disabled={busy||mustReload}
-        onReload={()=>{if(editor.versionId)void open(editor.versionId);}}
-        onSave={input=>{const id=editor.versionId;if(!id)return;void run(async()=>{
-          await saveWipRule(input);setMustReload(true);setEditor(fromSnapshot(await getProcessVersion(id)));setMustReload(false);setNotice("Правило WIP сохранено.");void versions.refetch();
-        },true);}}/>}
-      {editor.graph.fields!==undefined&&<ProcessFieldsEditor fields={editor.graph.fields} stages={editor.graph.stages} roles={[]} readOnly={editor.published||busy||mustReload}
-        onChange={fields=>{if(editor.graph.transitions.some(e=>transitionFieldConditions(e).some(c=>!fields.some(f=>f.key===c.field_key)))){setError("Сначала удалите условия переходов, которые ссылаются на это поле.");return;}const removesRequired=editor.graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)));if(removesRequired&&!window.confirm("Удаление поля также удалит его из условий переходов. Продолжить?"))return;setEditor(old=>old?{...old,graph:{...old.graph,fields,...(old.graph.form_layout!==undefined?{form_layout:pruneFormLayout(old.graph.form_layout,fields)}:{}),transitions:old.graph.transitions.map(e=>({...e,...(e.required_field_keys!==undefined?{required_field_keys:e.required_field_keys.filter(k=>fields.some(f=>f.key===k))}:{})}))}}:old);}}/>}
-      {editor.graph.form_layout!==undefined&&<FormLayoutEditor layout={editor.graph.form_layout} fields={editor.graph.fields??[]} roles={[]} stages={editor.graph.stages} readOnly={editor.published||busy||mustReload} onChange={form_layout=>setEditor(old=>old?{...old,graph:{...old.graph,form_layout}}:old)}/>}
-      {editor.graph.analytics_policy!==undefined&&<AnalyticsPolicyEditor policy={editor.graph.analytics_policy} stages={editor.graph.stages} readOnly={editor.published||busy||mustReload} onChange={analytics_policy=>setEditor(old=>old?{...old,graph:{...old.graph,analytics_policy}}:old)}/>}
-      <ProcessGraphEditor key={editor.versionId??"new"} graph={editor.graph} roles={[]}
-        readOnly={editor.published||busy||mustReload} onChange={graph=>setEditor(old=>old?{...old,graph:{...graph,...(graph.analytics_policy!==undefined?{analytics_policy:pruneAnalyticsPolicy(graph.analytics_policy,graph.stages)}:{})}}:old)}/>
-    </>}
-  </div>;
+function Editor({boardId,revision,onClose,onSaved,configuration}:Props&{configuration?:UnifiedBoardConfiguration|undefined}){
+ const [name,setName]=useState(configuration?.board.name??"");
+ const [active,setActive]=useState(configuration?.board.active??true);
+ const [graph,setGraph]=useState<ProcessGraph>(()=>configuration?snapshot(configuration):initialGraph());
+ const [custom,setCustom]=useState(!!configuration);
+ const [advanced,setAdvanced]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [blocked,setBlocked]=useState(false);
+ const running=useRef(false);
+ const pending=useRef<{operation_id:string;name:string;graph:ProcessGraph;active:boolean}|null>(null);
+ const [uncertain,setUncertain]=useState(false);
+ const locked=busy||blocked||uncertain;
+ const problems=graphProblems(graph);
+ if(graph.stages.length>24)problems.push("Не более 24 колонок.");
+ if(new Set(graph.stages.map(s=>s.name.trim().toLowerCase())).size!==graph.stages.length)problems.push("Названия колонок должны быть уникальными.");
+ function stages(next:ProcessStage[]){setGraph(old=>custom?{...old,stages:next}:linear(old,next));}
+ function move(i:number,delta:number){const next=[...graph.stages];const j=i+delta;if(j<0||j>=next.length)return;[next[i],next[j]]=[next[j]!,next[i]!];stages(next);}
+ function remove(id:string){if(boardId&&!window.confirm("Убрать колонку? Сервер проверит, что действующие заявки и их переходы не пострадают."))return;setGraph(old=>{const next=removeProcessStage(old,id);return custom?next:linear(next,next.stages);});}
+ function close(){if(busy)return;if(uncertain&&!window.confirm("Результат сохранения неизвестен. Проверьте список досок перед повторным созданием. Выйти?"))return;if(!uncertain&&!window.confirm("Закрыть настройки без сохранения?"))return;onClose();}
+ async function save(){
+  if(running.current||blocked||(!uncertain&&(!name.trim()||problems.length)))return;
+  if(!pending.current)pending.current={operation_id:crypto.randomUUID(),name:name.trim(),graph,active};
+  const command=pending.current;running.current=true;setBusy(true);setError("");
+  try{
+   const common={configuration_revision:configuration?.configuration_revision??revision,operation_id:command.operation_id,name:command.name,graph:command.graph};
+   if(boardId){const saved=await updateUnifiedBoard({...common,board_id:boardId,active:command.active});onSaved(saved.id,saved.access_review_required);}
+   else{const saved=await createUnifiedBoard(common);onSaved(saved.id,false);}
+  }catch(e){
+   setError(e instanceof Error?e.message:"Не удалось сохранить доску.");
+   if(e instanceof LocalApiError&&e.status>=400&&e.status<500){
+    pending.current=null;setUncertain(false);if(e.status===409)setBlocked(true);
+   }else setUncertain(true);
+  }finally{running.current=false;setBusy(false);}
+ }
+ return <div className="space-y-5">
+  <div className="flex flex-wrap items-center justify-between gap-2"><PageHeader title={boardId?"Настройки доски":"Создать доску"}/><Button variant="outline" disabled={busy} onClick={close}>К доскам</Button></div>
+  {error&&<p role="alert" className="rounded-md border border-destructive/50 p-3 text-sm text-destructive">{error}</p>}
+  {blocked&&<p role="alert" className="text-sm">Настройки изменились или операция недоступна. Закройте редактор и откройте доску заново.</p>}
+  {uncertain&&<p role="alert" className="text-sm">Ответ не получен. Повтор сохранения использует тот же ключ операции и не создаёт дубликат.</p>}
+  <section className="space-y-3 rounded-lg border bg-card p-4">
+   <h2 className="font-semibold">1. Название доски</h2>
+   <Input value={name} onChange={e=>setName(e.target.value)} maxLength={120} placeholder="Например, Продажи" disabled={locked}/>
+   {boardId&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} disabled={locked} onChange={e=>setActive(e.target.checked)}/>Доска активна</label>}
+  </section>
+  <section className="space-y-3 rounded-lg border bg-card p-4">
+   <h2 className="font-semibold">2. Колонки и порядок работы</h2>
+   <p className="text-sm text-muted-foreground">Колонки определяют жизненный цикл заявки. По умолчанию движение последовательное, от первой до последней.</p>
+   {graph.stages.map((s,i)=><div key={s.id} className="flex flex-wrap items-center gap-2"><span className="w-6 text-sm text-muted-foreground">{i+1}.</span><Input className="min-w-40 flex-1" value={s.name} maxLength={120} disabled={locked} onChange={e=>setGraph(old=>({...old,stages:old.stages.map(x=>x.id===s.id?{...x,name:e.target.value}:x)}))}/><Button variant="outline" size="sm" disabled={locked||i===0} onClick={()=>move(i,-1)}>↑</Button><Button variant="outline" size="sm" disabled={locked||i===graph.stages.length-1} onClick={()=>move(i,1)}>↓</Button><Button variant="outline" size="sm" disabled={locked||graph.stages.length<=2} onClick={()=>remove(s.id)}>Убрать</Button></div>)}
+   <Button variant="outline" disabled={locked||graph.stages.length>=24} onClick={()=>stages([...graph.stages.slice(0,-1),column(""),...graph.stages.slice(-1)])}>Добавить колонку</Button>
+   {custom&&<Button variant="outline" disabled={locked} onClick={()=>{if(window.confirm("Заменить текущие переходы последовательными? Условия существующих переходов будут сброшены для новых заявок.")){setGraph(old=>linear(old,old.stages));setCustom(false);}}}>Настроить последовательные переходы</Button>}
+  </section>
+  <section className="space-y-3 rounded-lg border bg-card p-4">
+   <Button variant="outline" onClick={()=>{setAdvanced(!advanced);if(!advanced)setCustom(true);}}>{advanced?"Скрыть дополнительные настройки":"Переходы, поля и дополнительные настройки"}</Button>
+   {advanced&&<>
+    <ProcessGraphEditor graph={graph} roles={[]} readOnly={locked} onChange={g=>setGraph({...g,analytics_policy:pruneAnalyticsPolicy(g.analytics_policy??{},g.stages)})}/>
+    <ProcessFieldsEditor fields={graph.fields??[]} stages={graph.stages} roles={[]} readOnly={locked} onChange={fields=>{
+     if(graph.transitions.some(e=>transitionFieldConditions(e).some(c=>!fields.some(f=>f.key===c.field_key)))){setError("Сначала удалите условия переходов, использующие это поле.");return;}
+     if(graph.transitions.some(e=>(e.required_field_keys??[]).some(k=>!fields.some(f=>f.key===k)))&&!window.confirm("Убрать удалённое поле из обязательных условий?"))return;
+     setGraph(old=>({...old,fields,form_layout:pruneFormLayout(old.form_layout??{},fields),transitions:old.transitions.map(e=>({...e,required_field_keys:(e.required_field_keys??[]).filter(k=>fields.some(f=>f.key===k))}))}));
+    }}/>
+    <FormLayoutEditor layout={graph.form_layout??{}} fields={graph.fields??[]} roles={[]} stages={graph.stages} readOnly={locked} onChange={form_layout=>setGraph(old=>({...old,form_layout}))}/>
+    <AnalyticsPolicyEditor policy={graph.analytics_policy??{}} stages={graph.stages} readOnly={locked} onChange={analytics_policy=>setGraph(old=>({...old,analytics_policy}))}/>
+   </>}
+  </section>
+  <section className="space-y-2 rounded-lg border bg-card p-4"><h2 className="font-semibold">3. Представления и доступ</h2><p className="text-sm text-muted-foreground">После сохранения настройте порядок и видимость колонок, представления для сотрудников и права. Представление не предоставляет доступ. Изменения логики требуют проверки разрешений; существующие заявки сохраняют свою историю.</p></section>
+  {problems.length>0&&<div role="status" className="space-y-1 text-sm text-muted-foreground">{problems.map(p=><p key={p}>{p}</p>)}</div>}
+  <Button disabled={busy||blocked||(!uncertain&&(!name.trim()||problems.length>0))} onClick={()=>void save()}>{busy?"Сохранение…":uncertain?"Повторить сохранение":"Сохранить доску и перейти к представлениям"}</Button>
+ </div>;
 }

@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
     }
     if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "Необходим вход" }, 401);
     // Unified board-first commands. The database owns identity, revision and authorization.
-    if (op === "crm_board_create" || op === "crm_board_configuration_get") {
+    if (op === "crm_board_create" || op === "crm_board_configuration_get" || op === "crm_board_configuration_update") {
       let params:Record<string,unknown>;
       if(op==="crm_board_configuration_get"){
         if(!isUuid(data.board_id))return respond({error:"Некорректная доска."},400);
@@ -220,10 +220,14 @@ Deno.serve(async (req) => {
           !Array.isArray(graph.transitions)||graph.transitions.length>992)
           return respond({error:"Проверьте название и колонки доски (от 2 до 24)."},400);
         params={p_token:token,p_expected_revision:rev,p_operation_id:data.operation_id,p_name:data.name,p_graph:graph};
+        if(op==="crm_board_configuration_update"){
+          if(!isUuid(data.board_id)||typeof data.active!=="boolean")return respond({error:"Некорректная доска или состояние."},400);
+          params.p_board=data.board_id;params.p_active=data.active;
+        }
       }
       const {data:result,error}=await admin.rpc("local_"+op,params);
       if(error?.code==="40001")return respond({error:"Настройки изменились или операция уже использована. Обновите данные.",code:"CONFIGURATION_CONFLICT"},409);
-      if(error?.code==="55000")return respond({error:"Настройки доски недоступны.",code:"BOARD_CONFIGURATION_UNAVAILABLE"},409);
+      if(error?.code==="55000")return respond({error:error.message?.includes("Column is occupied")?"Колонку нельзя убрать: в ней есть заявки или к ней ведут переходы существующих заявок.":"Настройки доски недоступны.",code:"BOARD_CONFIGURATION_UNAVAILABLE"},409);
       if(error?.code==="22023"||error?.code==="22P02"||error?.code==="23505"||error?.code==="23514")return respond({error:"Проверьте названия колонок, переходы и настройки заявки.",code:"INVALID_BOARD_GRAPH"},422);
       return error?safeRpcResponse(error):respond({data:result});
     }

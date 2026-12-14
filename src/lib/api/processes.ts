@@ -323,3 +323,6 @@ export const getUnifiedBoardConfiguration=(board_id:string)=>
   gateway<UnifiedBoardConfiguration>("crm_board_configuration_get",{board_id});
 export const createUnifiedBoard=(input:{configuration_revision:string;operation_id:string;name:string;graph:ProcessGraph})=>
   gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true;operation_id:string}>("crm_board_create",input);
+
+export const updateUnifiedBoard=(input:{board_id:string;configuration_revision:string;operation_id:string;name:string;active:boolean;graph:ProcessGraph})=>
+  gateway<import("./canonical-boards").BoardConfig & {version_id:string;published:true;operation_id:string;access_review_required:boolean}>("crm_board_configuration_update",input);

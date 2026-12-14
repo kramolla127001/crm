@@ -2,7 +2,7 @@ import { useRef,useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cardFieldKeys,saveBoardDisplay,type BoardDisplay,type CardField } from "@/lib/api/canonical-boards";
 
-const labels:Record<CardField,string>={number:"Номер заявки",process_name:"Процесс",stage_name:"Этап",terminal:"Признак завершения"};
+const labels:Record<CardField,string>={number:"Номер заявки",process_name:"Доска",stage_name:"Этап",terminal:"Признак завершения"};
 export function BoardDisplaySettings({boardId,display,disabled,onRefresh}:{boardId:string;display:BoardDisplay;disabled:boolean;onRefresh:()=>Promise<unknown>}){
  const [fields,setFields]=useState(display.card_fields);
  const [busy,setBusy]=useState(false);

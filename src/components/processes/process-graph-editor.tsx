@@ -44,8 +44,8 @@ export function ProcessGraphEditor({ graph, onChange, readOnly }: Props) {
     <BoardGraphCanvas graph={graph} onChange={onChange} readOnly={readOnly}/>
     <section className="space-y-3 rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Колонки доски ({graph.stages.length}/32)</h2>
-        {!readOnly && <Button type="button" variant="outline" disabled={graph.stages.length >= 32} onClick={() =>
+        <h2 className="font-semibold">Колонки доски ({graph.stages.length}/24)</h2>
+        {!readOnly && <Button type="button" variant="outline" disabled={graph.stages.length >= 24} onClick={() =>
           onChange({ ...graph, stages: [...graph.stages, { id: crypto.randomUUID(), name: "Новый этап", is_initial: !graph.stages.length, is_terminal: false, responsible_required: false }] })
         }>Добавить этап</Button>}
       </div>
