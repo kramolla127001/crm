@@ -24,7 +24,7 @@ describe("grouped atomic saved view API",()=>{
   expect(gateway).toHaveBeenLastCalledWith("crm_board_view_save_grouped",{board_id:"b",shared:true,view_id:"v",revision:"9007199254740993",name:"Test",search:"text",terminal:false,card_fields:null,column_order:["c2","c1"],hidden_columns:["c1"],group_by:"responsible"});
  });
  it("normalizes legacy and unknown values without dropping supported modes",()=>{
-  for(const mode of ["none","process","priority","responsible"])expect(normalizeBoardGrouping(mode)).toBe(mode);
-  expect(normalizeBoardGrouping(undefined)).toBe("none");expect(normalizeBoardGrouping("invalid")).toBe("none");
+  for(const mode of ["none","priority","responsible"])expect(normalizeBoardGrouping(mode)).toBe(mode);
+  expect(normalizeBoardGrouping("process")).toBe("none");expect(normalizeBoardGrouping(undefined)).toBe("none");expect(normalizeBoardGrouping("invalid")).toBe("none");
  });
 });

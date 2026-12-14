@@ -34,7 +34,7 @@
     },
     {
       "path": "docs/quality/TEST_INVENTORY.json",
-      "blob": "9d57a48f749b52ccc0719f6d1255f7cc1f5faad6"
+      "blob": "ac2bc501abdbfb241b11d80399741a7fbc37b971"
     },
     {
       "path": "docs/release/BOARD_FIRST_ADMIN_DELEGATION_BOUNDARY.md",
@@ -982,7 +982,7 @@
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
-      "blob": "f393335946f62f851ec76685e51af5f9b2d701d1"
+      "blob": "1420a739341e278416f66edc1e99086408483b39"
     },
     {
       "path": "src/lib/api/catalog.ts",
@@ -1405,20 +1405,36 @@
       "blob": "698a52e811b841830cc1c5d19f19f600ab72ca21"
     },
     {
+      "path": "src/test/ai-review-role-permissions.test.ts",
+      "blob": "b0665731fc35626ee077858aeba65f812b29484f"
+    },
+    {
+      "path": "src/test/board-move-ui.test.tsx",
+      "blob": "d50a54846552c211f5552e974098c88faef7f6ce"
+    },
+    {
       "path": "src/test/board-team-ui.test.tsx",
       "blob": "80f1cef1a947259654c65633f6af0a8105b05680"
     },
     {
       "path": "src/test/board-views-ui.test.tsx",
-      "blob": "d9cc3b22c782f4a4e3fd0a20e89809beb4e9ee41"
+      "blob": "b6f210b73496c4420159dbb23105e055164e118e"
     },
     {
       "path": "src/test/board-views.test.ts",
-      "blob": "0e7221f088e60ce6f6cd19ec3b3c7f3bba2f7853"
+      "blob": "36702d3ca3a093e9f93e202dc5d879272665e4d6"
     },
     {
       "path": "src/test/canonical-analytics.test.tsx",
       "blob": "927b5f98b1d34b41efcc4351eb9bd63999f2b6ca"
+    },
+    {
+      "path": "src/test/category-rbac.test.ts",
+      "blob": "5791aec120119edec18cee71baee39e2ec7dbe73"
+    },
+    {
+      "path": "src/test/kanban-transitions.test.ts",
+      "blob": "9fd368e0660d47eff58cd62fe38c31c882b77b65"
     },
     {
       "path": "src/test/login-lockout.test.ts",
@@ -1430,7 +1446,7 @@
     },
     {
       "path": "src/test/request-workspace.test.ts",
-      "blob": "3d29499a5651cdf1e38a612c2f1db4c33e285a4c"
+      "blob": "dd8673fcdc66723119cbea3e365cd94864944fee"
     },
     {
       "path": "src/test/roles-page.test.tsx",
@@ -1445,12 +1461,32 @@
       "blob": "a6064f6316857b89a102fb64471a91438e1d34af"
     },
     {
+      "path": "src/test/storage-browser.test.tsx",
+      "blob": "69bb81db40496b40b700769471395836393bf09b"
+    },
+    {
+      "path": "src/test/storage-write.test.tsx",
+      "blob": "100e64631c92eea0a1517022cbce4376e4c406dd"
+    },
+    {
       "path": "src/test/system-settings.test.tsx",
       "blob": "63b2d457e6f82f5a4407b26ce7c18f7c03a2fc9b"
     },
     {
+      "path": "src/test/task-date-permissions.test.ts",
+      "blob": "5b2c6e743fb4745ae4cecabb6e38f97f9763c1c1"
+    },
+    {
+      "path": "src/test/technician-permissions.test.ts",
+      "blob": "78f60f56dd60447ad7b2e48b7ab36f3d84d3476c"
+    },
+    {
       "path": "src/test/unified-board-designer.test.tsx",
       "blob": "0e041c5aba9e10e1d631964618a8fb026e8f5241"
+    },
+    {
+      "path": "src/test/wip-ui.test.tsx",
+      "blob": "ba89b8507fb72ed94e7e1e43ce0e4c50c8696b91"
     },
     {
       "path": "supabase/config.toml",

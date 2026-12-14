@@ -103,11 +103,6 @@
       "status": "retain"
     },
     {
-      "path": "src/test/cancellation-reason-form.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/canonical-analytics.test.tsx",
       "group": "canonical",
       "status": "retain"
@@ -119,31 +114,6 @@
     },
     {
       "path": "src/test/category-rbac.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/create-task-instant-upload.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/create-task-notifications.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/create-task-photo-actions.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/creator-review-stylist-status-tag.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/design-review-workflow.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -160,11 +130,6 @@
     {
       "path": "src/test/field-conditions-editor.test.tsx",
       "group": "canonical",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/filters-deadline.test.ts",
-      "group": "legacy-transition",
       "status": "retain"
     },
     {
@@ -195,31 +160,6 @@
     {
       "path": "src/test/image-upload-security.test.ts",
       "group": "shared-or-mixed",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/kanban-cover.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/kanban-delete-archives.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/kanban-executor.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/kanban-modal-pointer-guard.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/kanban-no-auto-status.test.tsx",
-      "group": "legacy-transition",
       "status": "retain"
     },
     {
@@ -293,17 +233,7 @@
       "status": "retain"
     },
     {
-      "path": "src/test/phase-archive-readonly.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/phase-archive-view.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/photo-gallery-upload.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -325,11 +255,6 @@
     {
       "path": "src/test/process-graph.test.ts",
       "group": "canonical",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/product-article-picker.test.ts",
-      "group": "legacy-transition",
       "status": "retain"
     },
     {
@@ -363,22 +288,12 @@
       "status": "retain"
     },
     {
-      "path": "src/test/rework-reason-dialog.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/rework-selection.test.ts",
       "group": "legacy-transition",
       "status": "retain"
     },
     {
       "path": "src/test/rework-tag-underline.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/rework-upload-retry.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -418,11 +333,6 @@
       "status": "retain"
     },
     {
-      "path": "src/test/stage-handoff-button.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/stage-materials.test.ts",
       "group": "legacy-transition",
       "status": "retain"
@@ -448,17 +358,7 @@
       "status": "retain"
     },
     {
-      "path": "src/test/stylist-conclusions.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/stylist-handoff-photo-required.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/stylist-library-browser.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -469,11 +369,6 @@
     },
     {
       "path": "src/test/stylist-library-russian-folder-match.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/stylist-photo-review-workflow.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -503,52 +398,7 @@
       "status": "retain"
     },
     {
-      "path": "src/test/task-active-gallery-auto-open.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-activity-entry.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-activity-feed.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-activity-media.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-activity-tabs.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/task-activity.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-ai-review-controls.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-article-editor.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-card-menu.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-command-form.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -563,27 +413,7 @@
       "status": "retain"
     },
     {
-      "path": "src/test/task-description.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-detail-selects.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-details-panel.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/task-errors.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-field-editor.test.ts",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -593,47 +423,12 @@
       "status": "retain"
     },
     {
-      "path": "src/test/task-history-media.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-history-photo-layout.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-info-edit.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-modal-layout.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/task-modal-status-access.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
     {
-      "path": "src/test/task-photo-card.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-product-url.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/task-quick-filters.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-quick-tags.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -648,47 +443,12 @@
       "status": "retain"
     },
     {
-      "path": "src/test/task-rework-dialog-single-submit.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-stage-comments.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-stage-scroll.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-stage-synchronization.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
       "path": "src/test/task-status-destinations.test.ts",
       "group": "legacy-transition",
       "status": "retain"
     },
     {
       "path": "src/test/task-status-menu-groups.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-table-pagination-ui.test.tsx",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-table-pagination.test.ts",
-      "group": "legacy-transition",
-      "status": "retain"
-    },
-    {
-      "path": "src/test/task-testing-notes.test.tsx",
       "group": "legacy-transition",
       "status": "retain"
     },
@@ -1003,6 +763,342 @@
       "prior_blob": "cbc12d8bb88b1e5df329212ebd242f54da9026ae",
       "reviewed_at": "2026-12-14",
       "source_basis": "86653c96f0ef20fc4ef9d5d380e28ff7ef01d1a7"
+    },
+    {
+      "path": "src/test/create-task-instant-upload.test.tsx",
+      "reason": "Old task creation, article picker, and draft photo UI; /tasks routes redirect to canonical requests; current request creation, product catalog and Storage contracts remain.",
+      "prior_blob": "cbdfaa22a0ba2b56c26c8e3daaff0d56dc9b4f3f",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/create-task-notifications.test.tsx",
+      "reason": "Old task creation, article picker, and draft photo UI; /tasks routes redirect to canonical requests; current request creation, product catalog and Storage contracts remain.",
+      "prior_blob": "045e0337a2250b3297978e0475ed1302f22a8c3e",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/create-task-photo-actions.test.tsx",
+      "reason": "Old task creation, article picker, and draft photo UI; /tasks routes redirect to canonical requests; current request creation, product catalog and Storage contracts remain.",
+      "prior_blob": "e5ba413139d0fcd3228c50b43c6ec9ce56e023aa",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/product-article-picker.test.ts",
+      "reason": "Old task creation, article picker, and draft photo UI; /tasks routes redirect to canonical requests; current request creation, product catalog and Storage contracts remain.",
+      "prior_blob": "2b37467095f3e4c62f5e5536190f15b5f7a1f6f3",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-article-editor.test.tsx",
+      "reason": "Old task creation, article picker, and draft photo UI; /tasks routes redirect to canonical requests; current request creation, product catalog and Storage contracts remain.",
+      "prior_blob": "fe4b95a1c9426d64d8f8dda0370bccac94f825a5",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-product-url.test.tsx",
+      "reason": "Old task creation, article picker, and draft photo UI; /tasks routes redirect to canonical requests; current request creation, product catalog and Storage contracts remain.",
+      "prior_blob": "489c90dd508a30f3d6de190351eab6eaff862ed8",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/kanban-delete-archives.test.tsx",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "79a8b7a72aa13e4cd7d505b29c4f5720812fe989",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/kanban-modal-pointer-guard.test.tsx",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "04ed617832b9e152c6c89aed682747fb36572c1a",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/kanban-no-auto-status.test.tsx",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "a6352ef4e24f9422bd138b1cd6eb2d53c57e537e",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-card-menu.test.tsx",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "ca1d32c26f552897482884b0959ac4e13b98e7fe",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-quick-tags.test.tsx",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "77888f664e07a4276f6829998646d1a4e6bdb451",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-table-pagination-ui.test.tsx",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "0b81fa5063371f6e7b1c02ea4d46b69ab758c136",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/kanban-cover.test.ts",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "fde24d1b72bb0b848ab00035453d1739f8709bb2",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/kanban-executor.test.ts",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "8793c512ca3f31d9a6f38d2f64b453eaf1d2705b",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-table-pagination.test.ts",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "3fb0f61a2567b1a6f60ed228aaf9a67024cb79ee",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/filters-deadline.test.ts",
+      "reason": "Retired fixed-status kanban UI, archive deletion dialogs and hardcoded table presentation; canonical board movement, authorization, history and views tests retained.",
+      "prior_blob": "4cc2f6b789820694cb9fe4d1676bf772e929069e",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/cancellation-reason-form.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "42008fa9d8d39a25c1cec831e36352166d8fb0db",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/creator-review-stylist-status-tag.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "85b8d3bdb5df5df2fa8bf5d34ee1b79e56641b52",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/design-review-workflow.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "9cd9580602ff81c80e7603cf5808a9dfe04ef54d",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/photo-gallery-upload.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "3d8e6cf302df88099f850e3d1c9f9f27690370e5",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/rework-reason-dialog.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "b4883c3013c671b18ec26de901c17db0d9ec4d6d",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/rework-upload-retry.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "48ce1e77ce318870f68931b0fca10882fa3a087a",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/stylist-conclusions.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "9b9c59031fe7fd9745b690ecf797a254b40ccebc",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/stylist-library-browser.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "f643e73d371c88cdafde1c5e2ff50c831da3abb8",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/stylist-photo-review-workflow.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "a1b6593c239319b9a5f589cb41a4b97fc4f19320",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-active-gallery-auto-open.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "8e87ab4655cd80f970cd38d9e21e4e700943804c",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-ai-review-controls.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "075857e8bd80ab64a49da7b2f849b1400238f8f1",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-photo-card.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "3ec227c7377bb95964b83a89a5b47d375a5757b1",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-rework-dialog-single-submit.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "ce4f78fb7c54d8d5cee9e10ebdb737e7513c0774",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-testing-notes.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "cd2388a890900ab64d6eb34290ca6a83d9c21a32",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/stage-handoff-button.test.tsx",
+      "reason": "Retired task-specific review/gallery/conclusion forms; separate legacy permission and backend contracts and standalone Storage coverage retained.",
+      "prior_blob": "b09a029206285a4cc2fe8a21b9d7b57902ef180d",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/phase-archive-readonly.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "337b4a95237f176586178c2d48a8c784e5e2044a",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-activity-entry.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "95d92fbe5fc4f7599ad561b66bb361de7195003f",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-activity-feed.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "97906dc5d54107e377ff4b2ff76a91e5ca22b712",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-activity-media.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "6b44c0b9cc8b14a848cf2a9fa98ec81f211c9cc4",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-activity-tabs.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "9017566b79682a389e7aeabe578258c373fa2290",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-command-form.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "3b7fdb82d8502813a89519abe5b56bdd72b11e25",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-description.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "25785819840b12a8abc3cfbf548ad26212b40851",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-detail-selects.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "0f0cf3bff75fca02bc0c616781cf9bd806036d82",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-details-panel.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "506ceb63d7ec76cc3ece8b5a06311cc3ebb229c4",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-field-editor.test.ts",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "79ec6f6659d76fb37080f9ce0bc2745ff060322f",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-history-media.test.ts",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "ead3c03850884291260e0850b847c4a641eae9d0",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-history-photo-layout.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "6626fb447094dd110b7ebbbb9ee320df1317b947",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-info-edit.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "d3b878a462bb7a8729418872b255343758b4f6cc",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-modal-layout.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "88dac683ec8a34cd1995929a7361ff984df2fb08",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-stage-comments.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "c4c3e8491adba80d90331c77ce03fe8ac17b7b32",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-stage-synchronization.test.tsx",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "1bc510c579616875c67aa8b1fe40734db5d1c11c",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
+    },
+    {
+      "path": "src/test/task-stage-scroll.test.ts",
+      "reason": "Retired fixed task detail/modal/history presentation; canonical request workspace, field and history access checks retained, historical adapter/SQL contracts retained.",
+      "prior_blob": "a5336bd9dde6cb3848edce96e9ee417138f04c25",
+      "reviewed_at": "2026-12-14",
+      "source_basis": "59074a918eeb48fd453beb559bc74e6a587200cd"
     }
   ]
 }

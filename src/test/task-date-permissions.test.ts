@@ -23,6 +23,6 @@ describe("Manual actual dates authorization",()=>{
   expect(availableActions(task("to_do"),staff)).not.toContain("update");
  });
  it("gives superuser the date editor without a separate role grant",()=>{
-  expect(availableActions(task("completed"),asUser("superuser",[]))).toContain("edit_dates");
+  expect(availableActions(task("completed"),asUser("superuser",["*"]))).toContain("edit_dates");
  });
 });

@@ -132,7 +132,7 @@ describe("silent board drag and drop",()=>{
    if(op==="crm_board_effective_view")return {source:"standard",view:null} as never;
    if(["crm_board_wip_warnings","crm_board_views","crm_board_shared_views"].includes(op))return {items:[],can_manage:false} as never;
    if(op==="crm_board_cards_filtered")return {items:data?.["column_id"]===stage?[request]:[],next_before:null} as never;
-   if(op==="crm_board_move_options")return {request_id:"q",source_column_id:"from",revision:"9",choices:[{column_id:"to",column_name:"To",to_stage_id:"s1",name:"Next",require_confirmation:false,responsible_required:false,blocked_reason:null}]} as never;
+   if(op==="crm_board_move_options")return {access_revision:"17",request_id:"q",source_column_id:"from",revision:"9",choices:[{direct_allowed:true,column_id:"to",column_name:"To",to_stage_id:"s1",name:"Next",require_confirmation:false,responsible_required:false,blocked_reason:null}]} as never;
    if(op==="crm_board_move"){stage="to";return {id:"q",revision:"10",stage_id:"s1"} as never;}
    throw Error("Unexpected "+op);
   });

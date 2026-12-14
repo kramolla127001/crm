@@ -70,8 +70,8 @@ describe("canonical request workspace",()=>{
 
 describe("direct board drop",()=>{
  const source:BoardMoveSource={board_id:"b",request_id:"q",source_column_id:"from",revision:"9"};
- const choice={column_id:"to",column_name:"Next",to_stage_id:"s",name:"Next",require_confirmation:false,responsible_required:false,blocked_reason:null};
- const options:BoardMoveOptions={request_id:"q",source_column_id:"from",revision:"9",choices:[choice]};
+ const choice={direct_allowed:true,column_id:"to",column_name:"Next",to_stage_id:"s",name:"Next",require_confirmation:false,responsible_required:false,blocked_reason:null};
+ const options:BoardMoveOptions={access_revision:"17",request_id:"q",source_column_id:"from",revision:"9",choices:[choice]};
  it("uses the exact source revision and one unblocked immediate target",()=>{
   expect(directBoardDrop(options,source,"to")).toEqual({...source,target_column_id:"to",to_stage_id:"s",confirmed:false});
   expect(directBoardDrop(options,source,"from")).toBeNull();
@@ -81,7 +81,7 @@ describe("direct board drop",()=>{
   expect(directBoardDrop({...options,request_id:"other"},source,"to")).toBeNull();
  });
  it("does not bypass conditions, confirmation, responsibility or ambiguity",()=>{
-  for(const choices of [[{...choice,blocked_reason:"fields" as const}],[{...choice,require_confirmation:true}],[{...choice,responsible_required:true}],[choice,{...choice,to_stage_id:"s2"}]]){
+  for(const choices of [[{...choice,direct_allowed:false}],[{...choice,blocked_reason:"fields" as const}],[{...choice,require_confirmation:true}],[{...choice,responsible_required:true}],[choice,{...choice,to_stage_id:"s2"}]]){
    expect(directBoardDrop({...options,choices},source,"to")).toBeNull();
   }
  });

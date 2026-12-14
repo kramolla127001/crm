@@ -14,14 +14,14 @@ import type {RequestDetail} from "@/lib/api/requests";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const mock=vi.mocked(gateway);
 const revision="9007199254740993";
-const page={revision,editable:true,next_offset:null,items:[{id:"u",name:"Assigned employee",assigned:true,can_add:false,can_be_responsible:true},{id:"v",name:"Second employee",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false},{id:"x",name:"Unassigned employee",assigned:false,can_add:true,can_be_responsible:false}]};
+const page={access_revision:"17",revision,editable:true,next_offset:null,items:[{id:"u",name:"Assigned employee",assigned:true,can_add:false,can_be_responsible:true},{id:"v",name:"Second employee",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false},{id:"x",name:"Unassigned employee",assigned:false,can_add:true,can_be_responsible:false}]};
 function setup(node:ReactNode){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);}
 beforeEach(()=>{mock.mockReset();});
 afterEach(cleanup);
 describe("WIP user interfaces",()=>{
  it("selects only existing participants and requires explicit override reason",async()=>{
   mock.mockResolvedValue(page as never);const save=vi.fn();
-  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={[]} required={false} canOverride={true} disabled={false} canAssign onSave={save}/>);
+  setup(<StageResponsibility accessRevision="17" userId="viewer" requestId="q" revision={revision} current={[]} required={false} canOverride={true} disabled={false} canAssign onSave={save}/>);
   fireEvent.click(screen.getByRole("button",{name:"Изменить ответственных"}));
   fireEvent.click(await screen.findByRole("checkbox",{name:"Assigned employee"}));
   fireEvent.click(screen.getByRole("checkbox",{name:"Second employee"}));
@@ -35,16 +35,16 @@ describe("WIP user interfaces",()=>{
  });
  it("blocks stale responsibility selection and hides mutation for viewers",async()=>{
   mock.mockResolvedValue({...page,revision:"2"} as never);const save=vi.fn();
-  const view=setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={[]} required={false} canOverride={true} disabled={false} canAssign onSave={save}/>);
+  const view=setup(<StageResponsibility accessRevision="17" userId="viewer" requestId="q" revision={revision} current={[]} required={false} canOverride={true} disabled={false} canAssign onSave={save}/>);
   fireEvent.click(screen.getByRole("button",{name:"Изменить ответственных"}));
-  await screen.findByText("Карточка устарела. Обновите заявку.");
-  expect(screen.getByRole("button",{name:"Сохранить ответственных"})).toBeDisabled();expect(save).not.toHaveBeenCalled();
-  view.unmount();setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={[{id:"u",name:"Assigned employee",needs_review:false}]} required={false} disabled={false} canAssign={false} onSave={save}/>);
+  await screen.findByText("Разрешения или заявка изменились. Обновите карточку.");
+  expect(screen.queryByRole("button",{name:"Сохранить ответственных"})).not.toBeInTheDocument();expect(save).not.toHaveBeenCalled();
+  view.unmount();setup(<StageResponsibility accessRevision="17" userId="viewer" requestId="q" revision={revision} current={[{id:"u",name:"Assigned employee",needs_review:false}]} required={false} disabled={false} canAssign={false} onSave={save}/>);
   expect(screen.queryByRole("button",{name:"Изменить ответственных"})).not.toBeInTheDocument();
  });
  it("sends a single confirmed handoff command",async()=>{
   mock.mockResolvedValue(page as never);const save=vi.fn();
-  const value:RequestDetail={id:"q",number:"1",title:"Fixture",process_id:"p",process_name:"P",stage_id:"s",stage_name:"S",revision,terminal:false,description:"",priority:"normal",version_id:"v",can_edit_description:false,can_assign_responsible:true,stage_responsibles:[],stage_responsible_ids:[],transitions:[{to_stage_id:"next",name:"Review",require_confirmation:true,blocked_reason:null}]};
+  const value:RequestDetail={id:"q",number:"1",title:"Fixture",process_id:"p",process_name:"P",stage_id:"s",stage_name:"S",access_revision:"17",revision,terminal:false,description:"",priority:"normal",version_id:"v",can_edit_description:false,can_assign_responsible:true,stage_responsibles:[],stage_responsible_ids:[],transitions:[{to_stage_id:"next",name:"Review",can_handoff:true,can_assign_responsible:true,require_confirmation:true,blocked_reason:null}]};
   setup(<RequestHandoff userId="viewer" value={value} disabled={false} onHandoff={save}/>);
   fireEvent.click(screen.getByRole("button",{name:"Передать на следующий этап"}));
   fireEvent.change(screen.getByLabelText("Целевой этап"),{target:{value:"next"}});
@@ -57,16 +57,16 @@ describe("WIP user interfaces",()=>{
  });
  it("shows the responsible name and hides override without scoped permission",async()=>{
   mock.mockResolvedValue(page as never);const save=vi.fn();
-  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={[{id:"u",name:"Assigned employee",needs_review:true}]} required={true} canOverride={false} disabled={false} canAssign onSave={save}/>);
+  setup(<StageResponsibility accessRevision="17" userId="viewer" requestId="q" revision={revision} current={[{id:"u",name:"Assigned employee",needs_review:true}]} required={true} canOverride={false} disabled={false} canAssign onSave={save}/>);
   expect(screen.getByText("Assigned employee")).toBeInTheDocument();
-  expect(screen.getByText("Требуется переназначение ответственного.")).toBeInTheDocument();
+  expect(screen.getByText("Проверьте назначение: сотрудник недоступен в текущем контексте.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Изменить ответственных"}));
   await screen.findByRole("group",{name:"Ответственные сотрудники"});
   expect(screen.queryByRole("checkbox",{name:/Запросить превышение/})).not.toBeInTheDocument();
  });
  it("clears the next employee when selecting a terminal stage",async()=>{
   mock.mockResolvedValue(page as never);const save=vi.fn();
-  const value:RequestDetail={id:"q",number:"1",title:"Fixture",process_id:"p",process_name:"P",stage_id:"s",stage_name:"S",revision,terminal:false,description:"",priority:"normal",version_id:"v",can_edit_description:false,can_assign_responsible:true,can_override_wip:false,stage_responsibles:[],stage_responsible_ids:[],transitions:[{to_stage_id:"next",name:"Review",terminal:false,require_confirmation:false,blocked_reason:null},{to_stage_id:"done",name:"Done",terminal:true,require_confirmation:false,blocked_reason:null}]};
+  const value:RequestDetail={id:"q",number:"1",title:"Fixture",process_id:"p",process_name:"P",stage_id:"s",stage_name:"S",access_revision:"17",revision,terminal:false,description:"",priority:"normal",version_id:"v",can_edit_description:false,can_assign_responsible:true,can_override_wip:false,stage_responsibles:[],stage_responsible_ids:[],transitions:[{to_stage_id:"next",name:"Review",can_handoff:true,can_assign_responsible:true,terminal:false,require_confirmation:false,blocked_reason:null},{to_stage_id:"done",name:"Done",can_handoff:true,terminal:true,require_confirmation:false,blocked_reason:null}]};
   setup(<RequestHandoff userId="viewer" value={value} disabled={false} onHandoff={save}/>);
   fireEvent.click(screen.getByRole("button",{name:"Передать на следующий этап"}));
   fireEvent.change(screen.getByLabelText("Целевой этап"),{target:{value:"next"}});
@@ -80,7 +80,7 @@ describe("WIP user interfaces",()=>{
  it("retains selected employees across pages and blocks removal of the last required responsible",async()=>{
   mock.mockImplementation(async(_op,data)=>data?.["offset"]===50?{...page,items:[{id:"v",name:"Second employee",assigned:true,can_be_responsible:true}],next_offset:null} as never:{...page,items:[{id:"u",name:"Assigned employee",assigned:true,can_be_responsible:true}],next_offset:50} as never);
   const save=vi.fn();
-  setup(<StageResponsibility userId="viewer" requestId="q" revision={revision} current={[{id:"u",name:"Assigned employee",needs_review:false}]} required disabled={false} canAssign onSave={save}/>);
+  setup(<StageResponsibility accessRevision="17" userId="viewer" requestId="q" revision={revision} current={[{id:"u",name:"Assigned employee",needs_review:false}]} required disabled={false} canAssign onSave={save}/>);
   fireEvent.click(screen.getByRole("button",{name:"Изменить ответственных"}));
   const first=await screen.findByRole("checkbox",{name:"Assigned employee"});
   fireEvent.click(first);

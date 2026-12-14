@@ -8,7 +8,7 @@ const actor=(id:string,role:string,permissions:string[]):Profile=>({
 });
 const stylist=actor("stylist-1","stylist",["styling.review","styling.claim_review"]);
 const head=actor("manager-1","production_head",["ai.approve","ai.reject","workflow.override"]);
-const superuser=actor("admin","superuser",[]);
+const superuser=actor("admin","superuser",["*"]);
 const task=(patch:Partial<Task>={}):Task=>({
  id:"task-ai",number:22,status:"review",created_by:"manager-1",
  creator_id:"creator-1",stylist_id:"stylist-1",designer_id:null,

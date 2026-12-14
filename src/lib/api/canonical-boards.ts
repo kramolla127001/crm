@@ -151,5 +151,5 @@ export const getBoardViewAssignments=(board_id:string)=>gateway<BoardAssignmentD
 export const setBoardViewAssignment=(board_id:string,input:BoardAssignmentTarget&{configuration_revision:string;view_id:string|null;priority:number})=>gateway<{configuration_revision:string;assignment:BoardViewAssignment|null}>("crm_board_view_assignment_set",{board_id,...input});
 
 export type BoardGrouping="none"|"process"|"priority"|"responsible";
-export const normalizeBoardGrouping=(value:unknown):BoardGrouping=>value==="process"||value==="priority"||value==="responsible"?value:"none";
-export const saveBoardViewGrouped=(board_id:string,shared:boolean,input:BoardViewSave,layout:BoardColumnLayout,group_by:BoardGrouping)=>gateway<SavedBoardView>("crm_board_view_save_grouped",{board_id,shared,...input,...layout,group_by,name:input.name.trim(),search:input.search.trim()});
+export const normalizeBoardGrouping=(value:unknown):BoardGrouping=>value==="priority"||value==="responsible"?value:"none";
+export const saveBoardViewGrouped=(board_id:string,shared:boolean,input:BoardViewSave,layout:BoardColumnLayout,group_by:BoardGrouping)=>gateway<SavedBoardView>("crm_board_view_save_grouped",{board_id,shared,...input,...layout,group_by:normalizeBoardGrouping(group_by),name:input.name.trim(),search:input.search.trim()});

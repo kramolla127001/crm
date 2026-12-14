@@ -12,10 +12,11 @@ describe("Superuser and technical support lockout permissions",()=>{
  it("allows the superuser to restore access without a technician role",()=>{
   expect(canUnlockAccounts(actor("superuser",["*"]))).toBe(true);
  });
- it("requires both the technician role and its explicit permission",()=>{
+ it("denies legacy technician grants under owner-only recovery",()=>{
   expect(canUnlockAccounts(actor("technical_specialist",["staff.view"]))).toBe(false);
   const tech=actor("technical_specialist",["staff.view","security.unlock_accounts"]);
-  expect(canUnlockAccounts(tech)).toBe(true);
+  expect(canUnlockAccounts(tech)).toBe(false);
+  expect(canUnlockAccounts(actor("superuser",[]))).toBe(false);
   expect(canManageEmployees(tech)).toBe(false);
  });
 });

@@ -19,7 +19,7 @@ describe("Category administration permission boundaries",()=>{
   expect(canManageCategories(user([]))).toBe(false);
  });
  it("preserves the system-wide superuser bypass",()=>{
-  expect(canManageCategories(user([],"superuser"))).toBe(true);
-  expect(hasPermission(user([],"superuser"),"categories.delete")).toBe(true);
+  expect(canManageCategories(user(["*"],"superuser"))).toBe(true);
+  expect(hasPermission(user(["*"],"superuser"),"categories.delete")).toBe(true);
  });
 });

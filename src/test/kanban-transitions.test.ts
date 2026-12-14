@@ -118,7 +118,7 @@ describe("permission to change any task status", () => {
   });
 
   it("allows rejection only during the matching review, even for Superuser",()=>{
-    const admin={...user([]),role:"superuser"};
+    const admin={...user(["*"]),role:"superuser"};
     expect(planKanbanTransition(task("review",{current_cycle:2,stylist_reviewed_cycle:2}),"rework",admin))
       .toEqual({action:"reject_ai",immediate:false});
     expect(planKanbanTransition(task("design_review"),"design_rework",admin))
@@ -131,7 +131,7 @@ describe("permission to change any task status", () => {
 
   it("keeps Superuser access to all targets", () => {
     expect(planKanbanTransition(task("cancelled"), "completed",
-      { ...user([]), role: "superuser" })).toEqual({ action: "change_status", immediate: true });
+      { ...user(["*"]), role: "superuser" })).toEqual({ action: "change_status", immediate: true });
   });
 });
 
@@ -252,7 +252,7 @@ describe("Manual design-review status choices",()=>{
    .toEqual({action:"reject_design",immediate:false});
  });
  it("uses real design approvals and selected-photo rework for Superuser",()=>{
-  const admin={...user([]),role:"superuser"};
+  const admin={...user(["*"]),role:"superuser"};
   expect(planKanbanTransition(task("design_review"),"completed",admin))
    .toEqual({action:"approve_design",immediate:true});
   expect(planKanbanTransition(task("design_review"),"design_rework",admin))

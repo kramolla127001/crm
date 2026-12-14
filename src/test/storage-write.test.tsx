@@ -17,25 +17,26 @@ vi.mock("@/lib/api",async(importActual)=>{
   createStylistStorageFolder:mocks.mkdir,uploadStylistStorageFile:mocks.upload};
 });
 vi.mock("@/lib/toast",()=>({toast:{success:mocks.success,error:mocks.error,warning:vi.fn()}}));
-const root={ok:true,folder:"",offset:0,has_more:false,files:[],
+const root={ok:true,can_manage:true,folder:"",offset:0,has_more:false,files:[],
  folders:[{type:"folder",path:"Dress",storage_name:"Dress",name:"Платье"}]};
-const child={ok:true,folder:"Dress",offset:0,has_more:false,files:[],
+const child={ok:true,can_manage:true,folder:"Dress",offset:0,has_more:false,files:[],
  breadcrumbs:[{path:"Dress",name:"Платье"}],folders:[]};
 function mount(canManage:boolean){
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}>
-  <StorageBrowser canManage={canManage}/>
+  <StorageBrowser canManage={canManage} userId="employee"/>
  </QueryClientProvider>);
  return client;
 }
 beforeEach(()=>{
  vi.clearAllMocks();
+ window.sessionStorage.setItem("crm-local-session",JSON.stringify({id:"employee",login:"employee",token:"a".repeat(64),expiresAt:Date.now()+3600000}));
  mocks.fetch.mockImplementation((path:string)=>Promise.resolve(path==="Dress"?child:root));
  mocks.mkdir.mockImplementation((path:string,name:string)=>
   Promise.resolve({ok:true,path:path?path+"/"+name:name,name}));
  mocks.upload.mockResolvedValue({ok:true,path:"Dress/photo.jpg",catalog_synced:true});
 });
-afterEach(cleanup);
+afterEach(()=>{cleanup();window.sessionStorage.removeItem("crm-local-session");});
 
 describe("Standalone Storage creation and uploads",()=>{
  const actor=(rights:string[],role="custom",active=true)=>
@@ -46,7 +47,8 @@ describe("Standalone Storage creation and uploads",()=>{
   expect(canManageStylistStorage(actor(["files.use_stylist_library"]))).toBe(false);
   expect(canManageStylistStorage(actor(["storage.view","storage.manage"]))).toBe(true);
   expect(canManageStylistStorage(actor(["storage.view","storage.manage"],"custom",false))).toBe(false);
-  expect(canManageStylistStorage(actor([],"superuser"))).toBe(true);
+  expect(canManageStylistStorage(actor([],"superuser"))).toBe(false);
+  expect(canManageStylistStorage(actor(["*"],"superuser"))).toBe(true);
  });
  it("hides all write controls from a read-only employee",async()=>{
   mount(false);

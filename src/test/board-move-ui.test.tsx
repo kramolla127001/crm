@@ -7,8 +7,8 @@ import {gateway} from "@/lib/local-client";
 import type {BoardMoveOptions} from "@/lib/api/canonical-boards";
 vi.mock("@/lib/local-client",()=>({gateway:vi.fn()}));
 const source={board_id:"board",request_id:"request",source_column_id:"source",revision:"9007199254740993"};
-const options:BoardMoveOptions={request_id:"request",source_column_id:"source",revision:source.revision,choices:[
- {to_stage_id:"a",name:"Approve",column_id:"target",column_name:"Review",require_confirmation:true,blocked_reason:null},
+const options:BoardMoveOptions={access_revision:"17",request_id:"request",source_column_id:"source",revision:source.revision,choices:[
+ {to_stage_id:"a",name:"Approve",column_id:"target",column_name:"Review",require_confirmation:true,blocked_reason:null,can_transition_without_responsibles:true,can_handoff:true,can_assign_responsible:true,can_override_wip:true},
  {to_stage_id:"b",name:"Finish",column_id:"target",column_name:"Review",require_confirmation:false,blocked_reason:"description"},
  {to_stage_id:"c",name:"Other",column_id:"other",column_name:"Other",require_confirmation:false,blocked_reason:null}
 ]};
@@ -16,10 +16,10 @@ const mock=vi.mocked(gateway);
 const refresh=vi.fn();
 const close=vi.fn();
 function setup({target="target",stale=false,fail=false,wipEnabled=false,required=false}:{target?:string|null;stale?:boolean;fail?:boolean;wipEnabled?:boolean;required?:boolean}={}){
- mock.mockImplementation(async op=>{
+ mock.mockImplementation(async (op,data)=>{
   if(op==="crm_board_move_options")return {...options,choices:options.choices.map(c=>c.to_stage_id==="a"?{...c,responsible_required:required}:c),revision:stale?"9007199254740994":source.revision} as never;
-  if(op==="crm_request_detail")return {id:"request",revision:source.revision,can_assign_responsible:true,can_override_wip:true,stage_responsibles:[],stage_responsible_ids:[]} as never;
-  if(op==="crm_request_participants")return {revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false,can_be_responsible:true},{id:"employee-c",name:"Employee C",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false}]} as never;
+  if(op==="crm_request_in_board"&&data?.["action"]==="detail")return {id:"request",access_revision:"17",revision:source.revision,can_assign_responsible:true,can_override_wip:true,stage_responsibles:[],stage_responsible_ids:[]} as never;
+  if(op==="crm_request_in_board"&&data?.["action"]==="participants")return {access_revision:"17",revision:source.revision,editable:true,next_offset:null,items:[{id:"employee-b",name:"Employee B",assigned:true,can_add:false,can_be_responsible:true},{id:"employee-c",name:"Employee C",assigned:true,can_add:false,can_be_responsible:true},{id:"blocked",name:"Unavailable employee",assigned:true,can_add:false,can_be_responsible:false}]} as never;
   if(op==="crm_board_handoff_many")return {id:"request",revision:"9007199254740994",stage_id:"a",stage_responsible_ids:["employee-b","employee-c"]} as never;
   if(op==="crm_board_move"){if(fail)throw new Error("Uncertain mutation");return {id:"request",revision:"9007199254740994",stage_id:"a"} as never;}
   throw new Error("Unexpected operation "+op);

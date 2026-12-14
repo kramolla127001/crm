@@ -35,7 +35,8 @@ describe("Standalone stylist Storage access",()=>{
   expect(canViewStylistStorage(actor("custom",["storage.view"]))).toBe(true);
   expect(canViewStylistStorage(actor("stylist",["files.use_stylist_library"]))).toBe(false);
   expect(canViewStylistStorage(actor("custom",["storage.view"],false))).toBe(false);
-  expect(canViewStylistStorage(actor("superuser",[]))).toBe(true);
+  expect(canViewStylistStorage(actor("superuser",[]))).toBe(false);
+  expect(canViewStylistStorage(actor("superuser",["*"]))).toBe(true);
  });
  it("shows Russian folder names and previews files without import controls",async()=>{
   mount();
