@@ -22,7 +22,7 @@ export function EmployeeBoardAccess({ownerId,userId,revision,disabled,onSaved,on
  const current=data.items.find(b=>b.id===selected);
  return <section className="space-y-3 rounded-lg border bg-card p-4">
   <h3 className="font-semibold">Доступ к Canvas</h3>
-  <p className="text-sm text-muted-foreground">Членство и фактическая видимость доски — разные состояния. Доступ к отдельным заявкам дополнительно зависит от версии процесса, этапа, области доступа и основной доски.</p>
+  <p className="text-sm text-muted-foreground">Членство и фактическая видимость доски — разные состояния. Доступ к отдельным заявкам дополнительно зависит от колонки, области доступа и правил соответствующей заявки.</p>
   {!data.actor_active&&<p className="text-sm text-muted-foreground">Учётная запись или роль неактивна либо вход заблокирован. Настройка прав не активирует аккаунт.</p>}
   {stale&&<div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-destructive">Настройки изменились. Обновите карточку.</p><Button variant="outline" disabled={disabled} onClick={onSaved}>Обновить</Button></div>}
   {!data.items.length&&<p className="text-sm text-muted-foreground">На этой странице нет досок.</p>}

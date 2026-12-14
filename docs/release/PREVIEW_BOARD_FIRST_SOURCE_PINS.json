@@ -78,7 +78,7 @@
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
-      "blob": "c11b6cbef551b11c61ef9314d3dba8ba82bdb2cb"
+      "blob": "e77f06e3b7518d565405fd457d823d8451a02c2a"
     },
     {
       "path": "src/components/boards/primary-board-designer.tsx",
@@ -350,7 +350,7 @@
     },
     {
       "path": "src/components/boards/board-personal-access.tsx",
-      "blob": "6f56df0c58b5ccac7745202e22c2dae3a4ff1aae"
+      "blob": "cc9fec0788d972fea419a8f3b85c1a48c01ee175"
     },
     {
       "path": "docs/sql/board_first_acl_stage_configuration.sql",
@@ -358,7 +358,7 @@
     },
     {
       "path": "src/components/boards/board-stage-access.tsx",
-      "blob": "7886cab548e1921da84f12de997cfadfffd98cd9"
+      "blob": "e784196748d92a0541f349967c7911c69cb46ea8"
     },
     {
       "path": "docs/sql/board_first_acl_evaluator.sql",
@@ -458,7 +458,7 @@
     },
     {
       "path": "src/components/admin/employee-board-access.tsx",
-      "blob": "49cacd0aaf8877211c943d042148360df0c84ffd"
+      "blob": "9b33363bc506fbd25a34a2fc16d8aba388e8601f"
     },
     {
       "path": "docs/sql/board_first_employee_security.sql",
@@ -758,7 +758,7 @@
     },
     {
       "path": "src/components/processes/workflow-wip-settings.tsx",
-      "blob": "167b03881c6c9bf2e09ca2e13f79bde5c3fbb541"
+      "blob": "96013785244e364fb876ea8b22a9a35b3a3a3303"
     },
     {
       "path": "src/components/products/create-product-dialog.tsx",
@@ -1438,7 +1438,7 @@
     },
     {
       "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "7df8914e9e1079ddca5ac8843e7dcfcfef6ccccb"
+      "blob": "4fac7ef2d33334a080969796607b05570f143444"
     },
     {
       "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
@@ -1495,6 +1495,10 @@
     {
       "path": "docs/sql/board_first_unified_update.sql",
       "blob": "bc42c1cdc862035bc0348d8b7719c9b9c2112a16"
+    },
+    {
+      "path": "docs/sql/board_first_authoritative_request_context.sql",
+      "blob": "392c77e7ac5057e0965846b83f2e70d0f940fd8d"
     }
   ]
 }

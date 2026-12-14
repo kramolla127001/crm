@@ -12,7 +12,10 @@ import {BoardDisplaySettings} from "@/components/boards/board-display-settings";
 import {BoardSavedViews} from "@/components/boards/board-saved-views";
 import {BoardWipSettings} from "@/components/boards/board-wip-settings";
 import {defaultBoardFilters,getBoard,getBoardDisplay,listBoards} from "@/lib/api/canonical-boards";
-import {getBoardWipWarnings} from "@/lib/api/wip";
+import {getBoardWipWarnings,saveWipRule,type WipRuleSave} from "@/lib/api/wip";
+import {getUnifiedBoardConfiguration} from "@/lib/api/processes";
+import {WorkflowWipSettings} from "@/components/processes/workflow-wip-settings";
+import {useRef} from "react";
 
 export const Route=createFileRoute("/_app/canonical-boards")({component:BoardSettingsPage});
 export function BoardSettingsPage(){
@@ -28,7 +31,7 @@ function SettingsWorkspace({userId}:{userId:string}){
  const [editing,setEditing]=useState<{id:string|null;revision:string}|null>(null);
  const list=useQuery({queryKey:["canonical-board-list",userId,offset],queryFn:()=>listBoards(offset),retry:false,staleTime:0,gcTime:0});
  async function refresh(){
-  await Promise.all(["canonical-board-list","canonical-board-view","canonical-board-display","canonical-board-wip","canonical-board-view-assignments","canonical-board-shared-views","canonical-board-initial-view","canonical-board-cards"].map(key=>client.invalidateQueries({queryKey:[key,userId]})));
+  await Promise.all(["canonical-board-list","canonical-board-view","canonical-board-display","canonical-board-wip","canonical-board-view-assignments","canonical-board-shared-views","canonical-board-initial-view","canonical-board-cards","unified-board-configuration","canonical-board-views","canonical-active-board-list","crm-board-acl","crm-board-acl-detail","canonical-create-options","canonical-request-detail","canonical-requests","workflow-wip-rules","workflow-wip-org"].map(key=>client.invalidateQueries({queryKey:[key,userId]})));
  }
  function published(id:string,needsReview:boolean){setReview(needsReview);setEditing(null);setSelected(id);setOffset(0);void refresh();}
  if(list.isError)return <ErrorState error={list.error} onRetry={()=>list.refetch()}/>;
@@ -59,10 +62,21 @@ function BoardConfiguration({boardId,userId,onEdit,onRefresh}:{boardId:string;us
  const disabled=board.isFetching||display.isFetching;
  return <section className="space-y-3 rounded-lg border p-4">
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{board.data.name}</h2><Button variant="outline" disabled={disabled} onClick={onEdit}>Настроить доску</Button></div>
-  <BoardPersonalAccess userId={userId} boardId={boardId} disabled={disabled} onSaved={()=>void onRefresh()}/>
+  <BoardPersonalAccess key={board.data.configuration_revision} userId={userId} boardId={boardId} disabled={disabled} onSaved={()=>void onRefresh()}/>
   <BoardDisplaySettings key={display.data.configuration_revision} boardId={boardId} display={display.data} disabled={disabled} onRefresh={reload}/>
-  <BoardSavedViews shared manageFilters userId={userId} boardId={boardId} columns={board.data.columns} filters={defaultBoardFilters} personalFields={null} disabled={disabled} onApply={()=>{}}/>
+  <BoardSavedViews shared manageFilters userId={userId} boardId={boardId} columns={board.data.columns} filters={defaultBoardFilters} personalFields={null} disabled={disabled} onSaved={()=>void onRefresh()} onApply={()=>{}}/>
   <BoardViewAssignments userId={userId} boardId={boardId} disabled={disabled}/>
   {wip.isError?<ErrorState error={wip.error} onRetry={()=>wip.refetch()}/>:wip.isPending?<LoadingState/>:wip.data.configuration_revision!==undefined&&<BoardWipSettings key={wip.data.configuration_revision+":"+refreshVersion} boardId={boardId} columns={board.data.columns} items={wip.data.items} revision={wip.data.configuration_revision} disabled={disabled||wip.isFetching} onRefresh={reload}/>}
+  <BoardHardLimits boardId={boardId} userId={userId} disabled={disabled} onRefresh={reload}/>
  </section>;
+}
+
+function BoardHardLimits({boardId,userId,disabled,onRefresh}:{boardId:string;userId:string;disabled:boolean;onRefresh:()=>Promise<void>}){
+ const query=useQuery({queryKey:["unified-board-configuration",userId,boardId],queryFn:()=>getUnifiedBoardConfiguration(boardId),retry:false,staleTime:0,gcTime:0});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[blocked,setBlocked]=useState(false);const running=useRef(false);
+ async function reload(){await onRefresh();const next=await query.refetch();if(!next.isError){setBlocked(false);setError("");}}
+ async function save(input:WipRuleSave){if(running.current||blocked||disabled)return;running.current=true;setBusy(true);setError("");try{await saveWipRule(input);await reload();}catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить ограничение.");setBlocked(true);}finally{running.current=false;setBusy(false);}}
+ if(query.isError)return <ErrorState error={query.error} onRetry={()=>void reload()}/>;
+ if(query.isPending)return <LoadingState/>;
+ return <><WorkflowWipSettings key={query.data.configuration_revision} userId={userId} processId={query.data.graph.process_id} revision={query.data.configuration_revision} stages={query.data.graph.stages} disabled={disabled||busy||blocked||query.isFetching} onReload={()=>void reload()} onSave={input=>void save(input)}/>{error&&<p role="alert">{error}</p>}{blocked&&<Button variant="outline" disabled={busy} onClick={()=>void reload()}>Обновить ограничения</Button>}</>;
 }

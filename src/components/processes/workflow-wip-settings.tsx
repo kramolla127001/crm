@@ -7,7 +7,7 @@ import { listWipRules,type WipRule,type WipRuleSave,type WipScope } from "@/lib/
 import type { ProcessStage } from "@/lib/api/processes";
 
 type Props={userId:string;processId:string;revision:string;stages:ProcessStage[];disabled:boolean;onSave:(input:WipRuleSave)=>void;onReload:()=>void};
-const scopeLabels:Record<WipScope,string>={global:"Весь процесс",department:"Отдел",team:"Команда",employee:"Сотрудник"};
+const scopeLabels:Record<WipScope,string>={global:"Вся доска",department:"Отдел",team:"Команда",employee:"Сотрудник"};
 export function WorkflowWipSettings({userId,processId,revision,stages,disabled,onSave,onReload}:Props){
  const [open,setOpen]=useState(false);
  const [offset,setOffset]=useState(0);
@@ -17,12 +17,12 @@ export function WorkflowWipSettings({userId,processId,revision,stages,disabled,o
  const current=rules.data?.items.find(r=>r.id===selected);
  const stale=!!rules.data&&!!org.data&&(rules.data.configuration_revision!==revision||org.data.configuration_revision!==revision);
  return <section className="space-y-3 rounded-lg border bg-card p-4">
-  <h2 className="font-semibold">Жёсткие WIP-лимиты процесса</h2>
+  <h2 className="font-semibold">Жёсткие WIP-лимиты доски</h2>
   <Button type="button" variant="outline" disabled={disabled} onClick={()=>setOpen(!open)}>{open?"Закрыть WIP":"Настроить WIP"}</Button>
   {open&&<>
-   <p className="text-sm text-muted-foreground">Правила действуют независимо от досок. Новое правило по умолчанию выключено. Завершённые этапы не учитываются.</p>
+   <p className="text-sm text-muted-foreground">Правила действуют для заявок этой доски независимо от представления. Новое правило по умолчанию выключено. Завершённые этапы не учитываются.</p>
    {rules.isError?<ErrorState error={rules.error} onRetry={()=>rules.refetch()}/>:org.isError?<ErrorState error={org.error} onRetry={()=>org.refetch()}/>:rules.isPending||rules.isFetching||org.isPending||org.isFetching?<LoadingState/>:rules.data&&org.data&&<>
-    {stale&&<div role="alert" className="text-sm">Конфигурация изменилась. <Button type="button" variant="outline" disabled={disabled} onClick={onReload}>Обновить процесс</Button></div>}
+    {stale&&<div role="alert" className="text-sm">Конфигурация изменилась. <Button type="button" variant="outline" disabled={disabled} onClick={onReload}>Обновить настройки</Button></div>}
     <label className="block text-sm">Правило<select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected??""} disabled={disabled||stale} onChange={e=>setSelected(e.target.value||null)}>
      <option value="">Выберите правило</option><option value="new">Новое правило</option>
      {rules.data.items.map(r=><option key={r.id} value={r.id}>{r.name} · {scopeLabels[r.scope]} · {r.capacity}{r.active?"":" (выключено)"}</option>)}
@@ -63,8 +63,8 @@ function RuleEditor({rule,processId,revision,stages,org,disabled,onSave}:{rule?:
    <option value="">Выберите объект</option>{target&&!targets.some(t=>t.id===target)&&<option value={target} disabled>Недоступный объект</option>}{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
   </select></label>}
   <label className="block text-sm">Максимум активных заявок<input className="mt-1 block w-full rounded-md border bg-background p-2" inputMode="numeric" value={capacity} disabled={disabled} onChange={e=>setCapacity(e.target.value)}/></label>
-  <fieldset className="space-y-1" disabled={disabled}><legend className="font-medium text-sm">Этапы опубликованной версии</legend>{currentStages.map(s=><label key={s.id} className="flex gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setSelected(old=>e.target.checked?[...new Set([...old,s.id])]:old.filter(id=>id!==s.id))}/>{s.name}</label>)}</fieldset>
-  {otherStages.length>0&&<p className="text-xs text-muted-foreground">В правиле ещё {otherStages.length} этапов других версий. Они сохраняются без изменений.</p>}
+  <fieldset className="space-y-1" disabled={disabled}><legend className="font-medium text-sm">Колонки доски</legend>{currentStages.map(s=><label key={s.id} className="flex gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setSelected(old=>e.target.checked?[...new Set([...old,s.id])]:old.filter(id=>id!==s.id))}/>{s.name}</label>)}</fieldset>
+  {otherStages.length>0&&<p className="text-xs text-muted-foreground">В правиле ещё {otherStages.length} связей с ранее созданными заявками. Они сохраняются без изменений.</p>}
   {!availableTarget&&rule&&<p role="status" className="text-sm text-muted-foreground">Объект ограничения недоступен. Можно выключить правило без изменения его параметров или выбрать доступный объект.</p>}
   <label className="flex gap-2 text-sm"><input type="checkbox" checked={active} disabled={disabled} onChange={e=>setActive(e.target.checked)}/>Активное жёсткое ограничение</label>
   <Button type="submit" disabled={disabled||!valid}>Сохранить правило WIP</Button>
