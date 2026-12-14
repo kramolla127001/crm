@@ -1438,7 +1438,7 @@
     },
     {
       "path": "docs/release/PREVIEW_BOARD_FIRST_MIGRATION_LEDGER.json",
-      "blob": "5a48d5d9d65d8812e89d3ccdc339e5e0a14bcaeb"
+      "blob": "7df8914e9e1079ddca5ac8843e7dcfcfef6ccccb"
     },
     {
       "path": "docs/release/BOARD_FIRST_COORDINATED_PREVIEW_RELEASE.md",
@@ -1491,6 +1491,10 @@
     {
       "path": "docs/release/BOARD_FIRST_UNIFIED_DESIGN.md",
       "blob": "ef471da9841cdeab2c7cbd4a73dfac58e9792cf3"
+    },
+    {
+      "path": "docs/sql/board_first_unified_update.sql",
+      "blob": "bc42c1cdc862035bc0348d8b7719c9b9c2112a16"
     }
   ]
 }
