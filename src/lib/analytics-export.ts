@@ -2,7 +2,7 @@ import type {ReportConfig,ReportMetric,ReportResult} from "./api/analytics-repor
 
 // Fixed schema, long-format records. Only selected, projected aggregate measures.
 // Decimal strings stay strings; absent measurements remain distinct from zero.
-const dimensions=["day","process_id","process_name","version_id","version_no","stage_id","stage_name","terminal","group_id","group_name","department_name","time_mode"] as const;
+const dimensions=["day","process_id","process_name","version_id","version_no","stage_id","stage_name","terminal","group_id","group_name","department_name","time_mode","board_id","column_id","configuration_from"] as const;
 const fields:Record<ReportMetric,readonly string[]>={
  created:["value"],open_now:["value"],terminal_now:["value"],transitions:["value"],terminal_entries:["value"],
  created_by_day:["count"],stage_distribution:["count"],by_process:["created","open_now","terminal_now"],by_department:["created","open_now","terminal_now"],by_team:["created","open_now","terminal_now"],

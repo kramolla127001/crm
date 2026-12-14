@@ -24,10 +24,10 @@ describe("canonical cohort analytics",()=>{
   await setAnalyticsEnabled(false,"9007199254740993");expect(gateway).toHaveBeenLastCalledWith("crm_module_admin_set",{module_key:"canonical_analytics",enabled:false,configuration_revision:"9007199254740993"});
  });
  it("renders current cohort states, versioned stage names and exact integer counts",()=>{
-  const data:AnalyticsOverview={timezone:"UTC",from:"2026-01-01",until:"2026-01-02",as_of:"2026-01-03T00:00:00Z",created:"9007199254740993",open_now:"9007199254740993",terminal_now:"0",created_by_day:[{day:"2026-01-01",count:"9007199254740993"}],stage_distribution:[{process_id:"p",process_name:"Synthetic process",version_id:"v",version_no:2,stage_id:"s",stage_name:"Custom stage",terminal:false,count:"9007199254740993"}]};
+  const data:AnalyticsOverview={timezone:"UTC",from:"2026-01-01",until:"2026-01-02",as_of:"2026-01-03T00:00:00Z",created:"9007199254740993",open_now:"9007199254740993",terminal_now:"0",created_by_day:[{day:"2026-01-01",count:"9007199254740993"}],stage_distribution:[{process_id:"p",process_name:"Synthetic board",board_id:"b",column_id:"c",configuration_from:"2026-01-01T00:00:00Z",version_id:"v",version_no:2,stage_id:"s",stage_name:"Custom stage",terminal:false,count:"9007199254740993"}]};
   render(<AnalyticsResults data={data}/>);
   expect(screen.getByText("На конечных этапах сейчас")).toBeInTheDocument();
-  expect(screen.getByText("Synthetic process · v2")).toBeInTheDocument();
+  expect(screen.getByText("Synthetic board")).toBeInTheDocument();
   expect(screen.getByText("Custom stage")).toBeInTheDocument();
   expect(screen.getAllByText("9007199254740993")).toHaveLength(4);
  });

@@ -470,7 +470,7 @@
     },
     {
       "path": "src/components/analytics/analytics-library.tsx",
-      "blob": "9233f9b3fb9f6435e2643d9c2fa7dd6470e65bd5"
+      "blob": "8c2d2d80984bd2aa2c8f28b0d525a2dac318352a"
     },
     {
       "path": "src/components/analytics/month-picker.tsx",
@@ -478,7 +478,7 @@
     },
     {
       "path": "src/components/analytics/report-builder.tsx",
-      "blob": "b69198492218abc7595df9ea3258c38bb24507ae"
+      "blob": "b3ebd5d477d06b2456cc7ef25e0f0d4c8c511721"
     },
     {
       "path": "src/components/boards/board-audience-settings.tsx",
@@ -930,7 +930,7 @@
     },
     {
       "path": "src/lib/analytics-export.ts",
-      "blob": "48bdb775e01c19a3baa5d3deec50dc4aa18d99ca"
+      "blob": "22bb7a212cf28ab33a0e2e38dd46f7b20c850e3c"
     },
     {
       "path": "src/lib/analytics-policy.ts",
@@ -958,7 +958,7 @@
     },
     {
       "path": "src/lib/api/analytics-reports.ts",
-      "blob": "5194b60c3a89e2b7138be74bd0a3d1ccb7d6a4e6"
+      "blob": "6a0ff203fd3879df40f3ed819f752404b85c7a7c"
     },
     {
       "path": "src/lib/api/analytics.ts",
@@ -978,7 +978,7 @@
     },
     {
       "path": "src/lib/api/canonical-analytics.ts",
-      "blob": "d3326163128835706c6b17b67f2f5d6190a34aa5"
+      "blob": "ba5fd0ddcaa520a14ac14b1c955fefcf3bc924e5"
     },
     {
       "path": "src/lib/api/canonical-boards.ts",
@@ -1150,7 +1150,7 @@
     },
     {
       "path": "src/lib/settings-navigation.ts",
-      "blob": "9175be1d49cc15427937b4c335dd64ca45d22404"
+      "blob": "ef6b196eabe59149ecaaf87cc6fb2c768475b543"
     },
     {
       "path": "src/lib/staff-account.ts",
@@ -1306,7 +1306,7 @@
     },
     {
       "path": "src/routes/_app.canonical-analytics.tsx",
-      "blob": "0ec5c473246723b0948037508ad27a6e3a1c0bc9"
+      "blob": "1200a8e5908df75fe7a2e422e31d440926fc3801"
     },
     {
       "path": "src/routes/_app.canonical-boards.tsx",
@@ -1415,6 +1415,10 @@
     {
       "path": "src/test/board-views.test.ts",
       "blob": "0e7221f088e60ce6f6cd19ec3b3c7f3bba2f7853"
+    },
+    {
+      "path": "src/test/canonical-analytics.test.tsx",
+      "blob": "927b5f98b1d34b41efcc4351eb9bd63999f2b6ca"
     },
     {
       "path": "src/test/login-lockout.test.ts",

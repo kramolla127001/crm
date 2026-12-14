@@ -8,7 +8,7 @@ const canonical:readonly SettingsSection[]=[
  {id:"roles",to:"/roles",title:"Роли и разрешения",description:"Пользовательские роли, операции и области доступа.",group:"canonical"},
  {id:"employees",to:"/employees",title:"Сотрудники",description:"Учётные записи, роли, членство, безопасность и персональные разрешения.",group:"canonical"},
  {id:"organization",to:"/organization",title:"Организационная структура",description:"Подразделения и команды.",group:"canonical"},
- {id:"boards",to:"/canonical-boards",title:"Настройки досок",description:"Конструктор, публикация, колонки, персональный доступ, WIP и общие представления.",group:"canonical"},
+ {id:"boards",to:"/canonical-boards",title:"Настройки досок",description:"Конструктор, колонки, персональный доступ, WIP и общие представления.",group:"canonical"},
  {id:"audit",to:"/admin-audit",title:"Журнал настроек",description:"История административных операций и ревизий конфигурации.",group:"canonical"},
  {id:"system",to:"/system-settings",title:"Системные настройки",description:"Название приложения, часовой пояс и видимость пунктов меню.",group:"canonical"},
 ];
